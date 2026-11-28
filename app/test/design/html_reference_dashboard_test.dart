@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +37,7 @@ import 'package:personal_fitness_os/features/workout_session/presentation/provid
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'html_reference_comparator.dart';
 import '../goldens/golden_test_helpers.dart';
 
 final _htmlNow = DateTime(2026, 11, 27, 12);
@@ -767,10 +770,21 @@ _htmlDashboardFixture() {
 
 void main() {
   late SharedPreferences prefs;
+  late GoldenFileComparator previousComparator;
 
   setUpAll(() async {
+    previousComparator = goldenFileComparator;
+    goldenFileComparator = HtmlReferenceComparator(
+      Uri.file(
+        '${Directory.current.path}/test/design/html_reference_dashboard_test.dart',
+      ),
+    );
     prefs = await initializeGoldenTest();
     await prefs.setString('liftr_theme_mode_v1', 'light');
+  });
+
+  tearDownAll(() {
+    goldenFileComparator = previousComparator;
   });
 
   testWidgets('full Today route matches the HTML fixture at 390x844', (
