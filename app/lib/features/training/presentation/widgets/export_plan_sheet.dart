@@ -6,26 +6,18 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/services/training_plan_share_codec.dart';
 
 class ExportPlanSheet extends StatelessWidget {
-  const ExportPlanSheet({
-    super.key,
-    required this.plan,
-    this.embedded = false,
-  });
+  const ExportPlanSheet({super.key, required this.plan, this.embedded = false});
 
   final TrainingPlan plan;
   final bool embedded;
 
-  static Future<void> show(
-    BuildContext context, {
-    required TrainingPlan plan,
-  }) {
+  static Future<void> show(BuildContext context, {required TrainingPlan plan}) {
     return showLiftrSheet<void>(
       context: context,
       maxHeightFactor: 0.82,
@@ -69,36 +61,20 @@ class ExportPlanSheet extends StatelessWidget {
             child: IconButton(
               tooltip: 'Fechar compartilhamento',
               onPressed: () => Navigator.of(context).pop(),
-              constraints: const BoxConstraints(
-                minWidth: 48,
-                minHeight: 48,
-              ),
-              icon: Icon(
-                Icons.close_rounded,
-                color: colors.textSecondary,
-              ),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(Icons.close_rounded, color: colors.textSecondary),
             ),
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            LiftrBadge(
-              label: pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões'),
-              tone: LiftrBadgeTone.brand,
-            ),
-            LiftrBadge(
-              label: pluralize(totalExercises, 'exercício', 'exercícios'),
-              tone: LiftrBadgeTone.neutral,
-            ),
-            LiftrBadge(
-              label:
-                  '${plan.totalWeeklySetsCount} ${plan.totalWeeklySetsCount == 1 ? 'série/sem' : 'séries/sem'}',
-              tone: LiftrBadgeTone.neutral,
-            ),
-          ],
+        Text(
+          '${pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões')} · '
+          '${pluralize(totalExercises, 'exercício', 'exercícios')} · '
+          '${plan.totalWeeklySetsCount} ${plan.totalWeeklySetsCount == 1 ? 'série/semana' : 'séries/semana'}',
+          style: context.textTheme.bodySmall?.copyWith(
+            color: colors.textSecondary,
+            fontFeatures: AppTypography.tabularFeatures,
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -111,11 +87,11 @@ class ExportPlanSheet extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: colors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(radius.medium),
-            border: Border.all(color: colors.border),
+            border: Border.symmetric(
+              horizontal: BorderSide(color: colors.divider),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,7 +110,7 @@ class ExportPlanSheet extends StatelessWidget {
                     shareCode,
                     key: const Key('export_plan_code_text'),
                     style: context.textTheme.bodySmall?.copyWith(
-                      color: colors.textPrimary,
+                      color: colors.primaryLight,
                       fontFeatures: AppTypography.tabularFeatures,
                     ),
                   ),

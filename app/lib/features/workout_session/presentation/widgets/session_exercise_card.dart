@@ -10,9 +10,7 @@ import 'package:personal_fitness_os/core/theme/app_motion.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
@@ -429,7 +427,6 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final fitnessColors = context.fitnessColors;
     final radius = context.appRadius;
     final se = widget.sessionExercise;
     final isCardio = se.isCardio;
@@ -453,82 +450,84 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 : '${se.completedWorkingSetsCount}/${se.targetSetsCount} séries');
 
       return Material(
-        color: colors.surfaceSubtle,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius.large),
-          side: BorderSide(color: colors.divider),
-        ),
-        clipBehavior: Clip.antiAlias,
+        color: colors.background,
         child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
             widget.onToggleExpand?.call();
           },
-          borderRadius: BorderRadius.circular(radius.large),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 68),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.appSpacing.space16,
-                vertical: context.appSpacing.space12,
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 28,
-                    child: Text(
-                      idxLabel,
-                      style: context.textTheme.labelSmall?.copyWith(
-                        color: colors.textTertiary,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: AppTypography.tabularFeatures,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.divider)),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.appSpacing.space16,
+                  vertical: context.appSpacing.space12,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 28,
+                      child: Text(
+                        idxLabel,
+                        style: context.textTheme.labelSmall?.copyWith(
+                          color: colors.textTertiary,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: AppTypography.tabularFeatures,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          exerciseName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.textTheme.titleSmall,
-                        ),
-                        SizedBox(height: context.appSpacing.space4),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (isAllDone) ...[
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 13,
-                                color: fitnessColors.progressUp,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Flexible(
-                              child: Text(
-                                collapsedSubtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: isAllDone
-                                      ? fitnessColors.progressUp
-                                      : colors.textTertiary,
-                                  fontFeatures: AppTypography.tabularFeatures,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            exerciseName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.titleSmall,
+                          ),
+                          SizedBox(height: context.appSpacing.space4),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isAllDone) ...[
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 13,
+                                  color: colors.primaryLight,
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  collapsedSubtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: isAllDone
+                                        ? colors.primaryLight
+                                        : colors.textTertiary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: colors.textTertiary),
-                ],
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: colors.textTertiary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -613,10 +612,9 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
       excludeFromSemantics: true,
       onTap: isCardio ? null : _clearManualExpandedSet,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        padding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
         decoration: BoxDecoration(
-          color: colors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(radius.medium),
+          border: Border(bottom: BorderSide(color: colors.divider)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -645,9 +643,13 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                                   'Exercício ${widget.exerciseIndex! + 1} de ${widget.totalExercises}',
                                 ),
                               if (muscle != null)
-                                LiftrBadge(
-                                  label: muscle.toUpperCase(),
-                                  tone: LiftrBadgeTone.neutral,
+                                Text(
+                                  muscle.toUpperCase(),
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textTertiary,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                             ],
                           ),
@@ -705,12 +707,10 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         label: 'Trocar exercício',
                         button: true,
                         child: Material(
-                          color: colors.primaryMuted,
-                          borderRadius: BorderRadius.circular(radius.medium),
-                          clipBehavior: Clip.antiAlias,
+                          type: MaterialType.transparency,
                           child: InkWell(
                             onTap: widget.onSwapExercise,
-                            borderRadius: BorderRadius.circular(radius.medium),
+                            borderRadius: BorderRadius.circular(radius.small),
                             child: ExcludeSemantics(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
@@ -746,18 +746,23 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         ),
                       ),
                     const SizedBox(height: 6),
-                    LiftrBadge(
-                      label: badgeLabel,
-                      tone: isAllDone
-                          ? LiftrBadgeTone.success
-                          : LiftrBadgeTone.neutral,
+                    Text(
+                      badgeLabel,
+                      style: context.textTheme.labelSmall?.copyWith(
+                        color: isAllDone
+                            ? colors.primaryLight
+                            : colors.textTertiary,
+                        fontFeatures: AppTypography.tabularFeatures,
+                      ),
                     ),
                     if (!isCardio && rec != null && rec.isIncrease) ...[
                       const SizedBox(height: 6),
-                      LiftrBadge(
-                        label: 'SUBIR +${_formatWeight(rec.weightDeltaKg)} kg',
-                        tone: LiftrBadgeTone.success,
-                        icon: Icons.north_east_rounded,
+                      Text(
+                        'SUBIR +${_formatWeight(rec.weightDeltaKg)} kg',
+                        style: context.textTheme.labelSmall?.copyWith(
+                          color: colors.primaryLight,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ],
@@ -774,13 +779,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         ? progressRatio
                         : (rec?.type == ProgressionType.increase ? 1.0 : 0.15)),
               height: 5,
-              color:
-                  (isCardio
-                      ? isAllDone
-                      : (repsRemaining == 0 ||
-                            rec?.type == ProgressionType.increase))
-                  ? fitnessColors.progressUp
-                  : colors.primary,
+              color: colors.primary,
             ),
             const SizedBox(height: 6),
             Text(
@@ -804,7 +803,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         ? isAllDone
                         : (repsRemaining == 0 &&
                               (rec?.consecutiveCeilingHits ?? 0) >= 1))
-                    ? fitnessColors.progressUp
+                    ? colors.primaryLight
                     : (!isCardio &&
                           ((rec?.consecutiveCeilingHits ?? 0) == 1 ||
                               repsRemaining == 0))
@@ -1215,8 +1214,20 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const LiftrBadge(label: 'AQ', tone: LiftrBadgeTone.warning),
-                  const LiftrBadge(label: 'DROP', tone: LiftrBadgeTone.dropSet),
+                  Text(
+                    'AQ',
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'DROP',
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   Text(
                     'Toque no nº da série para alternar tipo',
                     style: context.textTheme.labelSmall?.copyWith(
@@ -1275,7 +1286,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         ),
                         style: TextButton.styleFrom(
                           minimumSize: const Size(48, 48),
-                          foregroundColor: fitnessColors.dropSetTag,
+                          foregroundColor: colors.primaryLight,
                         ),
                       ),
                     ),

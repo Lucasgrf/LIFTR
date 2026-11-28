@@ -9,7 +9,6 @@ import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -20,10 +19,7 @@ import 'package:personal_fitness_os/features/training/presentation/providers/ai_
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 
 class ImportPlanSheet extends ConsumerStatefulWidget {
-  const ImportPlanSheet({
-    super.key,
-    this.embedded = false,
-  });
+  const ImportPlanSheet({super.key, this.embedded = false});
 
   final bool embedded;
 
@@ -86,10 +82,7 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
     final text = data?.text?.trim() ?? '';
     if (text.isEmpty) {
       if (!mounted) return;
-      context.showSnackBar(
-        'Área de transferência vazia.',
-        isError: true,
-      );
+      context.showSnackBar('Área de transferência vazia.', isError: true);
       return;
     }
     _controller.text = text;
@@ -148,14 +141,8 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
             child: IconButton(
               tooltip: 'Fechar importação de treino',
               onPressed: () => Navigator.of(context).pop(),
-              constraints: const BoxConstraints(
-                minWidth: 48,
-                minHeight: 48,
-              ),
-              icon: Icon(
-                Icons.close_rounded,
-                color: colors.textSecondary,
-              ),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(Icons.close_rounded, color: colors.textSecondary),
             ),
           ),
         ),
@@ -175,7 +162,6 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
           minLines: 2,
           maxLines: 4,
           hint: 'LIFTR-PLAN-V1:...',
-          fillColor: colors.surfaceSubtle,
           style: context.textTheme.bodySmall?.copyWith(
             color: colors.textPrimary,
             fontFeatures: AppTypography.tabularFeatures,
@@ -196,32 +182,18 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
         ),
         if (_decodeError != null) ...[
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colors.danger.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(radius.medium),
-              border: Border.all(
-                color: colors.danger.withValues(alpha: 0.4),
-              ),
-            ),
-            child: Text(
-              _decodeError!,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: colors.danger,
-              ),
-            ),
+          Text(
+            _decodeError!,
+            style: context.textTheme.bodySmall?.copyWith(color: colors.danger),
           ),
         ],
         if (preview != null) ...[
           const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
-              color: colors.surfaceElevated,
-              borderRadius: BorderRadius.circular(radius.large),
-              border: Border.all(
-                color: colors.primary.withValues(alpha: 0.45),
+              border: Border.symmetric(
+                horizontal: BorderSide(color: colors.divider),
               ),
             ),
             child: Column(
@@ -231,62 +203,53 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
                   'Prévia do programa',
                   style: context.textTheme.labelMedium?.copyWith(
                     color: colors.textSecondary,
+                    fontWeight: FontWeight.w600,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  preview.planName,
-                  style: context.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    LiftrBadge(
-                      label: pluralize(
-                        preview.totalWorkoutsCount,
-                        'sessão',
-                        'sessões',
-                      ),
-                      tone: LiftrBadgeTone.brand,
-                    ),
-                    LiftrBadge(
-                      label: pluralize(
-                        preview.totalExercisesCount,
-                        'exercício',
-                        'exercícios',
-                      ),
-                      tone: LiftrBadgeTone.neutral,
-                    ),
-                    LiftrBadge(
-                      label: pluralize(
-                        preview.totalWorkingSetsCount,
-                        'série',
-                        'séries',
-                      ),
-                      tone: LiftrBadgeTone.neutral,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ...preview.workouts.map(
-                  (w) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      '• ${w.name} (${pluralize(w.exercises.length, 'exercício', 'exercícios')})',
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                        fontFeatures: AppTypography.tabularFeatures,
-                      ),
-                    ),
+                Text(preview.planName, style: context.textTheme.headlineSmall),
+                const SizedBox(height: 4),
+                Text(
+                  '${pluralize(preview.totalWorkoutsCount, 'sessão', 'sessões')} · '
+                  '${pluralize(preview.totalExercisesCount, 'exercício', 'exercícios')} · '
+                  '${pluralize(preview.totalWorkingSetsCount, 'série', 'séries')}',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: AppTypography.tabularFeatures,
                   ),
                 ),
+                const SizedBox(height: 12),
+                for (final workout in preview.workouts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            workout.name,
+                            style: context.textTheme.bodyMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          pluralize(
+                            workout.exercises.length,
+                            'exercício',
+                            'exercícios',
+                          ),
+                          style: context.textTheme.labelSmall?.copyWith(
+                            color: colors.textSecondary,
+                            fontFeatures: AppTypography.tabularFeatures,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 6),
                 Text(
                   'Exercícios personalizados que não existirem na sua conta serão criados automaticamente.',
                   style: context.textTheme.labelSmall?.copyWith(
-                    color: colors.primaryLight,
+                    color: colors.textSecondary,
                   ),
                 ),
               ],
@@ -298,9 +261,7 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
           label: 'Importar e ativar treino',
           icon: Icons.download_done_rounded,
           isLoading: _isSaving,
-          onPressed: preview != null && !_isSaving
-              ? _importAndActivate
-              : null,
+          onPressed: preview != null && !_isSaving ? _importAndActivate : null,
         ),
       ],
     );

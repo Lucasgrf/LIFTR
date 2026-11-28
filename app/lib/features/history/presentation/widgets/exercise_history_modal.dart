@@ -8,10 +8,8 @@ import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/charts/exercise_load_progression_chart.dart';
 import 'package:personal_fitness_os/core/widgets/empty_state_widget.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
@@ -53,16 +51,13 @@ class ExerciseHistoryModal extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
-    final fitnessColors = context.fitnessColors;
     final radius = context.appRadius;
     final historyAsync = ref.watch(exerciseHistoryProvider(exerciseId));
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LiftrSheetHeader(
-          title: exerciseName,
-        ),
+        LiftrSheetHeader(title: exerciseName),
         const SizedBox(height: 16),
         Expanded(
           child: historyAsync.when(
@@ -74,7 +69,8 @@ class ExerciseHistoryModal extends ConsumerWidget {
                 context: 'ExerciseHistoryModal.build',
               ),
               safetyNote: offlineSafetyNoteFor(err),
-              onRetry: () => ref.invalidate(exerciseHistoryProvider(exerciseId)),
+              onRetry: () =>
+                  ref.invalidate(exerciseHistoryProvider(exerciseId)),
             ),
             data: (records) {
               if (records.isEmpty) {
@@ -101,7 +97,7 @@ class ExerciseHistoryModal extends ConsumerWidget {
                           series: mapExerciseHistoryToLoadSeries(
                             records,
                             loadColor: colors.primary,
-                            e1rmColor: colors.info,
+                            e1rmColor: colors.textSecondary,
                           ),
                           referenceValue: prWeight,
                           referenceLabel: prWeight != null
@@ -120,55 +116,55 @@ class ExerciseHistoryModal extends ConsumerWidget {
                     );
                   }
                   final rec = records[index - 1];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: AppCard(
-                      padding: const EdgeInsets.all(14),
-                      backgroundColor: colors.surfaceSubtle,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  rec.sessionName,
-                                  style: context.textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${pluralize(rec.setsCount, 'série', 'séries')} · Melhor: ${formatWeightKgPtBr(rec.topWeightKg)} × ${pluralize(rec.topReps, 'rep', 'reps')}',
-                                  style: context.textTheme.bodySmall?.copyWith(
-                                    color: colors.textSecondary,
-                                    fontFeatures: AppTypography.tabularFeatures,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                  return Container(
+                    constraints: const BoxConstraints(minHeight: 68),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: colors.divider)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '1RM ${formatWeightKgPtBr(rec.bestEstimated1Rm)}',
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: fitnessColors.progressUp,
-                                  fontFeatures: AppTypography.tabularFeatures,
-                                ),
+                                rec.sessionName,
+                                style: context.textTheme.titleSmall,
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                rec.date.formatShort(),
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textTertiary,
+                                '${pluralize(rec.setsCount, 'série', 'séries')} · Melhor: ${formatWeightKgPtBr(rec.topWeightKg)} × ${pluralize(rec.topReps, 'rep', 'reps')}',
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: colors.textSecondary,
                                   fontFeatures: AppTypography.tabularFeatures,
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '1RM ${formatWeightKgPtBr(rec.bestEstimated1Rm)}',
+                              style: context.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              rec.date.formatShort(),
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: colors.textTertiary,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   );
                 },

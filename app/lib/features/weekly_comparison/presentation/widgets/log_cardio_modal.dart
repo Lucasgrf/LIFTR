@@ -7,7 +7,6 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
@@ -16,10 +15,7 @@ import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/c
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 
 class LogCardioModal extends ConsumerStatefulWidget {
-  const LogCardioModal({
-    super.key,
-    this.embedded = false,
-  });
+  const LogCardioModal({super.key, this.embedded = false});
 
   final bool embedded;
 
@@ -134,9 +130,7 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const LiftrSheetHeader(
-          title: 'Registrar cardio',
-        ),
+        const LiftrSheetHeader(title: 'Registrar cardio'),
         const SizedBox(height: 16),
         Text(
           'Modalidade',
@@ -155,10 +149,10 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
               button: true,
               selected: selected,
               child: Material(
-                color: selected ? colors.primaryMuted : colors.surfaceElevated,
+                color: selected ? colors.textPrimary : colors.surfaceSubtle,
                 shape: StadiumBorder(
                   side: BorderSide(
-                    color: selected ? colors.primary : colors.border,
+                    color: selected ? colors.textPrimary : colors.border,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -181,10 +175,11 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                       mod,
                       style: context.textTheme.labelMedium?.copyWith(
                         color: selected
-                            ? colors.primaryLight
+                            ? colors.background
                             : colors.textPrimary,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -201,23 +196,21 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
           ),
         ),
         const SizedBox(height: 8),
-        AppCard(
-          backgroundColor: colors.surfaceElevated,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.divider)),
+          ),
           child: Row(
             children: [
               Semantics(
                 label: 'Diminuir 5 minutos',
                 button: true,
                 child: Material(
-                  color: colors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.medium),
-                    side: BorderSide(color: colors.border),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                  type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () => _stepMinutes(-5),
+                    borderRadius: BorderRadius.circular(radius.full),
                     child: SizedBox(
                       width: 48,
                       height: 48,
@@ -254,21 +247,14 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                 label: 'Aumentar 5 minutos',
                 button: true,
                 child: Material(
-                  color: colors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.medium),
-                    side: BorderSide(color: colors.border),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                  type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () => _stepMinutes(5),
+                    borderRadius: BorderRadius.circular(radius.full),
                     child: SizedBox(
                       width: 48,
                       height: 48,
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: colors.textPrimary,
-                      ),
+                      child: Icon(Icons.add_rounded, color: colors.textPrimary),
                     ),
                   ),
                 ),
@@ -287,13 +273,8 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
               button: true,
               selected: isSelected,
               child: Material(
-                color: isSelected ? colors.primary : colors.surfaceElevated,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(radius.small),
-                  side: BorderSide(
-                    color: isSelected ? colors.primary : colors.border,
-                  ),
-                ),
+                color: isSelected ? colors.textPrimary : colors.surfaceSubtle,
+                shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () {
@@ -314,7 +295,7 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                       '${preset}m',
                       style: context.textTheme.labelMedium?.copyWith(
                         color: isSelected
-                            ? colors.onPrimary
+                            ? colors.background
                             : colors.textSecondary,
                         fontFeatures: AppTypography.tabularFeatures,
                       ),

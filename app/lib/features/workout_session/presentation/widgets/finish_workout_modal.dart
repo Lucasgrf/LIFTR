@@ -9,13 +9,10 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
@@ -82,12 +79,14 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
         try {
           final activePlan =
               ref.read(dashboardDataProvider).asData?.value.activePlan ??
-                  (SupabaseConfig.isConfigured
-                      ? ref.read(activeTrainingPlanProvider)
-                      : null);
+              (SupabaseConfig.isConfigured
+                  ? ref.read(activeTrainingPlanProvider)
+                  : null);
           final completedWorkoutId = widget.session.workoutId;
           if (activePlan != null && completedWorkoutId != null) {
-            ref.read(workoutQueueProvider.notifier).advanceAfterCompleted(
+            ref
+                .read(workoutQueueProvider.notifier)
+                .advanceAfterCompleted(
                   activePlan.id,
                   activePlan.workouts,
                   completedWorkoutId,
@@ -125,58 +124,43 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
     final colors = context.appColors;
     final radius = context.appRadius;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      spacing: context.appSpacing.space8,
+      runSpacing: context.appSpacing.space8,
       children: Mood.values.map((mood) {
         final meta = WorkoutMoodMeta.resolve(context, mood);
         final isSelected = _mood == mood;
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Semantics(
-              label: 'Sensação: ${meta.label}',
-              selected: isSelected,
-              button: true,
-              child: InkWell(
-                onTap: () => setState(() => _mood = mood),
-                borderRadius: BorderRadius.circular(radius.medium),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 62),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? meta.color.withValues(alpha: 0.16)
-                        : colors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(radius.medium),
-                    border: Border.all(
-                      color: isSelected ? meta.color : colors.border,
-                      width: isSelected ? 1.5 : 1,
-                    ),
+        final foreground = isSelected ? colors.background : colors.textPrimary;
+        return Semantics(
+          label: 'Sensação: ${meta.label}',
+          selected: isSelected,
+          button: true,
+          child: Material(
+            color: isSelected ? colors.textPrimary : colors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(radius.full),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => _mood = mood),
+              borderRadius: BorderRadius.circular(radius.full),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.appSpacing.space12,
                   ),
-                  child: Column(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      WorkoutMoodIcon(
-                        mood: mood,
-                        size: 24,
-                        color: isSelected
-                            ? meta.color
-                            : meta.color.withValues(alpha: 0.72),
-                      ),
-                      SizedBox(height: context.appSpacing.space4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
+                      WorkoutMoodIcon(mood: mood, size: 20, color: foreground),
+                      SizedBox(width: context.appSpacing.space8),
+                      Flexible(
                         child: Text(
                           meta.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: context.textTheme.labelSmall?.copyWith(
-                            fontWeight:
-                                isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected
-                                ? meta.color
-                                : colors.textSecondary,
+                          style: context.textTheme.labelMedium?.copyWith(
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: foreground,
                           ),
                         ),
                       ),
@@ -194,173 +178,128 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final fitnessColors = context.fitnessColors;
     final radius = context.appRadius;
     final minutes = widget.elapsedSeconds ~/ 60;
     final cardioSeconds = widget.session.totalCardioDurationSeconds;
 
-    final prevWeightsAsync =
-        ref.watch(sessionPreviousWeightsProvider(widget.session.id));
-    final prevWeights = prevWeightsAsync.asData?.value ?? const <String, double>{};
+    final prevWeightsAsync = ref.watch(
+      sessionPreviousWeightsProvider(widget.session.id),
+    );
+    final prevWeights =
+        prevWeightsAsync.asData?.value ?? const <String, double>{};
     final perf = SessionPerformanceCalculator.evaluate(
       widget.session,
       previousMaxWeightByExerciseId: prevWeights,
     );
 
-    final scoreTone = perf.executionScore >= 85
-        ? LiftrBadgeTone.success
-        : (perf.executionScore >= 65
-            ? LiftrBadgeTone.brand
-            : LiftrBadgeTone.warning);
-
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const LiftrSheetHeader(
-          title: 'Finalizar treino',
-        ),
+        const LiftrSheetHeader(title: 'Finalizar treino'),
         const SizedBox(height: 16),
-        AppCard(
-          padding: const EdgeInsets.all(16),
-          backgroundColor: colors.surfaceSubtle,
-          child: Row(
-            children: [
-              Expanded(
-                child: _FinishMetricItem(
-                  value: '$minutes min',
-                  label: 'Duração',
-                  valueColor: colors.primaryLight,
-                ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.symmetric(
+                horizontal: BorderSide(color: colors.divider),
               ),
-              Expanded(
-                child: _FinishMetricItem(
-                  value: '${widget.session.totalWorkingSetsCount}',
-                  label: 'Séries válidas',
-                  valueColor: fitnessColors.progressNeutral,
-                ),
-              ),
-              if (cardioSeconds > 0)
+            ),
+            child: Row(
+              children: [
                 Expanded(
                   child: _FinishMetricItem(
-                    value: formatCardioSeconds(cardioSeconds),
-                    label: 'Cardio',
-                    valueColor: colors.primaryLight,
+                    value: '$minutes min',
+                    label: 'Duração',
                   ),
-                )
-              else
+                ),
                 Expanded(
                   child: _FinishMetricItem(
-                    value: formatWeightKgPtBr(
-                      widget.session.totalVolumeKg,
-                      decimals: 0,
-                    ),
-                    label: 'Volume',
-                    valueColor: fitnessColors.progressUp,
+                    value: '${widget.session.totalWorkingSetsCount}',
+                    label: 'Séries válidas',
                   ),
                 ),
-            ],
+                Expanded(
+                  child: _FinishMetricItem(
+                    value: cardioSeconds > 0
+                        ? formatCardioSeconds(cardioSeconds)
+                        : formatWeightKgPtBr(
+                            widget.session.totalVolumeKg,
+                            decimals: 0,
+                          ),
+                    label: cardioSeconds > 0 ? 'Cardio' : 'Volume',
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 14),
-        // Automatic RPE & Execution Score card
-        AppCard(
-          backgroundColor: colors.surfaceElevated,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Text(
-                      'Avaliação automática',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.labelMedium?.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    LiftrBadge(
-                      label: perf.scoreLabel,
-                      tone: scoreTone,
-                    ),
-                  ],
-                ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final title = Text(
+              'Avaliação automática',
+              style: context.textTheme.labelMedium?.copyWith(
+                color: colors.textSecondary,
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'RPE estimado',
-                          style: context.textTheme.labelSmall?.copyWith(
-                            color: colors.textTertiary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          perf.autoRpe
-                              .toStringAsFixed(1)
-                              .replaceAll('.', ','),
-                          style: context.textTheme.headlineMedium?.copyWith(
-                            color: colors.primaryLight,
-                            fontFeatures: AppTypography.tabularFeatures,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 36,
-                    color: colors.divider,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Execução',
-                          style: context.textTheme.labelSmall?.copyWith(
-                            color: colors.textTertiary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${perf.executionScore}%',
-                          style: context.textTheme.headlineMedium?.copyWith(
-                            color: fitnessColors.progressUp,
-                            fontFeatures: AppTypography.tabularFeatures,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            );
+            final scoreLabel = Text(
+              perf.scoreLabel,
+              textAlign: constraints.maxWidth < 340
+                  ? TextAlign.start
+                  : TextAlign.end,
+              style: context.textTheme.labelSmall?.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(height: 10),
-              Text(
-                perf.rationale,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
+            );
+            if (constraints.maxWidth < 340) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [title, const SizedBox(height: 2), scoreLabel],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 8),
+                Flexible(child: scoreLabel),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _FinishMetricItem(
+                value: perf.autoRpe.toStringAsFixed(1).replaceAll('.', ','),
+                label: 'RPE estimado',
+                alignStart: true,
               ),
-            ],
+            ),
+            Container(width: 1, height: 40, color: colors.divider),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _FinishMetricItem(
+                value: '${perf.executionScore}%',
+                label: 'Execução',
+                alignStart: true,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          perf.rationale,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.textTheme.bodySmall?.copyWith(
+            color: colors.textSecondary,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Text(
           'Como você se sentiu?',
           style: context.textTheme.bodyMedium?.copyWith(
@@ -412,24 +351,27 @@ class _FinishMetricItem extends StatelessWidget {
   const _FinishMetricItem({
     required this.value,
     required this.label,
-    required this.valueColor,
+    this.alignStart = false,
   });
 
   final String value;
   final String label;
-  final Color valueColor;
+  final bool alignStart;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Column(
+      crossAxisAlignment: alignStart
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         Text(
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: context.textTheme.titleLarge?.copyWith(
-            color: valueColor,
+            color: colors.textPrimary,
             fontFeatures: AppTypography.tabularFeatures,
           ),
         ),
