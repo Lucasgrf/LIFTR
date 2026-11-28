@@ -4,6 +4,8 @@
 
 ## 1. Objetivo e critério de parada
 
+**Estado após o PR #44 e pendências para continuação:** consulte o [handoff de implementação](design/implementation-handoff.md). Ele registra as dez capturas cobertas, o orçamento de rasterização usado pela CI e as rotas/estados que ainda precisam de revisão visual. Este registro não altera o gate de paridade definido abaixo.
+
 Reimplementar as telas do app para que a apresentação corresponda ao HTML, sem preservar componentes do design anterior apenas por conveniência. A referência de comparação das telas móveis é um viewport de **390 × 844 px**, com largura útil de 390 px, tipografia Familjen Grotesk e conteúdo em português.
 
 O trabalho só pode ser considerado pronto quando cada tela do HTML e cada rota existente tiver sido capturada no mesmo tamanho, revisada lado a lado e ajustada. A hierarquia, alinhamento, tamanho, cor, espaçamento, raios, ícones, textos e comportamento visível precisam coincidir com a referência. Uma tela apenas “inspirada” no HTML não atende ao pedido. Não fazer merge enquanto houver diferença visual pendente.
