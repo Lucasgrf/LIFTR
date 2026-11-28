@@ -7,7 +7,6 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
@@ -150,7 +149,7 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
               button: true,
               selected: selected,
               child: Material(
-                color: selected ? colors.textPrimary : colors.surfaceElevated,
+                color: selected ? colors.textPrimary : colors.surfaceSubtle,
                 shape: StadiumBorder(
                   side: BorderSide(
                     color: selected ? colors.textPrimary : colors.border,
@@ -197,23 +196,21 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
           ),
         ),
         const SizedBox(height: 8),
-        AppCard(
-          backgroundColor: colors.surfaceElevated,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.divider)),
+          ),
           child: Row(
             children: [
               Semantics(
                 label: 'Diminuir 5 minutos',
                 button: true,
                 child: Material(
-                  color: colors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.medium),
-                    side: BorderSide(color: colors.border),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                  type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () => _stepMinutes(-5),
+                    borderRadius: BorderRadius.circular(radius.full),
                     child: SizedBox(
                       width: 48,
                       height: 48,
@@ -250,14 +247,10 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                 label: 'Aumentar 5 minutos',
                 button: true,
                 child: Material(
-                  color: colors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.medium),
-                    side: BorderSide(color: colors.border),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                  type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () => _stepMinutes(5),
+                    borderRadius: BorderRadius.circular(radius.full),
                     child: SizedBox(
                       width: 48,
                       height: 48,
@@ -280,13 +273,8 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
               button: true,
               selected: isSelected,
               child: Material(
-                color: isSelected ? colors.textPrimary : colors.surfaceElevated,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(radius.small),
-                  side: BorderSide(
-                    color: isSelected ? colors.textPrimary : colors.border,
-                  ),
-                ),
+                color: isSelected ? colors.textPrimary : colors.surfaceSubtle,
+                shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () {

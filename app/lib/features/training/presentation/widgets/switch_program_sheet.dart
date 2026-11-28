@@ -10,8 +10,6 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
@@ -202,15 +200,10 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
           child: ListView(
             padding: const EdgeInsets.only(top: 4, bottom: 16),
             children: [
-              // Preserved history banner
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: colors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(radius.medium),
-                  border: Border.all(color: colors.divider),
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
                       Icons.info_outline_rounded,
@@ -222,7 +215,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                       child: Text(
                         'Seu histórico de cargas e progressões é 100% preservado ao trocar de programa.',
                         style: context.textTheme.bodySmall?.copyWith(
-                          color: colors.textPrimary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
@@ -239,89 +232,27 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 ),
               ),
               const SizedBox(height: 8),
-              AppCard(
+              _ProgramActionRow(
+                icon: Icons.auto_awesome_rounded,
+                title: 'Montar treino com IA',
+                subtitle:
+                    'Estudo rápido com IA para criar as sessões e séries no seu perfil',
                 onTap: () {
                   HapticFeedback.selectionClick();
                   Navigator.pop(context);
                   context.push('/training/ai-generator');
                 },
-                backgroundColor: colors.surfaceSubtle,
-                borderColor: colors.divider,
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      color: colors.textPrimary,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Montar treino com IA',
-                            style: context.textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Estudo rápido com IA para criar as sessões e séries no seu perfil',
-                            style: context.textTheme.labelSmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: colors.textTertiary,
-                    ),
-                  ],
-                ),
               ),
-              const SizedBox(height: 8),
-              AppCard(
+              Divider(height: 1, color: colors.divider),
+              _ProgramActionRow(
+                icon: Icons.qr_code_scanner_rounded,
+                title: 'Importar treino por código',
+                subtitle: 'Cole um código LIFTR-PLAN-V1 compartilhado com você',
                 onTap: () {
                   HapticFeedback.selectionClick();
                   Navigator.pop(context);
                   ImportPlanSheet.show(context);
                 },
-                backgroundColor: colors.surfaceElevated,
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.qr_code_scanner_rounded,
-                      color: colors.textSecondary,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Importar treino por código',
-                            style: context.textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Cole um código LIFTR-PLAN-V1 compartilhado com você',
-                            style: context.textTheme.labelSmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: colors.textTertiary,
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 18),
 
@@ -335,87 +266,87 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 const SizedBox(height: 8),
                 ...widget.plans.map((plan) {
                   final busy = _busyKey == plan.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AppCard(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        if (plan.isActive) {
-                          Navigator.pop(context);
-                          context.push('/training/${plan.id}');
-                        } else {
-                          _activatePlan(plan);
-                        }
-                      },
-                      backgroundColor: plan.isActive
-                          ? colors.surfaceSubtle
-                          : colors.surfaceElevated,
-                      borderColor: plan.isActive
-                          ? colors.textPrimary
-                          : colors.border,
-                      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  plan.name,
-                                  style: context.textTheme.titleSmall,
+                  return Column(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (plan.isActive) {
+                            Navigator.pop(context);
+                            context.push('/training/${plan.id}');
+                          } else {
+                            _activatePlan(plan);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      plan.name,
+                                      style: context.textTheme.titleSmall,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões')} · ${pluralize(plan.totalWeeklySetsCount, 'série', 'séries')}',
+                                      style: context.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: colors.textSecondary,
+                                            fontFeatures:
+                                                AppTypography.tabularFeatures,
+                                          ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 3),
+                              ),
+                              if (busy)
+                                const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              else
                                 Text(
-                                  '${pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões')} · ${pluralize(plan.totalWeeklySetsCount, 'série', 'séries')}',
-                                  style: context.textTheme.labelSmall?.copyWith(
+                                  plan.isActive ? 'Ativo' : 'Ativar',
+                                  style: context.textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: plan.isActive
+                                            ? colors.primaryLight
+                                            : colors.textSecondary,
+                                      ),
+                                ),
+                              Semantics(
+                                label: 'Compartilhar ${plan.name}',
+                                button: true,
+                                child: IconButton(
+                                  tooltip: 'Compartilhar ${plan.name}',
+                                  onPressed: () {
+                                    HapticFeedback.selectionClick();
+                                    ExportPlanSheet.show(context, plan: plan);
+                                  },
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  icon: LiftrIcon(
+                                    LiftrIconName.share,
+                                    size: 18,
                                     color: colors.textSecondary,
-                                    fontFeatures: AppTypography.tabularFeatures,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          if (busy)
-                            const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          else if (plan.isActive)
-                            const LiftrBadge(
-                              label: 'Ativo',
-                              tone: LiftrBadgeTone.neutral,
-                            )
-                          else
-                            Text(
-                              'Ativar',
-                              style: context.textTheme.labelMedium?.copyWith(
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          Semantics(
-                            label: 'Compartilhar ${plan.name}',
-                            button: true,
-                            child: IconButton(
-                              tooltip: 'Compartilhar ${plan.name}',
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                ExportPlanSheet.show(context, plan: plan);
-                              },
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              icon: LiftrIcon(
-                                LiftrIconName.share,
-                                size: 18,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      Divider(height: 1, color: colors.divider),
+                    ],
                   );
                 }),
                 const SizedBox(height: 16),
@@ -430,63 +361,61 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
               const SizedBox(height: 8),
               ...templates.map((tpl) {
                 final busy = _busyKey == tpl.id;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
-                    onTap: () => _createFromTemplate(tpl),
-                    backgroundColor: colors.surfaceElevated,
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
+                return Column(
+                  children: [
+                    InkWell(
+                      onTap: () => _createFromTemplate(tpl),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     tpl.name,
                                     style: context.textTheme.titleSmall,
                                   ),
-                                  LiftrBadge(
-                                    label: '${tpl.daysPerWeek}×/sem',
-                                    tone: LiftrBadgeTone.neutral,
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${tpl.daysPerWeek}×/sem${tpl.focusTag == null ? '' : ' · ${tpl.focusTag}'}',
+                                    style: context.textTheme.labelSmall
+                                        ?.copyWith(
+                                          color: colors.textSecondary,
+                                          fontFeatures:
+                                              AppTypography.tabularFeatures,
+                                        ),
                                   ),
-                                  if (tpl.focusTag != null)
-                                    LiftrBadge(
-                                      label: tpl.focusTag!,
-                                      tone: LiftrBadgeTone.neutral,
-                                    ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tpl.queueDescription,
+                                    style: context.textTheme.bodySmall
+                                        ?.copyWith(color: colors.textSecondary),
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                tpl.queueDescription,
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textSecondary,
+                            ),
+                            const SizedBox(width: 8),
+                            if (busy)
+                              const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
                                 ),
+                              )
+                            else
+                              Icon(
+                                Icons.add_rounded,
+                                color: colors.textPrimary,
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        if (busy)
-                          const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        else
-                          Icon(
-                            Icons.add_circle_outline_rounded,
-                            color: colors.textPrimary,
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
+                    Divider(height: 1, color: colors.divider),
+                  ],
                 );
               }),
             ],
@@ -522,6 +451,54 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
           child: body,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgramActionRow extends StatelessWidget {
+  const _ProgramActionRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: colors.textSecondary, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right_rounded, color: colors.textTertiary),
+          ],
         ),
       ),
     );
