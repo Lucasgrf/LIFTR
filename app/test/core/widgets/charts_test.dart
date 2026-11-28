@@ -41,69 +41,69 @@ void main() {
   Widget createWidgetUnderTest(Widget child, {ThemeData? theme}) {
     return MaterialApp(
       theme: theme ?? AppTheme.dark(),
-      home: Scaffold(
-        body: SingleChildScrollView(child: child),
-      ),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
     );
   }
 
   group('ExerciseLoadProgressionChart Widget Test', () {
     testWidgets(
-        'should render chart, legend items and semantics in dark and light themes',
-        (tester) async {
-      final semantics = tester.ensureSemantics();
-      try {
-        for (final theme in [AppTheme.dark(), AppTheme.light()]) {
-          await tester.pumpWidget(
-            createWidgetUnderTest(
-              ExerciseLoadProgressionChart(series: buildSeries()),
-              theme: theme,
-            ),
-          );
-          await tester.pumpAndSettle();
+      'should render chart, legend items and semantics in dark and light themes',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          for (final theme in [AppTheme.dark(), AppTheme.light()]) {
+            await tester.pumpWidget(
+              createWidgetUnderTest(
+                ExerciseLoadProgressionChart(series: buildSeries()),
+                theme: theme,
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.text('PROGRESSÃO DE CARGA'), findsOneWidget);
-          expect(find.text('Carga máx'), findsOneWidget);
-          expect(find.text('1RM est'), findsOneWidget);
-          expect(
-            find.bySemanticsLabel(RegExp('^Gráfico de progressão de carga')),
-            findsOneWidget,
-          );
+            expect(find.text('Progressão de carga'), findsOneWidget);
+            expect(find.text('Carga máx'), findsOneWidget);
+            expect(find.text('1RM est'), findsOneWidget);
+            expect(
+              find.bySemanticsLabel(RegExp('^Gráfico de progressão de carga')),
+              findsOneWidget,
+            );
+          }
+        } finally {
+          semantics.dispose();
         }
-      } finally {
-        semantics.dispose();
-      }
-    });
+      },
+    );
 
     testWidgets(
-        'ExerciseLoadProgressionChart honors MediaQuery disableAnimations on LineChart duration',
-        (tester) async {
-      final series = buildSeries();
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: createWidgetUnderTest(
-            ExerciseLoadProgressionChart(series: series),
+      'ExerciseLoadProgressionChart honors MediaQuery disableAnimations on LineChart duration',
+      (tester) async {
+        final series = buildSeries();
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: createWidgetUnderTest(
+              ExerciseLoadProgressionChart(series: series),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      var chart = tester.widget<LineChart>(find.byType(LineChart));
-      expect(chart.duration, Duration.zero);
+        var chart = tester.widget<LineChart>(find.byType(LineChart));
+        expect(chart.duration, Duration.zero);
 
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(disableAnimations: false),
-          child: createWidgetUnderTest(
-            ExerciseLoadProgressionChart(series: series),
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: false),
+            child: createWidgetUnderTest(
+              ExerciseLoadProgressionChart(series: series),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      chart = tester.widget<LineChart>(find.byType(LineChart));
-      expect(chart.duration, const AppMotion().fast);
-    });
+        chart = tester.widget<LineChart>(find.byType(LineChart));
+        expect(chart.duration, const AppMotion().fast);
+      },
+    );
   });
 }

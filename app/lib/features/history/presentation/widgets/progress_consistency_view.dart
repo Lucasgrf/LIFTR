@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -154,7 +156,8 @@ class _ProgressConsistencyViewState
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 7,
-                            mainAxisExtent: 48,
+                            // HTML cells are 48px tall with a 4px row gap.
+                            mainAxisExtent: 52,
                           ),
                       itemBuilder: (context, index) {
                         final dayNumber = index - offset + 1;
@@ -201,7 +204,7 @@ class _ProgressConsistencyViewState
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: colors.danger,
+                                            color: colors.stampInk,
                                             width: 2,
                                           ),
                                         ),
@@ -209,7 +212,7 @@ class _ProgressConsistencyViewState
                                           initials,
                                           style: context.textTheme.labelSmall
                                               ?.copyWith(
-                                                color: colors.danger,
+                                                color: colors.stampInk,
                                                 fontWeight: FontWeight.w700,
                                               ),
                                         ),
@@ -282,6 +285,15 @@ class _ProgressConsistencyViewState
   }
 
   double _rotationFor(DateTime date) {
+    final referenceDegrees = switch (date.weekday) {
+      DateTime.monday => -6.0,
+      DateTime.tuesday => 5.0,
+      DateTime.thursday => -3.0,
+      DateTime.saturday => 4.0,
+      _ => null,
+    };
+    if (referenceDegrees != null) return referenceDegrees * math.pi / 180;
+
     const angles = <double>[-.105, .087, -.052, .07];
     return angles[date.day % angles.length];
   }

@@ -55,6 +55,25 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Completion stamp ink.
   Color get success => danger;
 
+  /// Completion stamps use multiply ink over their paper surface.
+  Color stampInkOn(
+    Color surface, {
+    double opacity = 1,
+    bool multiply = true,
+  }) {
+    final stamp = multiply
+        ? Color.fromARGB(
+            255,
+            (danger.r * surface.r * 255).round().clamp(0, 255),
+            (danger.g * surface.g * 255).round().clamp(0, 255),
+            (danger.b * surface.b * 255).round().clamp(0, 255),
+          )
+        : danger;
+    return Color.lerp(surface, stamp, opacity) ?? stamp;
+  }
+
+  Color get stampInk => stampInkOn(background);
+
   @override
   AppColors copyWith({
     Color? background,

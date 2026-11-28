@@ -191,7 +191,8 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                                     series: mapExerciseHistoryToLoadSeries(
                                       records,
                                       loadColor: context.appColors.primary,
-                                      e1rmColor: context.appColors.info,
+                                      e1rmColor:
+                                          context.appColors.textSecondary,
                                     ),
                                   ),
                                 );

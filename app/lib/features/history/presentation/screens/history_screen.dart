@@ -66,38 +66,42 @@ class HistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.appColors.background,
-      body: RefreshIndicator(
-        color: context.appColors.primary,
-        onRefresh: refreshHistory,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(0, 32, 0, 36),
-          children: [
-            ResponsiveContainer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Progresso', style: context.textTheme.displayMedium),
-                  const SizedBox(height: 21),
-                  ProgressSegmentedControl(
-                    selectedIndex: viewMode,
-                    onChanged: (index) {
-                      ref.read(historyViewModeProvider.notifier).state = index;
-                    },
-                  ),
+      body: Padding(
+        padding: EdgeInsets.only(bottom: viewMode == 0 ? 48 : 0),
+        child: RefreshIndicator(
+          color: context.appColors.primary,
+          onRefresh: refreshHistory,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(0, 32, 0, 36),
+            children: [
+              ResponsiveContainer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Progresso', style: context.textTheme.displayMedium),
+                    const SizedBox(height: 21),
+                    ProgressSegmentedControl(
+                      selectedIndex: viewMode,
+                      onChanged: (index) {
+                        ref.read(historyViewModeProvider.notifier).state =
+                            index;
+                      },
+                    ),
                   const SizedBox(height: 14),
-                  if (viewMode == 0)
-                    const ProgressExercisesView()
-                  else if (viewMode == 1)
-                    const ProgressWeightView()
-                  else if (viewMode == 2)
-                    const ProgressConsistencyView()
-                  else
-                    const ProgressWorkoutsView(),
-                ],
+                    if (viewMode == 0)
+                      const ProgressExercisesView()
+                    else if (viewMode == 1)
+                      const ProgressWeightView()
+                    else if (viewMode == 2)
+                      const ProgressConsistencyView()
+                    else
+                      const ProgressWorkoutsView(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

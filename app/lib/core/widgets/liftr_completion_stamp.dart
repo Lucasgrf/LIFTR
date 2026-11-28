@@ -4,13 +4,23 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 
 /// Completion mark reserved for a finished workout card.
 class LiftrCompletionStamp extends StatelessWidget {
-  const LiftrCompletionStamp({super.key, this.date});
+  const LiftrCompletionStamp({
+    super.key,
+    required this.surfaceColor,
+    this.date,
+  });
 
+  final Color surfaceColor;
   final String? date;
 
   @override
   Widget build(BuildContext context) {
-    final color = context.appColors.success.withValues(alpha: .9);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = context.appColors.stampInkOn(
+      surfaceColor,
+      opacity: .9,
+      multiply: !isDark,
+    );
     final radius = context.appRadius;
     return Semantics(
       label: date == null ? 'Treino feito' : 'Treino feito em $date',
@@ -49,7 +59,7 @@ class LiftrCompletionStamp extends StatelessWidget {
                       color: color,
                       fontSize: 13,
                       height: 1.45,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 1.04,
                     ),
                   ),

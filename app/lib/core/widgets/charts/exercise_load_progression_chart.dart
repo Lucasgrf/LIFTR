@@ -6,15 +6,15 @@ import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_motion.dart';
+import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/charts/chart_models.dart';
 
 class ExerciseLoadProgressionChart extends StatelessWidget {
   const ExerciseLoadProgressionChart({
     super.key,
     required this.series,
-    this.title = 'PROGRESSÃO DE CARGA',
+    this.title = 'Progressão de carga',
     this.emptyMessage =
         'Execute este exercício em pelo menos 2 sessões para visualizar a curva de força.',
     this.height = 180,
@@ -48,8 +48,8 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
     final direction = lastVal > firstVal
         ? 'tendência de alta'
         : lastVal < firstVal
-            ? 'tendência de queda'
-            : 'estável';
+        ? 'tendência de queda'
+        : 'estável';
     return 'Gráfico de progressão de carga: ${primary.label} de '
         '${_formatValue(firstVal)} $unit para ${_formatValue(lastVal)} $unit, '
         '$direction';
@@ -58,17 +58,18 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final nonEmptySeries =
-        series.where((s) => s.points.isNotEmpty).toList(growable: false);
+    final nonEmptySeries = series
+        .where((s) => s.points.isNotEmpty)
+        .toList(growable: false);
     final maxPointsCount = nonEmptySeries.fold<int>(
       0,
       (prev, s) => s.points.length > prev ? s.points.length : prev,
     );
 
     if (maxPointsCount < 2) {
-      return AppCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      return _buildChartSurface(
+        context,
+        Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildHeader(context, nonEmptySeries),
@@ -119,9 +120,9 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: _trendSemantics(nonEmptySeries),
-      child: AppCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      child: _buildChartSurface(
+        context,
+        Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildHeader(context, nonEmptySeries),
@@ -129,8 +130,10 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
             SizedBox(
               height: height,
               child: LineChart(
-                duration:
-                    context.appMotion.resolve(context, context.appMotion.fast),
+                duration: context.appMotion.resolve(
+                  context,
+                  context.appMotion.fast,
+                ),
                 LineChartData(
                   minY: minY,
                   maxY: maxY,
@@ -139,19 +142,21 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
                           horizontalLines: [
                             HorizontalLine(
                               y: referenceValue!,
-                              color: colors.textSecondary.withValues(alpha: 0.6),
+                              color: colors.textSecondary.withValues(
+                                alpha: 0.6,
+                              ),
                               strokeWidth: 1,
                               dashArray: const [6, 4],
                               label: referenceLabel != null
                                   ? HorizontalLineLabel(
                                       show: true,
                                       alignment: Alignment.topRight,
-                                      style:
-                                          context.textTheme.labelSmall?.copyWith(
-                                        color: colors.textSecondary,
-                                        fontFeatures:
-                                            AppTypography.tabularFeatures,
-                                      ),
+                                      style: context.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: colors.textSecondary,
+                                            fontFeatures:
+                                                AppTypography.tabularFeatures,
+                                          ),
                                       labelResolver: (_) => referenceLabel!,
                                     )
                                   : null,
@@ -176,9 +181,9 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
                         return touchedSpots.map((spot) {
                           final s = orderedForPaint[spot.barIndex];
                           final idx = spot.x.toInt().clamp(
-                                0,
-                                s.points.length - 1,
-                              );
+                            0,
+                            s.points.length - 1,
+                          );
                           final pt = s.points[idx];
                           final header = spot == touchedSpots.first
                               ? '${pt.date.formatShort()}\n'
@@ -230,11 +235,19 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
                           if (idx >= 0 && idx < primaryPoints.length) {
                             return Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                primaryPoints[idx].date.formatShort(),
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textTertiary,
-                                  fontFeatures: AppTypography.tabularFeatures,
+                              child: Transform.translate(
+                                offset: Offset(
+                                  idx == primaryPoints.length - 1
+                                      ? -context.appSpacing.space16
+                                      : 0,
+                                  0,
+                                ),
+                                child: Text(
+                                  primaryPoints[idx].date.formatShort(),
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textTertiary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
                                 ),
                               ),
                             );
@@ -262,11 +275,11 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
                             show: s.points.length <= 15,
                             getDotPainter: (spot, percent, barData, index) =>
                                 FlDotCirclePainter(
-                              radius: s.isDashed ? 3 : 3.5,
-                              color: s.color,
-                              strokeWidth: 1.5,
-                              strokeColor: colors.surface,
-                            ),
+                                  radius: s.isDashed ? 3 : 3.5,
+                                  color: s.color,
+                                  strokeWidth: 1.5,
+                                  strokeColor: colors.surface,
+                                ),
                           ),
                         ),
                       )
@@ -277,6 +290,17 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildChartSurface(BuildContext context, Widget child) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: colors.divider)),
+      ),
+      child: child,
     );
   }
 
@@ -291,10 +315,9 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
       children: [
         Text(
           title,
-          style: context.textTheme.labelMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colors.textSecondary,
-            letterSpacing: 1.1,
+          style: context.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary,
           ),
         ),
         if (activeSeries.isNotEmpty)

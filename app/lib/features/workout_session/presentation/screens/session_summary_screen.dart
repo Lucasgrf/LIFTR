@@ -279,6 +279,7 @@ class SessionSummaryScreen extends ConsumerWidget {
                                     top: 0,
                                     right: -4,
                                     child: LiftrCompletionStamp(
+                                      surfaceColor: cardColor,
                                       date: ptBrDateFormat(
                                         'd MMM',
                                       ).format(completedAt).toUpperCase(),
