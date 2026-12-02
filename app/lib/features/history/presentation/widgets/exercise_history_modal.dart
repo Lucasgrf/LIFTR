@@ -18,6 +18,8 @@ import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_animation_assets.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/history/presentation/mappers/exercise_chart_mapper.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 
@@ -26,17 +28,20 @@ class ExerciseHistoryModal extends ConsumerStatefulWidget {
     super.key,
     required this.exerciseId,
     required this.exerciseName,
+    this.isCustom = false,
     this.embedded = false,
   });
 
   final String exerciseId;
   final String exerciseName;
+  final bool isCustom;
   final bool embedded;
 
   static Future<void> show(
     BuildContext context, {
     required String exerciseId,
     required String exerciseName,
+    bool isCustom = false,
   }) {
     return showLiftrSheet<void>(
       context: context,
@@ -45,6 +50,7 @@ class ExerciseHistoryModal extends ConsumerStatefulWidget {
       builder: (context) => ExerciseHistoryModal(
         exerciseId: exerciseId,
         exerciseName: exerciseName,
+      isCustom: isCustom,
         embedded: true,
       ),
     );
@@ -122,6 +128,22 @@ class _ExerciseHistoryModalState extends ConsumerState<ExerciseHistoryModal> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (exerciseAnimationAssetForName(
+                              widget.exerciseName,
+                              isCustom: widget.isCustom,
+                            ) !=
+                            null) ...[
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ExerciseMovementPreview(
+                              exerciseName: widget.exerciseName,
+                              isCustom: widget.isCustom,
+                              size: 88,
+                              animate: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,

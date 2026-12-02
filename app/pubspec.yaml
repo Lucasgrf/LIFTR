@@ -87,6 +87,20 @@ flutter:
     - assets/icons/
     - assets/icons/exercises/
     - assets/images/
+    - assets/exercise_gifs/peito/
+    - assets/exercise_gifs/costas/
+    - assets/exercise_gifs/pernas_gluteos/
+    - assets/exercise_gifs/ombros/
+    - assets/exercise_gifs/bracos/
+    - assets/exercise_gifs/core/
+    - assets/exercise_gifs/cardio_opcional/
+    - assets/exercise_gifs/previews/peito/
+    - assets/exercise_gifs/previews/costas/
+    - assets/exercise_gifs/previews/pernas_gluteos/
+    - assets/exercise_gifs/previews/ombros/
+    - assets/exercise_gifs/previews/bracos/
+    - assets/exercise_gifs/previews/core/
+    - assets/exercise_gifs/previews/cardio_opcional/
 
 flutter_launcher_icons:
   android: true

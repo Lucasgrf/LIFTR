@@ -22,6 +22,7 @@ import 'package:personal_fitness_os/features/workout_session/domain/entities/log
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/initial_weight_estimator.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/logged_set_row.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 
 typedef SessionExerciseGuard = ({
   bool Function() hasInvalidUnsavedEdit,
@@ -485,6 +486,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      ExerciseMovementPreview(
+                        exerciseName: exerciseName,
+                        exercise: se.exercise,
+                        size: 40,
+                        animate: false,
+                        excludeSemantics: true,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,6 +634,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                ExerciseMovementPreview(
+                  exerciseName: exerciseName,
+                  exercise: se.exercise,
+                  size: 64,
+                  animate: true,
+                  excludeSemantics: true,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Material(
                     type: MaterialType.transparency,

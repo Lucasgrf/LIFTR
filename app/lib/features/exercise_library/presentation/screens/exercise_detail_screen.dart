@@ -16,7 +16,7 @@ import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_card.dart';
-import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_diagram.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/history/presentation/mappers/exercise_chart_mapper.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -146,9 +146,11 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                         children: [
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: ExerciseDiagram(
+                            child: ExerciseMovementPreview(
+                              exerciseName: exercise.name,
                               exercise: exercise,
-                              size: 120,
+                              size: 136,
+                              animate: true,
                             ),
                           ),
                           const SizedBox(height: 20),
