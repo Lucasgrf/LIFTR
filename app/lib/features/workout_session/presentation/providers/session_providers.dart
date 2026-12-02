@@ -72,7 +72,12 @@ final sessionAutoSyncProvider = Provider<void>((ref) {
   }
 
   void triggerSyncIfReady() {
-    final repo = ref.read(sessionRepositoryProvider);
+    final SessionRepository repo;
+    try {
+      repo = ref.read(sessionRepositoryProvider);
+    } catch (_) {
+      return;
+    }
     final isOnline = ref.read(isOnlineStreamProvider).asData?.value ?? true;
     final simulated = ref.read(simulatedOfflineProvider);
     if (isOnline && !simulated && repo is SessionRepositoryImpl) {

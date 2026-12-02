@@ -202,25 +202,29 @@ class WeeklyComparisonScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 28),
 
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
                                       'Métricas da semana',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
                                       style: context.textTheme.titleMedium,
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    previous != null
-                                        ? 'Atual vs anterior'
-                                        : 'Baseline inicial',
-                                    style: context.textTheme.labelSmall
-                                        ?.copyWith(color: colors.textTertiary),
-                                  ),
-                                ],
+                                    Text(
+                                      previous != null
+                                          ? 'Atual vs anterior'
+                                          : 'Baseline inicial',
+                                      style: context.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: colors.textTertiary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               if (previous == null) ...[
                                 const SizedBox(height: 6),

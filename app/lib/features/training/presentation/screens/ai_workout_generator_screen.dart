@@ -1017,8 +1017,10 @@ class _AiWorkoutGeneratorScreenState
                         ),
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
+                            flex: 3,
                             child: Text(
                               workout.exercises[i].exerciseName,
                               style: context.textTheme.bodyMedium?.copyWith(
@@ -1028,13 +1030,16 @@ class _AiWorkoutGeneratorScreenState
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            workout.exercises[i].prescriptionSummary,
-                            textAlign: TextAlign.right,
-                            style: context.textTheme.bodyMedium?.copyWith(
-                              color: WorkoutCardPalette.penInk,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: AppTypography.tabularFeatures,
+                          Flexible(
+                            flex: 2,
+                            child: Text(
+                              workout.exercises[i].prescriptionSummary,
+                              textAlign: TextAlign.right,
+                              style: context.textTheme.bodyMedium?.copyWith(
+                                color: WorkoutCardPalette.penInk,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
                             ),
                           ),
                         ],
