@@ -155,17 +155,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SettingsScreen(),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          final segments = state.uri.pathSegments;
-          final isWorkoutDetail =
-              segments.length == 4 &&
-              segments[0] == 'training' &&
-              segments[2] == 'workout';
-          return AppShell(
-            navigationShell: navigationShell,
-            showNavigationBar: !isWorkoutDetail,
-          );
-        },
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
         branches: [
           StatefulShellBranch(
             routes: [

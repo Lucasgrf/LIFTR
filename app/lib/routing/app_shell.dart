@@ -7,10 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/update/app_update_providers.dart';
 import 'package:personal_fitness_os/core/update/app_update_widgets.dart';
-import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -76,88 +77,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  Widget _buildDarkTodayDock(BuildContext context, AppColors colors) {
-    final selectedIndex = widget.navigationShell.currentIndex;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.background,
-        border: Border(top: BorderSide(color: colors.divider)),
-      ),
-      child: SizedBox(
-        height: 54,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            children: List.generate(_destinations.length, (index) {
-              final item = _destinations[index];
-              final isSelected = selectedIndex == index;
-              final fg = isSelected ? colors.textPrimary : colors.textSecondary;
-
-              return Expanded(
-                child: Semantics(
-                  label: item.label,
-                  selected: isSelected,
-                  button: true,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: InkWell(onTap: () => _goBranch(index)),
-                      ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: ClipRect(
-                            child: OverflowBox(
-                              alignment: Alignment.topCenter,
-                              minHeight: 61,
-                              maxHeight: 61,
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 14),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      LiftrIcon(
-                                        isSelected
-                                            ? item.activeIcon
-                                            : item.icon,
-                                        color: fg,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        item.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: context.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: fg,
-                                              fontWeight: isSelected
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final radius = context.appRadius;
     ref.watch(sessionAutoSyncProvider);
     final isOfflineMode = ref.watch(isOfflineModeProvider);
     final pendingCount = ref.watch(pendingSyncCountProvider);
@@ -172,12 +95,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final showOfflineBanner = isOfflineMode && !_bannerDismissed;
     final showUpdateBanner = !isOfflineMode && updateState.shouldShowBanner;
     final selectedIndex = widget.navigationShell.currentIndex;
-    final isDarkToday =
-        selectedIndex == 0 &&
-        Theme.of(context).brightness == Brightness.dark &&
-        MediaQuery.sizeOf(context).width >= 390 &&
-        MediaQuery.sizeOf(context).width <= 430 &&
-        MediaQuery.textScalerOf(context).scale(14) < 20;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -202,73 +119,64 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       ),
       bottomNavigationBar: widget.showNavigationBar
-          ? isDarkToday
-                ? _buildDarkTodayDock(context, colors)
-                : DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.background,
-                      border: Border(top: BorderSide(color: colors.divider)),
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        // SafeArea supplies the device's bottom inset. The HTML
-                        // dock's bottom padding represents that same inset.
-                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                        child: Row(
-                          children: List.generate(_destinations.length, (
-                            index,
-                          ) {
-                            final item = _destinations[index];
-                            final isSelected = selectedIndex == index;
-                            final fg = isSelected
-                                ? colors.textPrimary
-                                : colors.textSecondary;
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.background,
+                border: Border(top: BorderSide(color: colors.divider)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                  child: Row(
+                    children: List.generate(_destinations.length, (index) {
+                      final item = _destinations[index];
+                      final isSelected = selectedIndex == index;
+                      final fg = isSelected
+                          ? colors.textPrimary
+                          : colors.textSecondary;
 
-                            return Expanded(
-                              child: Semantics(
-                                label: item.label,
-                                selected: isSelected,
-                                button: true,
-                                child: InkWell(
-                                  onTap: () => _goBranch(index),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        LiftrIcon(
-                                          isSelected
-                                              ? item.activeIcon
-                                              : item.icon,
-                                          color: fg,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          item.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: context.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: fg,
-                                                fontWeight: isSelected
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w500,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
+                      return Expanded(
+                        child: Semantics(
+                          label: item.label,
+                          selected: isSelected,
+                          button: true,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(radius.medium),
+                            onTap: () => _goBranch(index),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  LiftrIcon(
+                                    isSelected ? item.activeIcon : item.icon,
+                                    color: fg,
                                   ),
-                                ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.textTheme.labelSmall
+                                        ?.copyWith(
+                                          color: fg,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                        ),
+                                  ),
+                                ],
                               ),
-                            );
-                          }),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  )
+                      );
+                    }),
+                  ),
+                ),
+              ),
+            )
           : null,
     );
   }

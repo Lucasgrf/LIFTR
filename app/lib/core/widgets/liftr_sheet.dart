@@ -16,6 +16,7 @@ Future<T?> showLiftrSheet<T>({
   String? eyebrow,
   String? subtitle,
   Widget? trailing,
+  bool showCloseButton = true,
   bool isScrollable = true,
   double? heightFactor,
   double maxHeightFactor = 0.9,
@@ -23,11 +24,14 @@ Future<T?> showLiftrSheet<T>({
   bool enableDrag = true,
   EdgeInsetsGeometry? contentPadding,
 }) {
+  final disableAnimations = MediaQuery.disableAnimationsOf(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
+    barrierColor: const Color(0x800E1018),
+    sheetAnimationStyle: disableAnimations ? AnimationStyle.noAnimation : null,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     builder: (ctx) {
@@ -76,6 +80,7 @@ Future<T?> showLiftrSheet<T>({
                       eyebrow: eyebrow,
                       subtitle: subtitle,
                       trailing: trailing,
+                      showCloseButton: showCloseButton,
                     ),
                     SizedBox(height: spacing.space12),
                   ],
@@ -95,6 +100,7 @@ Future<T?> showLiftrSheet<T>({
                       eyebrow: eyebrow,
                       subtitle: subtitle,
                       trailing: trailing,
+                      showCloseButton: showCloseButton,
                     ),
                     SizedBox(height: spacing.space12),
                   ],
@@ -115,11 +121,13 @@ Future<T?> showLiftrSheet<T>({
             decoration: BoxDecoration(
               color: colors.surface,
               borderRadius: sheetRadius,
-              border: Border(
-                top: BorderSide(color: colors.border),
-                left: BorderSide(color: colors.border),
-                right: BorderSide(color: colors.border),
-              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x40000000),
+                  blurRadius: 32,
+                  offset: Offset(0, -12),
+                ),
+              ],
             ),
             child: ClipRRect(
               borderRadius: sheetRadius,

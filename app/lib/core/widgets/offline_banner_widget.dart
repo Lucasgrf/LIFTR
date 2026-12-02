@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 
 class OfflineBannerWidget extends StatelessWidget {
   const OfflineBannerWidget({
@@ -17,11 +18,11 @@ class OfflineBannerWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final pendingWord = pendingChangesCount == 1
-        ? 'alteração salva'
-        : 'alterações salvas';
+        ? 'alteração salva neste celular'
+        : 'alterações salvas neste celular';
     final text = pendingChangesCount > 0
-        ? 'Modo Offline • $pendingChangesCount $pendingWord localmente'
-        : 'Modo Offline • Alterações salvas localmente';
+        ? 'Sem internet · $pendingChangesCount $pendingWord'
+        : 'Sem internet · O treino fica salvo neste celular e sobe quando voltar';
 
     return Semantics(
       liveRegion: true,
@@ -39,7 +40,7 @@ class OfflineBannerWidget extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: context.textTheme.bodySmall?.copyWith(
                   color: colors.textSecondary,
@@ -56,10 +57,12 @@ class OfflineBannerWidget extends StatelessWidget {
                   child: SizedBox(
                     width: 48,
                     height: 48,
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: colors.textSecondary,
+                    child: Center(
+                      child: LiftrIcon(
+                        LiftrIconName.close,
+                        size: 16,
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),

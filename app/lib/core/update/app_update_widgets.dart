@@ -9,6 +9,7 @@ import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/update/app_update_info.dart';
 import 'package:personal_fitness_os/core/update/app_update_providers.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
@@ -28,83 +29,69 @@ class AppUpdateBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
-    return Material(
-      color: colors.primaryMuted,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: colors.primary.withValues(alpha: 0.28),
-              width: 1,
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.only(left: 20),
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(bottom: BorderSide(color: colors.divider)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Nova versão v${updateInfo.versionName} disponível',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: colors.textSecondary,
+                fontFeatures: AppTypography.tabularFeatures,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.only(left: 12),
-          child: Row(
-            children: [
-              Icon(
-                Icons.system_update_rounded,
-                size: 16,
-                color: colors.primaryLight,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
+          const SizedBox(width: 4),
+          Semantics(
+            label: 'Atualizar aplicativo',
+            button: true,
+            child: InkWell(
+              onTap: onUpdateTap,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                alignment: Alignment.center,
                 child: Text(
-                  'Nova versão v${updateInfo.versionName} disponível',
-                  style: context.textTheme.labelSmall?.copyWith(
+                  'Atualizar',
+                  style: context.textTheme.labelMedium?.copyWith(
                     color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppTypography.tabularFeatures,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Semantics(
-                label: 'Atualizar aplicativo',
-                button: true,
-                child: InkWell(
-                  onTap: onUpdateTap,
-                  borderRadius: BorderRadius.circular(radius.small),
-                  child: Container(
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Atualizar',
-                      style: context.textTheme.labelSmall?.copyWith(
-                        color: colors.primaryLight,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    decoration: TextDecoration.underline,
+                    decorationColor: colors.textPrimary,
+                    decorationThickness: 1.5,
                   ),
                 ),
               ),
-              Semantics(
-                label: 'Ocultar aviso de atualização',
-                button: true,
-                child: InkWell(
-                  onTap: onDismiss,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: colors.textTertiary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Semantics(
+            label: 'Ocultar aviso de atualização',
+            button: true,
+            child: InkWell(
+              onTap: onDismiss,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: LiftrIcon(
+                    LiftrIconName.close,
+                    size: 16,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -164,6 +151,7 @@ class _AppUpdateSheetState extends ConsumerState<AppUpdateSheet>
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final radius = context.appRadius;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final updateState = ref.watch(appUpdateProvider);
     final notifier = ref.read(appUpdateProvider.notifier);
     final update = updateState.availableUpdate;
@@ -205,21 +193,8 @@ class _AppUpdateSheetState extends ConsumerState<AppUpdateSheet>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LiftrSheetHeader(
-          title: 'Nova versão do LIFTR',
+          title: 'Nova versão do liftr',
           subtitle: '$remoteLabel · ${update.formattedSize}',
-          trailing: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.primaryMuted,
-              borderRadius: BorderRadius.circular(radius.small),
-            ),
-            child: Icon(
-              Icons.system_update_rounded,
-              size: 20,
-              color: colors.primaryLight,
-            ),
-          ),
         ),
         const SizedBox(height: 12),
         Text(
@@ -233,11 +208,10 @@ class _AppUpdateSheetState extends ConsumerState<AppUpdateSheet>
           const SizedBox(height: 14),
           Container(
             constraints: const BoxConstraints(maxHeight: 160),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(radius.medium),
-              border: Border.all(color: colors.border),
+              borderRadius: BorderRadius.circular(radius.large),
             ),
             child: SingleChildScrollView(
               child: Text(
@@ -257,129 +231,123 @@ class _AppUpdateSheetState extends ConsumerState<AppUpdateSheet>
             height: 8,
             trackColor: colors.surfaceSubtle,
           ),
-            const SizedBox(height: 8),
-            Text(
-              updateState.totalBytes > 0
-                  ? 'Baixando ${_formatBytes(updateState.receivedBytes)} de ${_formatBytes(updateState.totalBytes)}...'
-                  : 'Baixando atualização...',
+          const SizedBox(height: 8),
+          Text(
+            updateState.totalBytes > 0
+                ? 'Baixando ${_formatBytes(updateState.receivedBytes)} de ${_formatBytes(updateState.totalBytes)}...'
+                : 'Baixando atualização...',
+            style: context.textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+              fontFeatures: AppTypography.tabularFeatures,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          AppButton.secondary(
+            label: 'Cancelar',
+            onPressed: notifier.cancelDownload,
+          ),
+        ] else if (updateState.phase == AppUpdatePhase.verifying) ...[
+          LinearProgressIndicator(
+            value: disableAnimations ? 0.6 : null,
+            backgroundColor: colors.surfaceSubtle,
+            color: colors.primary,
+            borderRadius: BorderRadius.circular(radius.full),
+            minHeight: 8,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Verificando integridade SHA-256...',
+            style: context.textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ] else if (updateState.phase == AppUpdatePhase.permissionRequired) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(radius.large),
+            ),
+            child: Text(
+              'Permita que o liftr instale atualizações nas configurações do Android. Ao voltar, a instalação continuará automaticamente.',
               style: context.textTheme.bodySmall?.copyWith(
-                color: colors.textSecondary,
-                fontFeatures: AppTypography.tabularFeatures,
+                color: colors.textPrimary,
               ),
-              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 14),
-            AppButton.secondary(
-              label: 'Cancelar',
-              onPressed: notifier.cancelDownload,
+          ),
+          const SizedBox(height: 14),
+          AppButton.primary(
+            label: 'Permitir instalação',
+            liftrIcon: LiftrIconName.info,
+            onPressed: notifier.openInstallPermissionSettings,
+          ),
+          const SizedBox(height: 10),
+          AppButton.secondary(
+            label: 'Já permiti, instalar agora',
+            onPressed: notifier.retryInstallDownloadedApk,
+          ),
+        ] else if (updateState.phase == AppUpdatePhase.installing) ...[
+          Text(
+            'Instalador do Android aberto. Confirme a atualização para concluir.',
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: colors.textSecondary,
             ),
-          ] else if (updateState.phase == AppUpdatePhase.verifying) ...[
-            LinearProgressIndicator(
-              backgroundColor: colors.surfaceSubtle,
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(radius.full),
-              minHeight: 8,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          AppButton.primary(
+            label: 'Abrir instalador novamente',
+            liftrIcon: LiftrIconName.download,
+            onPressed: notifier.retryInstallDownloadedApk,
+          ),
+          const SizedBox(height: 10),
+          AppButton.secondary(
+            label: 'Fechar',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ] else if (updateState.phase == AppUpdatePhase.error) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(radius.large),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Verificando integridade SHA-256...',
+            child: Text(
+              updateState.errorMessage ?? 'Falha ao atualizar o app.',
               style: context.textTheme.bodySmall?.copyWith(
-                color: colors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ] else if (updateState.phase ==
-              AppUpdatePhase.permissionRequired) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.warning.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(radius.medium),
-                border: Border.all(
-                  color: colors.warning.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Text(
-                'Permita que o LIFTR instale atualizações nas configurações do Android. Ao voltar, a instalação continuará automaticamente.',
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colors.textPrimary,
-                ),
+                color: colors.danger,
               ),
             ),
-            const SizedBox(height: 14),
-            AppButton.primary(
-              label: 'Permitir instalação',
-              icon: Icons.security_rounded,
-              onPressed: notifier.openInstallPermissionSettings,
-            ),
-            const SizedBox(height: 10),
-            AppButton.secondary(
-              label: 'Já permiti, instalar agora',
-              onPressed: notifier.retryInstallDownloadedApk,
-            ),
-          ] else if (updateState.phase == AppUpdatePhase.installing) ...[
-            Text(
-              'Instalador do Android aberto. Confirme a atualização para concluir.',
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: colors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 14),
-            AppButton.primary(
-              label: 'Abrir instalador novamente',
-              icon: Icons.install_mobile_rounded,
-              onPressed: notifier.retryInstallDownloadedApk,
-            ),
-            const SizedBox(height: 10),
-            AppButton.secondary(
-              label: 'Fechar',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ] else if (updateState.phase == AppUpdatePhase.error) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.danger.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(radius.medium),
-                border: Border.all(
-                  color: colors.danger.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Text(
-                updateState.errorMessage ?? 'Falha ao atualizar o app.',
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colors.danger,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            AppButton.primary(
-              label: 'Tentar novamente',
-              icon: Icons.refresh_rounded,
-              onPressed: notifier.downloadAndInstall,
-            ),
-            const SizedBox(height: 10),
-            AppButton.secondary(
-              label: 'Fechar',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ] else ...[
-            AppButton.primary(
-              label: 'Atualizar agora',
-              icon: Icons.download_rounded,
-              onPressed: notifier.downloadAndInstall,
-            ),
-            const SizedBox(height: 10),
-            AppButton.secondary(
-              label: 'Depois',
-              onPressed: () {
-                notifier.dismissBanner();
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
+          ),
+          const SizedBox(height: 14),
+          AppButton.primary(
+            label: 'Tentar novamente',
+            liftrIcon: LiftrIconName.refresh,
+            onPressed: notifier.downloadAndInstall,
+          ),
+          const SizedBox(height: 10),
+          AppButton.secondary(
+            label: 'Fechar',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ] else ...[
+          AppButton.primary(
+            label: 'Atualizar agora',
+            liftrIcon: LiftrIconName.download,
+            onPressed: notifier.downloadAndInstall,
+          ),
+          const SizedBox(height: 10),
+          AppButton.secondary(
+            label: 'Depois',
+            onPressed: () {
+              notifier.dismissBanner();
+              Navigator.of(context).pop();
+            },
+          ),
         ],
+      ],
     );
 
     if (widget.embedded) {

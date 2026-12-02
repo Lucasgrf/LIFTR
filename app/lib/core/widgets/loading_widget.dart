@@ -9,9 +9,14 @@ class LoadingWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: CircularProgressIndicator(
-        color: context.appColors.primary,
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: 'Carregando',
+      child: Center(
+        child: CircularProgressIndicator(
+          value: disableAnimations ? 0.75 : null,
+          color: context.appColors.primary,
+        ),
       ),
     );
   }
@@ -34,6 +39,9 @@ class LiftrShimmerBox extends StatelessWidget {
     final colors = context.appColors;
     final radius = borderRadius ?? context.appRadius.large;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final highlightColor =
+        Color.lerp(colors.surfaceSubtle, colors.background, 0.5) ??
+        colors.background;
 
     final box = Container(
       width: width,
@@ -41,7 +49,6 @@ class LiftrShimmerBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceSubtle,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: colors.borderSubtle),
       ),
     );
 
@@ -51,7 +58,7 @@ class LiftrShimmerBox extends StatelessWidget {
 
     return Shimmer.fromColors(
       baseColor: colors.surfaceSubtle,
-      highlightColor: colors.surfaceElevated,
+      highlightColor: highlightColor,
       child: box,
     );
   }
@@ -72,32 +79,35 @@ class LiftrScreenSkeleton extends StatelessWidget {
     final radius = context.appRadius;
     final spacing = context.appSpacing;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        spacing.space16,
-        spacing.space12,
-        spacing.space16,
-        spacing.space32,
-      ),
-      physics: const NeverScrollableScrollPhysics(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (showHero) ...[
-            LiftrShimmerBox(height: 200, borderRadius: radius.large),
-            AppSpacing.verticalGap24,
-            LiftrShimmerBox(width: 140, height: 18, borderRadius: radius.xs),
-            AppSpacing.verticalGap12,
-          ],
-          ...List.generate(
-            itemCount,
-            (index) => Padding(
-              padding: EdgeInsets.only(bottom: spacing.space12),
-              child: LiftrShimmerBox(height: 80, borderRadius: radius.medium),
+    return Semantics(
+      label: 'Carregando conteúdo',
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          spacing.space20,
+          spacing.space12,
+          spacing.space20,
+          spacing.space32,
+        ),
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showHero) ...[
+              LiftrShimmerBox(height: 200, borderRadius: radius.small),
+              AppSpacing.verticalGap24,
+              LiftrShimmerBox(width: 140, height: 18, borderRadius: radius.small),
+              AppSpacing.verticalGap12,
+            ],
+            ...List.generate(
+              itemCount,
+              (index) => Padding(
+                padding: EdgeInsets.only(bottom: spacing.space12),
+                child: LiftrShimmerBox(height: 68, borderRadius: radius.medium),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

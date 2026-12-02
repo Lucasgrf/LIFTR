@@ -10,7 +10,7 @@ class LiftrBrandMark extends StatelessWidget {
     super.key,
     this.size = 24,
     this.variant = LiftrMarkVariant.brand,
-    this.semanticLabel = 'Símbolo LIFTR',
+    this.semanticLabel = 'liftr',
   });
 
   final double size;
@@ -87,7 +87,7 @@ class LiftrWordmark extends StatelessWidget {
       child: SvgPicture.asset(
         asset,
         height: height,
-        width: height * 2.99,
+        width: height * (2503 / 860),
         fit: BoxFit.contain,
         colorFilter: filterColor == null
             ? null
@@ -97,11 +97,12 @@ class LiftrWordmark extends StatelessWidget {
   }
 }
 
-/// Lowercase LIFTR wordmark without the ramp symbol, used under the splash mark.
+/// Lowercase liftr wordmark without the ramp symbol, used under the splash mark.
 class LiftrWordmarkOnly extends StatelessWidget {
-  const LiftrWordmarkOnly({super.key, this.height = 55});
+  const LiftrWordmarkOnly({super.key, this.height = 55, this.color});
 
   final double height;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -113,7 +114,7 @@ class LiftrWordmarkOnly extends StatelessWidget {
       width: height * 2.03,
       fit: BoxFit.contain,
       colorFilter: ColorFilter.mode(
-        context.appColors.textPrimary,
+        color ?? context.appColors.textPrimary,
         BlendMode.srcIn,
       ),
     ),
