@@ -6,6 +6,7 @@ import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
@@ -76,10 +77,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         context.go('/login');
         return;
       }
-      context.showSnackBar(
-        message,
-        isError: true,
-      );
+      context.showSnackBar(message, isError: true);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -93,9 +91,22 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     context.go('/login');
   }
 
+  bool _hasActiveRecoverySession() {
+    if (!SupabaseConfig.isConfigured) return true;
+    if (ref.watch(passwordRecoveryPendingProvider)) return true;
+    try {
+      return Supabase.instance.client.auth.currentSession != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final radius = context.appRadius;
+    final spacing = context.appSpacing;
+    final hasSession = _hasActiveRecoverySession();
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -113,14 +124,32 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       alignment: Alignment.centerLeft,
                       child: LiftrWordmark(),
                     ),
-                    AppSpacing.verticalGap12,
+                    const SizedBox(height: 18),
+                    Text('Nova senha', style: context.textTheme.displaySmall),
+                    const SizedBox(height: 8),
                     Text(
                       'Defina sua nova senha para voltar aos treinos.',
                       style: context.textTheme.bodyLarge?.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
-                    AppSpacing.verticalGap32,
+                    AppSpacing.verticalGap24,
+                    if (!hasSession) ...[
+                      Container(
+                        padding: EdgeInsets.all(spacing.space16),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(radius.xl),
+                        ),
+                        child: Text(
+                          'Link de recuperação ausente ou expirado. Volte ao login para solicitar um novo link.',
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      AppSpacing.verticalGap20,
+                    ],
                     AutofillGroup(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,9 +204,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       onPressed: _isLoading ? null : _submit,
                     ),
                     AppSpacing.verticalGap12,
-                    AppButton.text(
-                      label: 'Voltar ao login',
-                      onPressed: _isLoading ? null : _cancelRecovery,
+                    Center(
+                      child: AppButton.text(
+                        label: 'Voltar ao login',
+                        onPressed: _isLoading ? null : _cancelRecovery,
+                      ),
                     ),
                   ],
                 ),

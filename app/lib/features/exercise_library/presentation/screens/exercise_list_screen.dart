@@ -4,12 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/empty_state_widget.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_card.dart';
@@ -78,13 +79,21 @@ class _ExerciseListScreenState extends ConsumerState<ExerciseListScreen> {
                     child: AppInput(
                       hint: 'Buscar exercício por nome...',
                       controller: _searchController,
-                      prefix: Icon(
-                        Icons.search_rounded,
-                        color: context.appColors.textTertiary,
+                      prefix: Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: LiftrIcon(
+                          LiftrIconName.search,
+                          size: 18,
+                          color: context.appColors.textTertiary,
+                        ),
                       ),
                       suffix: _searchQuery.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              icon: LiftrIcon(
+                                LiftrIconName.close,
+                                size: 18,
+                                color: context.appColors.textSecondary,
+                              ),
                               tooltip: 'Limpar busca',
                               onPressed: () {
                                 _searchController.clear();
@@ -191,35 +200,31 @@ class _ExerciseListScreenState extends ConsumerState<ExerciseListScreen> {
                             return RefreshIndicator(
                               onRefresh: refreshExercises,
                               color: context.appColors.primary,
-                              child: LayoutBuilder(
-                                builder: (context, constraints) => ListView(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  children: [
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        minHeight: constraints.maxHeight,
-                                      ),
-                                      child: EmptyStateWidget(
-                                        icon: Icons.fitness_center_rounded,
-                                        title: 'Nenhum exercício encontrado',
-                                        subtitle: hasActiveFilter
-                                            ? 'Tente buscar por outro nome ou limpar os filtros aplicados.'
-                                            : 'Nenhum exercício cadastrado no momento.',
-                                        actionLabel: _searchQuery.isNotEmpty
-                                            ? 'Limpar busca'
-                                            : (hasActiveFilter
-                                                  ? 'Limpar Filtros'
-                                                  : 'Criar Exercício'),
-                                        onAction: hasActiveFilter
-                                            ? _clearFilters
-                                            : () => context.push(
-                                                '/exercises/new',
-                                              ),
-                                      ),
-                                    ),
-                                  ],
+                              child: ListView(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 24,
                                 ),
+                                children: [
+                                  LiftrBlankFiche(
+                                    title: 'Nenhum exercício encontrado',
+                                    description: hasActiveFilter
+                                        ? 'Tente buscar por outro nome ou limpar os filtros aplicados.'
+                                        : 'Nenhum exercício cadastrado no momento.',
+                                  ),
+                                  const SizedBox(height: 16),
+                                  AppButton.primary(
+                                    label: _searchQuery.isNotEmpty
+                                        ? 'Limpar busca'
+                                        : (hasActiveFilter
+                                              ? 'Limpar Filtros'
+                                              : 'Criar Exercício'),
+                                    onPressed: hasActiveFilter
+                                        ? _clearFilters
+                                        : () => context.push('/exercises/new'),
+                                  ),
+                                ],
                               ),
                             );
                           }
@@ -253,22 +258,22 @@ class _ExerciseListScreenState extends ConsumerState<ExerciseListScreen> {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: ResponsiveContainer(
-          heightFactor: 1,
-          padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
-          child: OutlinedButton.icon(
-            onPressed: () => context.push('/exercises/new'),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Novo exercício'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(56),
-              foregroundColor: context.appColors.textPrimary,
-              side: BorderSide(
-                color: context.appColors.textPrimary,
-                width: 1.5,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(context.appRadius.medium),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.appColors.background,
+            border: Border(
+              top: BorderSide(color: context.appColors.divider),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: ResponsiveContainer(
+              heightFactor: 1,
+              padding: EdgeInsets.zero,
+              child: AppButton.secondary(
+                label: 'Novo exercício',
+                liftrIcon: LiftrIconName.plus,
+                onPressed: () => context.push('/exercises/new'),
               ),
             ),
           ),

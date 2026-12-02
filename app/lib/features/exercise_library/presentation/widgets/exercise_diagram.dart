@@ -153,11 +153,13 @@ class ExerciseDiagram extends StatelessWidget {
     required this.exercise,
     this.size = 56,
     this.showFrame = true,
+    this.excludeSemantics = false,
   });
 
   final Exercise exercise;
   final double size;
   final bool showFrame;
+  final bool excludeSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +178,10 @@ class ExerciseDiagram extends StatelessWidget {
       width: size,
       height: size,
       colorMapper: mapper,
-      semanticsLabel: 'Diagrama biomecânico de ${exercise.name}',
+      excludeFromSemantics: excludeSemantics,
+      semanticsLabel: excludeSemantics
+          ? null
+          : 'Diagrama biomecânico de ${exercise.name}',
     );
 
     if (!showFrame) {
@@ -186,9 +191,8 @@ class ExerciseDiagram extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(size >= 96 ? 12 : 6),
       decoration: BoxDecoration(
-        color: colors.surfaceElevated,
-        borderRadius: BorderRadius.circular(radius.medium),
-        border: Border.all(color: colors.border),
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(radius.large),
       ),
       child: svg,
     );

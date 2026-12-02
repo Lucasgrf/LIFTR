@@ -11,11 +11,12 @@ import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_brand_mark.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/profile/presentation/providers/profile_providers.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
@@ -69,32 +70,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _showForgotPasswordDialog() async {
-    await showDialog<void>(
+  Future<void> _showForgotPasswordSheet() async {
+    await showLiftrSheet<void>(
       context: context,
-      builder: (_) => _EmailLinkDialog(
-        title: 'Redefinir senha',
+      title: 'Redefinir senha',
+      builder: (_) => _EmailLinkSheet(
         prompt:
             'Informe o e-mail da sua conta para receber o link de recuperação.',
         sentMessage:
             'Se houver uma conta com esse e-mail, enviaremos um link para redefinir sua senha.',
-        logContext: 'ForgotPasswordDialog._submit',
+        logContext: 'ForgotPasswordSheet._submit',
         initialEmail: _emailController.text.trim(),
         onSend: ref.read(passwordResetSenderProvider),
       ),
     );
   }
 
-  Future<void> _showResendConfirmationDialog() async {
-    await showDialog<void>(
+  Future<void> _showResendConfirmationSheet() async {
+    await showLiftrSheet<void>(
       context: context,
-      builder: (_) => _EmailLinkDialog(
-        title: 'Reenviar confirmação',
+      title: 'Reenviar confirmação',
+      builder: (_) => _EmailLinkSheet(
         prompt:
             'Informe o e-mail cadastrado para receber um novo link de confirmação.',
         sentMessage:
             'Se houver um cadastro pendente para esse e-mail, enviaremos um novo link de confirmação.',
-        logContext: 'ResendConfirmationDialog._submit',
+        logContext: 'ResendConfirmationSheet._submit',
         initialEmail: _emailController.text.trim(),
         onSend: ref.read(confirmationResenderProvider),
       ),
@@ -102,6 +103,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -137,6 +139,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final radius = context.appRadius;
     final spacing = context.appSpacing;
     final recoveryError = ref.watch(passwordRecoveryErrorProvider);
 
@@ -156,19 +159,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       alignment: Alignment.centerLeft,
                       child: LiftrWordmark(),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 18),
+                    Text('Entrar', style: context.textTheme.displaySmall),
+                    const SizedBox(height: 8),
                     Text(
                       'Seu próximo treino, sem calendário fixo.',
                       style: context.textTheme.bodyLarge?.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 36),
+                    const SizedBox(height: 32),
                     if (recoveryError != null) ...[
-                      AppCard(
-                        variant: AppCardVariant.accented,
-                        accentColor: colors.warning,
+                      Container(
                         padding: EdgeInsets.all(spacing.space16),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(radius.xl),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -183,7 +190,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               spacing: 8,
                               runSpacing: 4,
                               children: [
-                                TextButton(
+                                AppButton.text(
+                                  label: 'Solicitar novo link',
                                   onPressed: () {
                                     ref
                                             .read(
@@ -192,21 +200,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             )
                                             .state =
                                         null;
-                                    _showForgotPasswordDialog();
+                                    _showForgotPasswordSheet();
                                   },
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Solicitar novo link',
-                                    style: context.textTheme.labelLarge
-                                        ?.copyWith(color: colors.textPrimary),
-                                  ),
                                 ),
-                                TextButton(
+                                AppButton.text(
+                                  label: 'Reenviar confirmação',
                                   onPressed: () {
                                     ref
                                             .read(
@@ -215,19 +213,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             )
                                             .state =
                                         null;
-                                    _showResendConfirmationDialog();
+                                    _showResendConfirmationSheet();
                                   },
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Reenviar confirmação',
-                                    style: context.textTheme.labelLarge
-                                        ?.copyWith(color: colors.textPrimary),
-                                  ),
                                 ),
                               ],
                             ),
@@ -283,55 +270,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _isLoading
-                            ? null
-                            : _showForgotPasswordDialog,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        child: Text(
-                          'Esqueci minha senha',
-                          style: context.textTheme.labelMedium?.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
+                      child: AppButton.text(
+                        label: 'Esqueci minha senha',
+                        onPressed: _isLoading ? null : _showForgotPasswordSheet,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
                     AppButton.primary(
                       label: 'Entrar',
                       isLoading: _isLoading,
                       onPressed: _submit,
                     ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: TextButton(
-                        onPressed: () => context.go('/register'),
-                        child: Text.rich(
-                          TextSpan(
-                            text: 'Ainda não tem conta? ',
-                            style: context.textTheme.bodyMedium?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'Criar conta',
-                                style: context.textTheme.bodyMedium?.copyWith(
-                                  color: colors.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Ainda não tem conta?',
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: colors.textSecondary,
                           ),
                         ),
-                      ),
+                        AppButton.text(
+                          label: 'Criar conta',
+                          onPressed: _isLoading
+                              ? null
+                              : () => context.go('/register'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     Text(
                       '100% offline-first · Seus treinos ficam salvos localmente no aparelho.',
                       textAlign: TextAlign.center,
@@ -350,9 +321,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-class _EmailLinkDialog extends StatefulWidget {
-  const _EmailLinkDialog({
-    required this.title,
+class _EmailLinkSheet extends StatefulWidget {
+  const _EmailLinkSheet({
     required this.prompt,
     required this.sentMessage,
     required this.logContext,
@@ -360,7 +330,6 @@ class _EmailLinkDialog extends StatefulWidget {
     required this.onSend,
   });
 
-  final String title;
   final String prompt;
   final String sentMessage;
   final String logContext;
@@ -368,10 +337,10 @@ class _EmailLinkDialog extends StatefulWidget {
   final Future<void> Function(String email) onSend;
 
   @override
-  State<_EmailLinkDialog> createState() => _EmailLinkDialogState();
+  State<_EmailLinkSheet> createState() => _EmailLinkSheetState();
 }
 
-class _EmailLinkDialogState extends State<_EmailLinkDialog> {
+class _EmailLinkSheetState extends State<_EmailLinkSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _emailController = TextEditingController(
     text: widget.initialEmail,
@@ -439,74 +408,73 @@ class _EmailLinkDialogState extends State<_EmailLinkDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return AlertDialog(
-      title: Text(widget.title),
-      content: _sent
-          ? Text(
-              widget.sentMessage,
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: colors.textSecondary,
-              ),
-            )
-          : Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    widget.prompt,
-                    style: context.textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  AppInput(
-                    label: 'E-mail',
-                    hint: 'voce@exemplo.com',
-                    controller: _emailController,
-                    enabled: !_isSubmitting,
-                    autofocus: widget.initialEmail.isEmpty,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.email],
-                    errorText: _errorMessage,
-                    onFieldSubmitted: (_) => _submit(),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Informe seu e-mail';
-                      }
-                      if (!value.contains('@')) {
-                        return 'Informe um e-mail válido';
-                      }
-                      return null;
-                    },
-                  ),
-                ],
-              ),
+    if (_sent) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.sentMessage,
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: colors.textSecondary,
             ),
-      actions: _sent
-          ? [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: const Text('Fechar'),
-              ),
-            ]
-          : [
-              TextButton(
-                onPressed: _isSubmitting
-                    ? null
-                    : () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: const Text('Cancelar'),
-              ),
-              TextButton(
-                onPressed: _isSubmitting ? null : _submit,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(_isSubmitting ? 'Enviando...' : 'Enviar link'),
-              ),
-            ],
+          ),
+          const SizedBox(height: 20),
+          AppButton.primary(
+            label: 'Fechar',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      );
+    }
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.prompt,
+            style: context.textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          AppInput(
+            label: 'E-mail',
+            hint: 'voce@exemplo.com',
+            controller: _emailController,
+            enabled: !_isSubmitting,
+            autofocus: widget.initialEmail.isEmpty,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            errorText: _errorMessage,
+            onFieldSubmitted: (_) => _submit(),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Informe seu e-mail';
+              }
+              if (!value.contains('@')) {
+                return 'Informe um e-mail válido';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 20),
+          AppButton.primary(
+            label: _isSubmitting ? 'Enviando...' : 'Enviar link',
+            isLoading: _isSubmitting,
+            onPressed: _submit,
+          ),
+          const SizedBox(height: 8),
+          AppButton.text(
+            label: 'Cancelar',
+            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -12,12 +12,11 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_motion.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
@@ -179,10 +178,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  Future<void> _finish({
-    required bool whatsappConnected,
-    bool openAiGenerator = false,
-  }) async {
+  Future<void> _finish({bool openAiGenerator = false}) async {
     if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
     HapticFeedback.mediumImpact();
@@ -208,7 +204,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         daysPerWeek: _daysPerWeek,
         splitName: _selectedSplit.name,
       );
-      notifier.completeOnboarding(whatsappConnected: whatsappConnected);
+      notifier.completeOnboarding(whatsappConnected: false);
 
       final upsertWeight = ref.read(upsertDailyWeightUseCaseProvider);
       if (upsertWeight != null) {
@@ -313,7 +309,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              // Chrome top bar
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
                 child: Column(
@@ -331,8 +326,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 minWidth: 48,
                                 minHeight: 48,
                               ),
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
+                              icon: LiftrIcon(
+                                LiftrIconName.back,
                                 color: colors.textPrimary,
                               ),
                             ),
@@ -341,7 +336,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           Expanded(
                             child: LiftrProgressBar(
                               progress: (_step + 1) / _totalSteps,
-                              height: 4,
+                              height: 2,
+                              trackColor: colors.divider,
+                              borderRadius: 0,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -365,7 +362,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ),
 
-              // Step content
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -400,7 +396,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ),
 
-              // Fixed Bottom CTA
               if (_step < _totalSteps - 1)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
@@ -432,7 +427,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case 4:
         return _buildScheduleStep(context);
       default:
-        return _buildWhatsappStep(context);
+        return _buildReadyStep(context);
     }
   }
 
@@ -445,7 +440,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: context.textTheme.headlineMedium),
+        Text(title, style: context.textTheme.displaySmall),
         const SizedBox(height: 8),
         Text(
           subtitle,
@@ -482,9 +477,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Widget _buildBodyDataStep(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(16);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 320;
+        final isNarrow = constraints.maxWidth < 340 || scale >= 21;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -492,30 +488,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               context,
               title: 'Seus dados corporais',
               subtitle:
-                  'Usamos isso apenas para calcular suas metas iniciais de carga e gasto calórico.',
+                  'Usamos isso para calcular suas metas iniciais e acompanhar sua evolução.',
             ),
-            _buildPair(
-              context,
-              isNarrow: isNarrow,
-              rowCrossAxisAlignment: CrossAxisAlignment.center,
-              first: _SelectableOptionCard(
-                title: 'Masculino',
-                selected: _sex == 'M',
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  setState(() => _sex = 'M');
-                },
-              ),
-              second: _SelectableOptionCard(
-                title: 'Feminino',
-                selected: _sex == 'F',
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  setState(() => _sex = 'F');
-                },
-              ),
+            LiftrListGroup(
+              children: [
+                _SelectableRuledOption(
+                  title: 'Masculino',
+                  selected: _sex == 'M',
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    setState(() => _sex = 'M');
+                  },
+                ),
+                _SelectableRuledOption(
+                  title: 'Feminino',
+                  selected: _sex == 'F',
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    setState(() => _sex = 'F');
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             _buildPair(
               context,
               isNarrow: isNarrow,
@@ -571,22 +566,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           context,
           title: 'Qual é o seu objetivo?',
           subtitle:
-              'Define o ritmo de ganho ou perda de peso nas tendências e relatórios semanais.',
+              'Define o ritmo de ganho ou perda de peso nas tendências e comparações.',
         ),
-        ...UserGoal.values.map(
-          (goal) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _SelectableOptionCard(
-              title: goal.label,
-              subtitle: goal.subtitle,
-              selected: _goal == goal,
-              minHeight: 84,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                setState(() => _goal = goal);
-              },
-            ),
-          ),
+        LiftrListGroup(
+          children: UserGoal.values
+              .map(
+                (goal) => _SelectableRuledOption(
+                  title: goal.label,
+                  subtitle: goal.subtitle,
+                  selected: _goal == goal,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    setState(() => _goal = goal);
+                  },
+                ),
+              )
+              .toList(),
         ),
       ],
     );
@@ -602,20 +597,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           subtitle:
               'Ajusta o ritmo de progressão inicial sugerido pelo motor de treino.',
         ),
-        ...UserExperience.values.map(
-          (exp) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _SelectableOptionCard(
-              title: exp.label,
-              subtitle: exp.subtitle,
-              selected: _experience == exp,
-              minHeight: 88,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                setState(() => _experience = exp);
-              },
-            ),
-          ),
+        LiftrListGroup(
+          children: UserExperience.values
+              .map(
+                (exp) => _SelectableRuledOption(
+                  title: exp.label,
+                  subtitle: exp.subtitle,
+                  selected: _experience == exp,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    setState(() => _experience = exp);
+                  },
+                ),
+              )
+              .toList(),
         ),
       ],
     );
@@ -630,20 +625,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           title: 'Atividade fora da academia',
           subtitle: 'Considera sua movimentação diária no trabalho e rotina.',
         ),
-        ...ActivityLevel.values.map(
-          (level) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _SelectableOptionCard(
-              title: level.label,
-              subtitle: level.subtitle,
-              selected: _activityLevel == level,
-              minHeight: 72,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                setState(() => _activityLevel = level);
-              },
-            ),
-          ),
+        LiftrListGroup(
+          children: ActivityLevel.values
+              .map(
+                (level) => _SelectableRuledOption(
+                  title: level.label,
+                  subtitle: level.subtitle,
+                  selected: _activityLevel == level,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    setState(() => _activityLevel = level);
+                  },
+                ),
+              )
+              .toList(),
         ),
       ],
     );
@@ -672,16 +667,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               selected: isSelected,
               button: true,
               child: Material(
-                color: isSelected ? colors.textPrimary : colors.surfaceElevated,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(radius.medium),
-                  side: BorderSide(
-                    color: isSelected ? colors.textPrimary : colors.border,
-                    width: 1.5,
-                  ),
-                ),
+                color: isSelected ? colors.textPrimary : colors.surfaceSubtle,
+                shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
+                  customBorder: const StadiumBorder(),
                   onTap: () {
                     HapticFeedback.lightImpact();
                     setState(() {
@@ -710,42 +700,40 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           }).toList(),
         ),
         const SizedBox(height: 24),
-        AppCard(
-          borderRadius: radius.xl,
-          borderColor: colors.divider,
+        Container(
           padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: colors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(radius.xl),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    const LiftrBadge(
-                      label: 'Sugestão automática',
-                      tone: LiftrBadgeTone.neutral,
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _splitOptionIndex++);
-                      },
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Sugestão automática',
+                      style: context.textTheme.labelMedium?.copyWith(
+                        color: colors.textSecondary,
                       ),
-                      child: const Text('Alternar'),
                     ),
-                  ],
-                ),
+                  ),
+                  AppButton.text(
+                    label: 'Alternar',
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _splitOptionIndex++);
+                    },
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 '$_daysPerWeek dias → ${split.name}',
-                style: context.textTheme.titleLarge,
+                style: context.textTheme.titleLarge?.copyWith(
+                  fontFeatures: AppTypography.tabularFeatures,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -765,9 +753,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(radius.small),
-                      border: Border.all(color: colors.border),
+                      color: colors.background,
+                      borderRadius: BorderRadius.circular(radius.full),
                     ),
                     child: Text(
                       sessionName,
@@ -800,17 +787,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     child: Material(
                       color: isSelected
                           ? colors.textPrimary
-                          : colors.surfaceElevated,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(radius.medium),
-                        side: BorderSide(
-                          color: isSelected
-                              ? colors.textPrimary
-                              : colors.border,
-                        ),
-                      ),
+                          : colors.background,
+                      shape: const StadiumBorder(),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
+                        customBorder: const StadiumBorder(),
                         onTap: () {
                           HapticFeedback.selectionClick();
                           setState(() => _splitOptionIndex = idx);
@@ -819,8 +800,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           constraints: const BoxConstraints(minHeight: 48),
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 14,
+                            vertical: 10,
                           ),
                           child: Text(
                             option.shortLabel,
@@ -843,114 +824,72 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildWhatsappStep(BuildContext context) {
-    final colors = context.appColors;
-    final radius = context.appRadius;
-    final fitnessColors = context.fitnessColors;
-
+  Widget _buildReadyStep(BuildContext context) {
+    final weightText = '${_weightController.text.trim()} kg';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
-        Center(
-          child: Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: fitnessColors.progressUp.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(radius.xl),
-              border: Border.all(
-                color: fitnessColors.progressUp.withValues(alpha: 0.35),
-              ),
+        _buildStepHeader(
+          context,
+          title: 'Tudo pronto',
+          subtitle:
+              'Seu perfil está configurado. Agora você já pode montar seu primeiro programa de treino ou ir direto para a fila de fichas.',
+        ),
+        LiftrListGroup(
+          header: 'Resumo inicial',
+          children: [
+            LiftrListRow(
+              label: 'Objetivo',
+              value: _goal.label,
+              showChevron: false,
             ),
-            child: Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 34,
-              color: fitnessColors.progressUp,
+            LiftrListRow(
+              label: 'Experiência',
+              value: _experience.label,
+              showChevron: false,
             ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        Text(
-          'Conecte seu WhatsApp',
-          style: context.textTheme.headlineMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'O app foca 100% no treino. Dieta, peso e relatórios acontecem pelo WhatsApp.',
-          style: context.textTheme.bodyMedium?.copyWith(
-            color: colors.textSecondary,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        const AppCard(
-          padding: EdgeInsets.all(16),
-          child: Column(
-            children: [
-              _BulletRow(
-                icon: Icons.restaurant_rounded,
-                text: 'Registre refeições por áudio ou texto em segundos',
-              ),
-              SizedBox(height: 14),
-              _BulletRow(
-                icon: Icons.monitor_weight_rounded,
-                text:
-                    'Envie seu peso pela manhã para atualizar a tendência EMA',
-              ),
-              SizedBox(height: 14),
-              _BulletRow(
-                icon: Icons.summarize_rounded,
-                text:
-                    'Receba resumo pós-treino e relatório semanal todo domingo',
-              ),
-            ],
-          ),
+            LiftrListRow(
+              label: 'Peso inicial',
+              value: weightText,
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Divisão sugerida',
+              value: '$_daysPerWeek dias · ${_selectedSplit.name}',
+              showChevron: false,
+            ),
+          ],
         ),
         const SizedBox(height: 28),
         AppButton.primary(
-          label: 'Conectar WhatsApp',
-          icon: Icons.link_rounded,
+          label: 'Montar meu treino com IA',
           isLoading: _isSubmitting,
           onPressed: _isSubmitting
               ? null
-              : () => _finish(whatsappConnected: true),
+              : () => _finish(openAiGenerator: true),
         ),
         const SizedBox(height: 10),
         AppButton.secondary(
-          label: 'Montar meu treino com IA',
-          icon: Icons.auto_awesome_rounded,
-          onPressed: _isSubmitting
-              ? null
-              : () => _finish(whatsappConnected: false, openAiGenerator: true),
-        ),
-        const SizedBox(height: 10),
-        AppButton.text(
-          label: 'Pular e fazer depois',
-          onPressed: _isSubmitting
-              ? null
-              : () => _finish(whatsappConnected: false),
+          label: 'Ir para o app',
+          onPressed: _isSubmitting ? null : () => _finish(),
         ),
       ],
     );
   }
 }
 
-class _SelectableOptionCard extends StatelessWidget {
-  const _SelectableOptionCard({
+class _SelectableRuledOption extends StatelessWidget {
+  const _SelectableRuledOption({
     required this.title,
     this.subtitle,
     required this.selected,
     required this.onTap,
-    this.minHeight = 58,
   });
 
   final String title;
   final String? subtitle;
   final bool selected;
   final VoidCallback onTap;
-  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -959,61 +898,46 @@ class _SelectableOptionCard extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: AppCard(
+      child: InkWell(
         onTap: onTap,
-        backgroundColor: selected
-            ? colors.textPrimary.withValues(alpha: 0.1)
-            : colors.surface,
-        borderColor: selected ? colors.textPrimary : colors.border,
-        borderWidth: selected ? 1.5 : 1,
-        constraints: BoxConstraints(minHeight: minHeight),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: context.textTheme.titleMedium?.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                     Text(
-                      subtitle!,
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
+                      title,
+                      style: context.textTheme.titleMedium?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle!,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? colors.textPrimary : Colors.transparent,
-                border: Border.all(
-                  color: selected ? colors.textPrimary : colors.border,
-                  width: 1.5,
                 ),
               ),
-              child: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: colors.background,
-                    )
-                  : null,
-            ),
-          ],
+              const SizedBox(width: 12),
+              if (selected)
+                LiftrIcon(
+                  LiftrIconName.check,
+                  size: 18,
+                  color: colors.primary,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1043,6 +967,7 @@ class _NumericStepInput extends StatelessWidget {
       label: label,
       controller: controller,
       onChanged: onChanged,
+      usePenInk: true,
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
       inputFormatters: [
         if (decimal)
@@ -1055,41 +980,6 @@ class _NumericStepInput extends StatelessWidget {
       style: context.textTheme.titleLarge?.copyWith(
         fontFeatures: AppTypography.tabularFeatures,
       ),
-    );
-  }
-}
-
-class _BulletRow extends StatelessWidget {
-  const _BulletRow({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final fitnessColors = context.fitnessColors;
-    return Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: fitnessColors.progressUp.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(context.appRadius.small),
-          ),
-          child: Icon(icon, size: 18, color: fitnessColors.progressUp),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: context.textTheme.bodyMedium?.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

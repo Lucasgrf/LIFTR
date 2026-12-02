@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 
@@ -36,7 +35,6 @@ class MuscleFilterChips extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
-    final radius = context.appRadius;
     final spacing = context.appSpacing;
     final effectiveSelectedMuscle = onSelected != null
         ? selectedMuscle
@@ -60,46 +58,57 @@ class MuscleFilterChips extends ConsumerWidget {
                   final label = option['label']!;
                   final isSelected = effectiveSelectedMuscle == key;
 
-                  return FilterChip(
+                  return Semantics(
+                    label: label,
+                    button: true,
                     selected: isSelected,
-                    showCheckmark: false,
-                    materialTapTargetSize: MaterialTapTargetSize.padded,
-                    label: Text(label),
-                    labelStyle: context.textTheme.labelMedium?.copyWith(
+                    child: Material(
                       color: isSelected
-                          ? colors.background
-                          : colors.textSecondary,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                    backgroundColor: colors.surfaceElevated,
-                    selectedColor: colors.textPrimary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.small),
-                      side: BorderSide(
-                        color: isSelected ? colors.textPrimary : colors.border,
-                        width: 1,
+                          ? colors.textPrimary
+                          : colors.surfaceSubtle,
+                      shape: const StadiumBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          final nextValue = isSelected ? null : key;
+                          if (onSelected != null) {
+                            onSelected!(nextValue);
+                          } else {
+                            ref
+                                    .read(
+                                      exerciseSelectedMuscleFilterProvider
+                                          .notifier,
+                                    )
+                                    .state =
+                                nextValue;
+                          }
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: 48,
+                            minWidth: 48,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            label,
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: isSelected
+                                  ? colors.background
+                                  : colors.textPrimary,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: spacing.space8,
-                      vertical: spacing.space4,
-                    ),
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      final nextValue = isSelected ? null : key;
-                      if (onSelected != null) {
-                        onSelected!(nextValue);
-                      } else {
-                        ref
-                                .read(
-                                  exerciseSelectedMuscleFilterProvider.notifier,
-                                )
-                                .state =
-                            nextValue;
-                      }
-                    },
                   );
                 },
               ),

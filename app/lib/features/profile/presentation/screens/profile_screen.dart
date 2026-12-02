@@ -16,10 +16,9 @@ import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
@@ -40,59 +39,40 @@ class ProfileScreen extends ConsumerWidget {
 
     final displayName = (settings.displayName?.trim().isNotEmpty ?? false)
         ? settings.displayName!.trim()
-        : 'Atleta LIFTR';
+        : 'Atleta liftr';
 
     return Scaffold(
       backgroundColor: colors.background,
       body: SafeArea(
         child: Column(
           children: [
-            // Sticky Top Header
-            Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Semantics(
-                    label: 'Voltar',
-                    button: true,
-                    child: IconButton(
-                      tooltip: 'Voltar',
-                      onPressed: () {
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.go('/');
-                        }
-                      },
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: LiftrIcon(
-                        LiftrIconName.back,
-                        color: colors.textPrimary,
-                      ),
+            ResponsiveContainer(
+              heightFactor: 1,
+              child: LiftrEditorialPageHeader(
+                title: 'Perfil',
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+                trailing: Semantics(
+                  label: 'Abrir configurações',
+                  button: true,
+                  child: IconButton(
+                    tooltip: 'Abrir configurações',
+                    onPressed: () => context.push('/settings'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: LiftrIcon(
+                      LiftrIconName.settings,
+                      color: colors.textSecondary,
                     ),
                   ),
-                  const Spacer(),
-                  Semantics(
-                    label: 'Abrir configurações',
-                    button: true,
-                    child: IconButton(
-                      tooltip: 'Abrir configurações',
-                      onPressed: () => context.push('/settings'),
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: LiftrIcon(
-                        LiftrIconName.settings,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
 
@@ -104,14 +84,12 @@ class ProfileScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Perfil', style: context.textTheme.displayMedium),
-                        const SizedBox(height: 24),
-                        // Avatar & Identity Card
-                        AppCard(
-                          variant: AppCardVariant.flat,
-                          backgroundColor: Colors.transparent,
-                          borderRadius: 0,
-                          padding: const EdgeInsets.all(20),
+                        // Avatar & Identity Header
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 16,
+                          ),
                           child: Column(
                             children: [
                               Semantics(
@@ -174,10 +152,12 @@ class ProfileScreen extends ConsumerWidget {
                                                 width: 2,
                                               ),
                                             ),
-                                            child: Icon(
-                                              Icons.camera_alt_rounded,
-                                              size: 16,
-                                              color: colors.background,
+                                            child: Center(
+                                              child: LiftrIcon(
+                                                LiftrIconName.camera,
+                                                size: 16,
+                                                color: colors.background,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -244,16 +224,18 @@ class ProfileScreen extends ConsumerWidget {
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 10),
-                              LiftrBadge(
-                                label:
-                                    '${settings.goal.label} · ${settings.experience.label}',
-                                tone: LiftrBadgeTone.neutral,
+                              const SizedBox(height: 8),
+                              Text(
+                                '${settings.goal.label} · ${settings.experience.label}',
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                                textAlign: TextAlign.center,
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 16),
 
                         LiftrListGroup(
                           header: 'Dados corporais e objetivo',
@@ -294,7 +276,7 @@ class ProfileScreen extends ConsumerWidget {
                               value:
                                   '${settings.estimatedDailyCalories} kcal · ${settings.estimatedDailyProteinGrams} g prot',
                               subtitle:
-                                  'Acompanhamento diário feito pelo WhatsApp',
+                                  'Estimativa baseada nos seus dados corporais',
                               showChevron: false,
                             ),
                           ],
@@ -354,17 +336,21 @@ class ProfileScreen extends ConsumerWidget {
         children: [
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.camera_alt_outlined, color: colors.textPrimary),
+            leading: LiftrIcon(
+              LiftrIconName.camera,
+              color: colors.textPrimary,
+            ),
             title: const Text('Tirar foto'),
             onTap: () async {
               Navigator.pop(ctx);
               await _pickAndUploadAvatar(context, ref, ImageSource.camera);
             },
           ),
+          Divider(height: 1, color: colors.divider),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              Icons.photo_library_outlined,
+            leading: LiftrIcon(
+              LiftrIconName.image,
               color: colors.textPrimary,
             ),
             title: const Text('Escolher da galeria'),
@@ -373,10 +359,14 @@ class ProfileScreen extends ConsumerWidget {
               await _pickAndUploadAvatar(context, ref, ImageSource.gallery);
             },
           ),
-          if (hasAvatar)
+          if (hasAvatar) ...[
+            Divider(height: 1, color: colors.divider),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.delete_outline_rounded, color: colors.danger),
+              leading: LiftrIcon(
+                LiftrIconName.trash,
+                color: colors.danger,
+              ),
               title: Text(
                 'Remover foto',
                 style: context.textTheme.bodyMedium?.copyWith(
@@ -391,7 +381,7 @@ class ProfileScreen extends ConsumerWidget {
                   message:
                       'Sua foto de perfil será removida e substituída pelas suas iniciais.',
                   confirmLabel: 'Remover',
-                  icon: Icons.delete_outline_rounded,
+                  liftrIcon: LiftrIconName.trash,
                   isDestructive: true,
                 );
                 if (!confirmed || !context.mounted) return;
@@ -410,6 +400,7 @@ class ProfileScreen extends ConsumerWidget {
                 }
               },
             ),
+          ],
         ],
       ),
     );
@@ -420,10 +411,11 @@ class ProfileScreen extends ConsumerWidget {
     WidgetRef ref,
     String currentName,
   ) async {
-    final updated = await showDialog<String>(
+    final updated = await showLiftrSheet<String>(
       context: context,
-      builder: (_) => _EditNameDialog(
-        initialName: currentName == 'Atleta LIFTR' ? '' : currentName,
+      title: 'Seu nome',
+      builder: (_) => _EditNameSheet(
+        initialName: currentName == 'Atleta liftr' ? '' : currentName,
       ),
     );
     if (updated != null && updated.trim().isNotEmpty) {
@@ -447,30 +439,27 @@ class ProfileScreen extends ConsumerWidget {
       title: 'Objetivo atual',
       builder: (ctx) {
         final colors = ctx.appColors;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return LiftrListGroup(
           children: UserGoal.values.map((goal) {
             final selected = settings.goal == goal;
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(goal.label, style: ctx.textTheme.titleMedium),
-              subtitle: Text(
-                goal.subtitle,
-                style: ctx.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
+            return Semantics(
+              selected: selected,
+              button: true,
+              child: LiftrListRow(
+                label: goal.label,
+                subtitle: goal.subtitle,
+                showChevron: false,
+                trailing: selected
+                    ? LiftrIcon(LiftrIconName.check, color: colors.primary)
+                    : null,
+                onTap: () {
+                  ref.read(userSettingsProvider.notifier).setGoal(goal);
+                  ref
+                      .read(profileControllerProvider.notifier)
+                      .syncSettingsToRemote();
+                  Navigator.pop(ctx);
+                },
               ),
-              trailing: selected
-                  ? Icon(Icons.check_rounded, color: colors.textPrimary)
-                  : null,
-              onTap: () {
-                ref.read(userSettingsProvider.notifier).setGoal(goal);
-                ref
-                    .read(profileControllerProvider.notifier)
-                    .syncSettingsToRemote();
-                Navigator.pop(ctx);
-              },
             );
           }).toList(),
         );
@@ -488,30 +477,27 @@ class ProfileScreen extends ConsumerWidget {
       title: 'Experiência',
       builder: (ctx) {
         final colors = ctx.appColors;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return LiftrListGroup(
           children: UserExperience.values.map((exp) {
             final selected = settings.experience == exp;
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(exp.label, style: ctx.textTheme.titleMedium),
-              subtitle: Text(
-                exp.subtitle,
-                style: ctx.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
+            return Semantics(
+              selected: selected,
+              button: true,
+              child: LiftrListRow(
+                label: exp.label,
+                subtitle: exp.subtitle,
+                showChevron: false,
+                trailing: selected
+                    ? LiftrIcon(LiftrIconName.check, color: colors.primary)
+                    : null,
+                onTap: () {
+                  ref.read(userSettingsProvider.notifier).setExperience(exp);
+                  ref
+                      .read(profileControllerProvider.notifier)
+                      .syncSettingsToRemote();
+                  Navigator.pop(ctx);
+                },
               ),
-              trailing: selected
-                  ? Icon(Icons.check_rounded, color: colors.textPrimary)
-                  : null,
-              onTap: () {
-                ref.read(userSettingsProvider.notifier).setExperience(exp);
-                ref
-                    .read(profileControllerProvider.notifier)
-                    .syncSettingsToRemote();
-                Navigator.pop(ctx);
-              },
             );
           }).toList(),
         );
@@ -529,30 +515,27 @@ class ProfileScreen extends ConsumerWidget {
       title: 'Atividade diária',
       builder: (ctx) {
         final colors = ctx.appColors;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return LiftrListGroup(
           children: ActivityLevel.values.map((lvl) {
             final selected = settings.activityLevel == lvl;
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(lvl.label, style: ctx.textTheme.titleMedium),
-              subtitle: Text(
-                lvl.subtitle,
-                style: ctx.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
+            return Semantics(
+              selected: selected,
+              button: true,
+              child: LiftrListRow(
+                label: lvl.label,
+                subtitle: lvl.subtitle,
+                showChevron: false,
+                trailing: selected
+                    ? LiftrIcon(LiftrIconName.check, color: colors.primary)
+                    : null,
+                onTap: () {
+                  ref.read(userSettingsProvider.notifier).setActivityLevel(lvl);
+                  ref
+                      .read(profileControllerProvider.notifier)
+                      .syncSettingsToRemote();
+                  Navigator.pop(ctx);
+                },
               ),
-              trailing: selected
-                  ? Icon(Icons.check_rounded, color: colors.textPrimary)
-                  : null,
-              onTap: () {
-                ref.read(userSettingsProvider.notifier).setActivityLevel(lvl);
-                ref
-                    .read(profileControllerProvider.notifier)
-                    .syncSettingsToRemote();
-                Navigator.pop(ctx);
-              },
             );
           }).toList(),
         );
@@ -654,16 +637,16 @@ class _ProfileAvatarCircle extends StatelessWidget {
   }
 }
 
-class _EditNameDialog extends StatefulWidget {
-  const _EditNameDialog({required this.initialName});
+class _EditNameSheet extends StatefulWidget {
+  const _EditNameSheet({required this.initialName});
 
   final String initialName;
 
   @override
-  State<_EditNameDialog> createState() => _EditNameDialogState();
+  State<_EditNameSheet> createState() => _EditNameSheetState();
 }
 
-class _EditNameDialogState extends State<_EditNameDialog> {
+class _EditNameSheetState extends State<_EditNameSheet> {
   late final TextEditingController _controller;
 
   @override
@@ -680,24 +663,28 @@ class _EditNameDialogState extends State<_EditNameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Seu nome'),
-      content: AppInput(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        hint: 'Como quer ser chamado',
-        textInputAction: TextInputAction.done,
-        onFieldSubmitted: (v) => Navigator.pop(context, v),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppInput(
+          label: 'Nome de exibição',
+          controller: _controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          hint: 'Como quer ser chamado',
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (v) => Navigator.pop(context, v),
         ),
-        TextButton(
+        const SizedBox(height: 20),
+        AppButton.primary(
+          label: 'Salvar',
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('Salvar'),
+        ),
+        const SizedBox(height: 8),
+        AppButton.text(
+          label: 'Cancelar',
+          onPressed: () => Navigator.pop(context),
         ),
       ],
     );
@@ -835,15 +822,15 @@ class _BodyDataSheetState extends ConsumerState<_BodyDataSheet> {
             spacing: context.appSpacing.space8,
             runSpacing: context.appSpacing.space8,
             children: [
-              ChoiceChip(
-                label: const Text('Masculino'),
+              _SexPill(
+                label: 'Masculino',
                 selected: _sex == 'M',
-                onSelected: (_) => setState(() => _sex = 'M'),
+                onTap: () => setState(() => _sex = 'M'),
               ),
-              ChoiceChip(
-                label: const Text('Feminino'),
+              _SexPill(
+                label: 'Feminino',
                 selected: _sex == 'F',
-                onSelected: (_) => setState(() => _sex = 'F'),
+                onTap: () => setState(() => _sex = 'F'),
               ),
             ],
           ),
@@ -915,8 +902,55 @@ class _BodyDataSheetState extends ConsumerState<_BodyDataSheet> {
             },
           ),
           AppSpacing.verticalGap20,
-          AppButton.primary(label: 'Salvar', onPressed: _submit),
+          AppButton.primary(
+            label: 'Salvar',
+            isLoading: _isSaving,
+            onPressed: _submit,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _SexPill extends StatelessWidget {
+  const _SexPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.textPrimary : colors.surfaceSubtle,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 96),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: context.textTheme.labelMedium?.copyWith(
+                color: selected ? colors.background : colors.textPrimary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
