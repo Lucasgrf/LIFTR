@@ -7,6 +7,8 @@ import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
@@ -16,6 +18,7 @@ import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/widgets/export_plan_sheet.dart';
 import 'package:personal_fitness_os/features/training/presentation/widgets/import_plan_sheet.dart';
@@ -28,6 +31,8 @@ class TrainingListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final plansAsync = ref.watch(trainingPlansStateProvider);
+    ref.watch(workoutQueueProvider);
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
 
     Future<void> refreshPlans() async {
       final hadData = ref.read(trainingPlansStateProvider).hasValue;
@@ -170,15 +175,12 @@ class TrainingListScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 18),
                       if (orderedWorkouts.isEmpty)
-                        _EmptyQueue(
-                          onAdd: () => context.push(
-                            '/training/${activePlan.id}/add-workout',
-                          ),
-                        )
+                        const _EmptyQueue()
                       else
                         _WorkoutDeck(
                           plan: activePlan,
                           workouts: orderedWorkouts,
+                          colorOverrides: colorOverrides,
                           onReorder: (oldIndex, newIndex) {
                             HapticFeedback.selectionClick();
                             ref
@@ -204,46 +206,43 @@ class TrainingListScreen extends ConsumerWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: AppButton.secondary(
+                              label: 'Nova ficha',
+                              liftrIcon: LiftrIconName.plus,
+                              compact: true,
                               onPressed: () => context.push(
                                 '/training/${activePlan.id}/add-workout',
-                              ),
-                              icon: const LiftrIcon(
-                                LiftrIconName.plus,
-                                size: 20,
-                              ),
-                              label: const Text('Nova ficha'),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                textStyle: context.textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: AppButton.secondary(
+                              label: 'Compartilhar',
+                              liftrIcon: LiftrIconName.share,
+                              compact: true,
                               onPressed: () => ExportPlanSheet.show(
                                 context,
                                 plan: activePlan,
                               ),
-                              icon: const LiftrIcon(
-                                LiftrIconName.share,
-                                size: 20,
-                              ),
-                              label: const Text('Compartilhar'),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                textStyle: context.textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w500),
-                              ),
                             ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          AppButton.text(
+                            label: 'Colar código de programa',
+                            onPressed: () => ImportPlanSheet.show(context),
+                          ),
+                          AppButton.text(
+                            label: 'Montar com IA',
+                            onPressed: () =>
+                                context.push('/training/ai-generator'),
                           ),
                         ],
                       ),
@@ -295,28 +294,30 @@ class _NoProgramState extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                LiftrBlankFiche(
+                const LiftrBlankFiche(
                   title: 'Nenhuma ficha ainda',
                   description:
                       'Monte seu programa ou cole o código de um programa que alguém te mandou.',
                 ),
                 const LiftrBlankFicheDeck(),
                 const SizedBox(height: 24),
-                FilledButton.icon(
+                AppButton.primary(
+                  label: 'Montar programa',
+                  liftrIcon: LiftrIconName.plus,
                   onPressed: onCreate,
-                  icon: const LiftrIcon(LiftrIconName.plus),
-                  label: const Text('Montar programa'),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
+                AppButton.secondary(
+                  label: 'Colar código de programa',
+                  liftrIcon: LiftrIconName.copy,
                   onPressed: onImport,
-                  icon: const LiftrIcon(LiftrIconName.copy),
-                  label: const Text('Colar código de programa'),
                 ),
                 const SizedBox(height: 8),
-                TextButton(
-                  onPressed: onAi,
-                  child: const Text('Montar treino com IA'),
+                Center(
+                  child: AppButton.text(
+                    label: 'Montar treino com IA',
+                    onPressed: onAi,
+                  ),
                 ),
               ],
             ),
@@ -328,26 +329,18 @@ class _NoProgramState extends StatelessWidget {
 }
 
 class _EmptyQueue extends StatelessWidget {
-  const _EmptyQueue({required this.onAdd});
-
-  final VoidCallback onAdd;
+  const _EmptyQueue();
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => const Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const LiftrBlankFiche(
+      LiftrBlankFiche(
         title: 'Nenhuma ficha no baralho',
         description:
             'Adicione uma ficha para começar a preencher o seu programa.',
       ),
-      const LiftrBlankFicheDeck(),
-      const SizedBox(height: 16),
-      OutlinedButton.icon(
-        onPressed: onAdd,
-        icon: const LiftrIcon(LiftrIconName.plus),
-        label: const Text('Nova ficha'),
-      ),
+      LiftrBlankFicheDeck(),
     ],
   );
 }
@@ -356,48 +349,72 @@ class _WorkoutDeck extends StatelessWidget {
   const _WorkoutDeck({
     required this.plan,
     required this.workouts,
+    required this.colorOverrides,
     required this.onReorder,
   });
 
   final TrainingPlan plan;
   final List<Workout> workouts;
+  final Map<String, int> colorOverrides;
   final void Function(int oldIndex, int newIndex) onReorder;
 
   @override
   Widget build(BuildContext context) {
-    const firstHeight = 96.0;
-    const lastHeight = 72.0;
-    const cardHeight = 70.0;
-    const step = 62.0;
-    return SizedBox(
-      height: workouts.isEmpty
-          ? 0
-          : firstHeight + step * (workouts.length - 1) + 2,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (var index = 0; index < workouts.length; index++)
-            Positioned(
-              top: index == 0 ? 0 : 88 + step * (index - 1),
-              left: 0,
-              right: 0,
-              height: index == 0
-                  ? firstHeight
-                  : index == workouts.length - 1
-                  ? lastHeight
-                  : cardHeight,
-              child: _WorkoutDeckCard(
-                index: index,
-                workout: workouts[index],
-                isFirst: index == 0,
-                isLast: index == workouts.length - 1,
-                onTap: () => context.push(
-                  '/training/${plan.id}/workout/${workouts[index].id}',
+    final scale = (MediaQuery.textScalerOf(context).scale(15) / 15).clamp(
+      1.0,
+      1.8,
+    );
+    final firstHeight = (96.0 * scale).roundToDouble();
+    final lastHeight = (72.0 * scale).roundToDouble();
+    final cardHeight = (70.0 * scale).roundToDouble();
+    final step = cardHeight - 8;
+    final firstTopGap = firstHeight - 8;
+    final totalHeight = workouts.isEmpty
+        ? 0.0
+        : workouts.length == 1
+        ? firstHeight
+        : firstTopGap +
+              step * (workouts.length - 2) +
+              lastHeight;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SizedBox(
+        height: totalHeight,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var index = 0; index < workouts.length; index++)
+              Positioned(
+                top: index == 0 ? 0 : firstTopGap + step * (index - 1),
+                left: 0,
+                right: 0,
+                height: index == 0
+                    ? firstHeight
+                    : index == workouts.length - 1
+                    ? lastHeight
+                    : cardHeight,
+                child: _WorkoutDeckCard(
+                  index: index,
+                  workout: workouts[index],
+                  color: resolveWorkoutCardColor(
+                    workouts[index],
+                    colorOverrides,
+                  ),
+                  cardWidth: constraints.maxWidth,
+                  cardHeight: index == 0
+                      ? firstHeight
+                      : index == workouts.length - 1
+                      ? lastHeight
+                      : cardHeight,
+                  isFirst: index == 0,
+                  onTap: () => context.push(
+                    '/training/${plan.id}/workout/${workouts[index].id}',
+                  ),
+                  onReorder: onReorder,
                 ),
-                onReorder: onReorder,
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -407,30 +424,27 @@ class _WorkoutDeckCard extends StatelessWidget {
   const _WorkoutDeckCard({
     required this.index,
     required this.workout,
+    required this.color,
+    required this.cardWidth,
+    required this.cardHeight,
     required this.isFirst,
-    required this.isLast,
     required this.onTap,
     required this.onReorder,
   });
 
   final int index;
   final Workout workout;
+  final Color color;
+  final double cardWidth;
+  final double cardHeight;
   final bool isFirst;
-  final bool isLast;
   final VoidCallback onTap;
   final void Function(int oldIndex, int newIndex) onReorder;
 
   @override
   Widget build(BuildContext context) {
-    final color = WorkoutCardPalette.forIndex(workout.sortOrder);
-    final width = MediaQuery.sizeOf(context).width - 40;
-    final largeText = MediaQuery.textScalerOf(context).scale(14) >= 20;
-    final height = isFirst
-        ? 96.0
-        : isLast
-        ? 72.0
-        : 70.0;
-    final bottomPadding = largeText ? 7.0 : 8.0;
+    final summary =
+        '${pluralize(workout.exercises.length, 'exercício', 'exercícios')}, ${pluralize(workout.totalWorkingSetsCount, 'série', 'séries')}${isFirst ? '. Próxima.' : ''}';
 
     return DragTarget<int>(
       onAcceptWithDetails: (details) {
@@ -439,12 +453,11 @@ class _WorkoutDeckCard extends StatelessWidget {
         onReorder(details.data, destination);
       },
       builder: (context, candidates, rejects) => Semantics(
-        label:
-            'Ficha ${index + 1}, ${workout.name}, ${workout.exercises.length} exercícios, ${workout.totalWorkingSetsCount} séries',
+        label: 'Ficha ${index + 1}, ${workout.name}, $summary',
         child: LiftrWorkoutCard(
           color: color,
           onTap: onTap,
-          padding: EdgeInsets.fromLTRB(16, isFirst ? 16 : 8, 16, bottomPadding),
+          padding: EdgeInsets.fromLTRB(16, isFirst ? 16 : 8, 16, 8),
           child: Row(
             crossAxisAlignment: isFirst
                 ? CrossAxisAlignment.start
@@ -479,16 +492,15 @@ class _WorkoutDeckCard extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                               ),
                     ),
-                    if (!largeText)
-                      Text(
-                        '${workout.exercises.length} exercícios, ${workout.totalWorkingSetsCount} séries${isFirst ? '. Próxima.' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: WorkoutCardPalette.secondaryInk,
-                          fontFeatures: AppTypography.tabularFeatures,
-                        ),
+                    Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textTheme.bodyMedium?.copyWith(
+                        color: WorkoutCardPalette.secondaryInk,
+                        fontFeatures: AppTypography.tabularFeatures,
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -499,16 +511,11 @@ class _WorkoutDeckCard extends StatelessWidget {
                 feedback: Material(
                   color: Colors.transparent,
                   child: SizedBox(
-                    width: width,
-                    height: height,
+                    width: cardWidth,
+                    height: cardHeight,
                     child: LiftrWorkoutCard(
                       color: color,
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        isFirst ? 16 : 8,
-                        16,
-                        bottomPadding,
-                      ),
+                      padding: EdgeInsets.fromLTRB(16, isFirst ? 16 : 8, 16, 8),
                       child: Text(
                         workout.name,
                         style: context.textTheme.titleLarge?.copyWith(

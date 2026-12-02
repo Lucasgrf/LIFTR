@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
@@ -20,6 +23,7 @@ import 'package:personal_fitness_os/features/training/domain/entities/set_templa
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout_exercise.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/helpers/session_exercise_builder.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
@@ -95,6 +99,8 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
           )),
         );
         ref.invalidate(trainingPlanDetailProvider(widget.planId!));
+        ref.invalidate(trainingPlansStateProvider);
+        ref.invalidate(dashboardDataProvider);
         context.showSnackBar('Exercício removido.');
       },
       (failure) => context.showSnackBar(
@@ -110,6 +116,13 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
     int newIndex,
   ) async {
     if (oldIndex < newIndex) newIndex -= 1;
+    if (oldIndex == newIndex ||
+        oldIndex < 0 ||
+        newIndex < 0 ||
+        oldIndex >= workout.exercises.length ||
+        newIndex >= workout.exercises.length) {
+      return;
+    }
     final exercises = [...workout.exercises];
     final moved = exercises.removeAt(oldIndex);
     exercises.insert(newIndex, moved);
@@ -123,12 +136,17 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
         );
     if (!mounted) return;
     result.fold(
-      (_) => ref.invalidate(
-        workoutDetailProvider((
-          planId: widget.planId!,
-          workoutId: widget.workoutId,
-        )),
-      ),
+      (_) {
+        ref.invalidate(
+          workoutDetailProvider((
+            planId: widget.planId!,
+            workoutId: widget.workoutId,
+          )),
+        );
+        ref.invalidate(trainingPlanDetailProvider(widget.planId!));
+        ref.invalidate(trainingPlansStateProvider);
+        ref.invalidate(dashboardDataProvider);
+      },
       (failure) => context.showSnackBar(
         'Erro ao reordenar: ${failure.message}',
         isError: true,
@@ -136,46 +154,94 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
     );
   }
 
-  void _openEditor() {
+  void _openEditor(Workout workout, int currentColorIndex) {
     if (_isReordering) {
       setState(() => _isReordering = false);
       return;
     }
     showLiftrSheet<void>(
       context: context,
-      title: 'Ações da ficha',
-      builder: (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const LiftrIcon(LiftrIconName.plus),
-            title: const Text('Adicionar exercício'),
-            onTap: () {
-              Navigator.pop(context);
-              context.push(
-                '/training/${widget.planId}/workout/${widget.workoutId}/add-exercise',
-              );
-            },
-          ),
-          ListTile(
-            leading: const LiftrIcon(LiftrIconName.reorder),
-            title: const Text('Reordenar exercícios'),
-            onTap: () {
-              Navigator.pop(context);
-              setState(() => _isReordering = true);
-            },
-          ),
-        ],
+      title: 'Editar ficha',
+      builder: (sheetCtx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final overrides = sheetRef.watch(workoutCardColorsProvider);
+          final selectedColorIndex =
+              overrides[workout.id] ?? currentColorIndex;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LiftrListGroup(
+                children: [
+                  LiftrListRow(
+                    label: 'Adicionar exercício',
+                    leading: LiftrIcon(
+                      LiftrIconName.plus,
+                      color: ctx.appColors.textPrimary,
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      context.push(
+                        '/training/${widget.planId}/workout/${widget.workoutId}/add-exercise',
+                      );
+                    },
+                  ),
+                  LiftrListRow(
+                    label: 'Reordenar ou remover exercícios',
+                    leading: LiftrIcon(
+                      LiftrIconName.reorder,
+                      color: ctx.appColors.textPrimary,
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      setState(() => _isReordering = true);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Cor da ficha',
+                style: ctx.textTheme.labelMedium?.copyWith(
+                  color: ctx.appColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (var i = 0; i < WorkoutCardPalette.colors.length; i++)
+                    _ColorSwatchButton(
+                      color: WorkoutCardPalette.colors[i],
+                      label: WorkoutCardPalette.nameForIndex(i),
+                      selected: selectedColorIndex == i,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        sheetRef
+                            .read(workoutCardColorsProvider.notifier)
+                            .setColorIndex(workout.id, i);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     if (widget.planId == null) {
       return Scaffold(
-        backgroundColor: context.appColors.background,
-        body: const Center(child: Text('Programa não especificado')),
+        backgroundColor: colors.background,
+        body: const SafeArea(
+          child: Center(child: Text('Programa não especificado')),
+        ),
       );
     }
 
@@ -190,19 +256,23 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
         ?.value
         .where((item) => item.id == widget.planId)
         .firstOrNull;
+    ref.watch(workoutQueueProvider);
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
 
     return Scaffold(
-      backgroundColor: context.appColors.background,
+      backgroundColor: colors.background,
       body: workoutAsync.when(
         loading: () => const SafeArea(child: LiftrScreenSkeleton()),
-        error: (error, stack) => ErrorStateWidget(
-          message: userFacingMessage(
-            error,
-            stackTrace: stack,
-            context: 'WorkoutDetailScreen.build',
+        error: (error, stack) => SafeArea(
+          child: ErrorStateWidget(
+            message: userFacingMessage(
+              error,
+              stackTrace: stack,
+              context: 'WorkoutDetailScreen.build',
+            ),
+            safetyNote: offlineSafetyNoteFor(error),
+            onRetry: () => ref.invalidate(detailProvider),
           ),
-          safetyNote: offlineSafetyNoteFor(error),
-          onRetry: () => ref.invalidate(detailProvider),
         ),
         data: (workout) {
           final queue = plan == null
@@ -213,7 +283,9 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
           final cardIndex = plan == null
               ? 0
               : queue.indexWhere((item) => item.id == workout.id);
-          final cardColor = WorkoutCardPalette.forIndex(workout.sortOrder);
+          final defaultColorIndex =
+              workout.sortOrder % WorkoutCardPalette.colors.length;
+          final cardColor = resolveWorkoutCardColor(workout, colorOverrides);
           final orderLabel = plan == null
               ? '${workout.sortOrder + 1}'
               : '${(cardIndex < 0 ? 0 : cardIndex) + 1}';
@@ -233,20 +305,23 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
                               _IconButton(
                                 label: 'Voltar',
                                 icon: LiftrIconName.back,
-                                onTap: () => context.pop(),
+                                onTap: () => context.canPop()
+                                    ? context.pop()
+                                    : context.go('/training'),
                               ),
                               const Spacer(),
                               TextButton(
-                                onPressed: _openEditor,
+                                onPressed: () =>
+                                    _openEditor(workout, defaultColorIndex),
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
                                   padding: EdgeInsets.zero,
                                   alignment: Alignment.centerRight,
-                                  foregroundColor:
-                                      context.appColors.textPrimary,
-                                  textStyle: context.textTheme.bodyMedium
+                                  foregroundColor: colors.textPrimary,
+                                  textStyle: context.textTheme.labelMedium
                                       ?.copyWith(
                                         decoration: TextDecoration.underline,
+                                        decorationThickness: 1.5,
                                       ),
                                 ),
                                 child: Text(
@@ -312,6 +387,7 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
                                     _ExercisePrescription(
                                       exercise: workout.exercises[index],
                                       index: index + 1,
+                                      totalCount: workout.exercises.length,
                                       isLast:
                                           index == workout.exercises.length - 1,
                                       isReordering: _isReordering,
@@ -321,8 +397,21 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
                                       onDelete: () => _deleteExercise(
                                         workout.exercises[index],
                                       ),
-                                      onReorder: (old, next) =>
-                                          _reorderExercises(workout, old, next),
+                                      onMoveUp: index > 0
+                                          ? () => _reorderExercises(
+                                              workout,
+                                              index,
+                                              index - 1,
+                                            )
+                                          : null,
+                                      onMoveDown:
+                                          index < workout.exercises.length - 1
+                                          ? () => _reorderExercises(
+                                              workout,
+                                              index,
+                                              index + 2,
+                                            )
+                                          : null,
                                     ),
                                 ] else ...[
                                   const SizedBox(height: 20),
@@ -340,9 +429,11 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Toque num exercício para mudar séries, faixa ou carga.',
+                            _isReordering
+                                ? 'Use as setas para reordenar ou toque na lixeira para remover. Depois toque em Concluir.'
+                                : 'Toque num exercício para mudar séries, faixa ou carga.',
                             style: context.textTheme.bodyMedium?.copyWith(
-                              color: context.appColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ],
@@ -362,19 +453,20 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
                           ? null
                           : () => _startWorkout(workout),
                       style: FilledButton.styleFrom(
-                        backgroundColor: WorkoutCardPalette.ink,
-                        foregroundColor: const Color(0xFFF4F5F0),
+                        backgroundColor: colors.textPrimary,
+                        foregroundColor: colors.background,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: context.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        textStyle: context.textTheme.labelLarge,
                       ),
                       child: _isStartingWorkout
-                          ? const SizedBox.square(
+                          ? SizedBox.square(
                               dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.background,
+                              ),
                             )
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -384,11 +476,22 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
                                   height: 14,
                                   decoration: BoxDecoration(
                                     color: cardColor,
-                                    borderRadius: BorderRadius.circular(2),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: Border.all(
+                                      color: WorkoutCardPalette.ink.withValues(
+                                        alpha: 0.25,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Text('Começar ${workout.name}'),
+                                Flexible(
+                                  child: Text(
+                                    'Começar ${workout.name}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
                     ),
@@ -403,9 +506,60 @@ class _WorkoutDetailScreenState extends ConsumerState<WorkoutDetailScreen> {
   }
 }
 
+class _ColorSwatchButton extends StatelessWidget {
+  const _ColorSwatchButton({
+    required this.color,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = context.appRadius;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Cor $label',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius.medium),
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(radius.medium),
+            border: Border.all(
+              color: selected
+                  ? context.appColors.textPrimary
+                  : WorkoutCardPalette.ink.withValues(alpha: 0.2),
+              width: selected ? 2.5 : 1,
+            ),
+          ),
+          child: selected
+              ? const Center(
+                  child: LiftrIcon(
+                    LiftrIconName.check,
+                    size: 20,
+                    color: WorkoutCardPalette.ink,
+                  ),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
 TextStyle? _metaStyle(BuildContext context) =>
     context.textTheme.bodySmall?.copyWith(
-      color: WorkoutCardPalette.secondaryInk,
+      color: WorkoutCardPalette.ink,
       fontWeight: FontWeight.w600,
     );
 TextStyle? _cardBodyStyle(BuildContext context) =>
@@ -469,20 +623,24 @@ class _ExercisePrescription extends StatelessWidget {
   const _ExercisePrescription({
     required this.exercise,
     required this.index,
+    required this.totalCount,
     required this.isLast,
     required this.isReordering,
     required this.onTap,
     required this.onDelete,
-    required this.onReorder,
+    this.onMoveUp,
+    this.onMoveDown,
   });
 
   final WorkoutExercise exercise;
   final int index;
+  final int totalCount;
   final bool isLast;
   final bool isReordering;
   final VoidCallback onTap;
   final VoidCallback onDelete;
-  final void Function(int oldIndex, int newIndex) onReorder;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
 
   List<List<SetTemplate>> _groups() {
     final templates = [...exercise.setTemplates]
@@ -506,15 +664,25 @@ class _ExercisePrescription extends StatelessWidget {
     return groups;
   }
 
+  int _effectiveRestSeconds() {
+    for (final set in exercise.setTemplates) {
+      if (set.isWorkingSet && set.restSeconds > 0) return set.restSeconds;
+    }
+    for (final set in exercise.setTemplates) {
+      if (set.restSeconds > 0) return set.restSeconds;
+    }
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final groups = _groups();
     final exerciseName = exercise.exercise?.name ?? 'Exercício';
     final nameStyle = context.textTheme.bodyMedium?.copyWith(
       color: WorkoutCardPalette.ink,
       fontWeight: FontWeight.w600,
     );
+    final restSeconds = _effectiveRestSeconds();
 
     return InkWell(
       onTap: isReordering ? null : onTap,
@@ -526,27 +694,80 @@ class _ExercisePrescription extends StatelessWidget {
             ),
           ),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 44,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(0, 10, 8, isLast ? 0 : 10),
+        child: isReordering
+            ? Padding(
+                padding: EdgeInsets.fromLTRB(0, 6, 0, isLast ? 0 : 6),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
+                    Expanded(child: Text('$index. $exerciseName', style: nameStyle)),
+                    if (totalCount > 1) ...[
+                      IconButton(
+                        tooltip: 'Subir $exerciseName',
+                        onPressed: onMoveUp,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 48,
+                        ),
+                        icon: LiftrIcon(
+                          LiftrIconName.chevronUp,
+                          size: 20,
+                          color: onMoveUp == null
+                              ? WorkoutCardPalette.secondaryInk.withValues(
+                                  alpha: 0.35,
+                                )
+                              : WorkoutCardPalette.ink,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Descer $exerciseName',
+                        onPressed: onMoveDown,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 48,
+                        ),
+                        icon: LiftrIcon(
+                          LiftrIconName.chevronDown,
+                          size: 20,
+                          color: onMoveDown == null
+                              ? WorkoutCardPalette.secondaryInk.withValues(
+                                  alpha: 0.35,
+                                )
+                              : WorkoutCardPalette.ink,
+                        ),
+                      ),
+                    ],
+                    IconButton(
+                      tooltip: 'Remover $exerciseName',
+                      onPressed: onDelete,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
+                      ),
+                      icon: const LiftrIcon(
+                        LiftrIconName.trash,
+                        size: 20,
+                        color: Color(0xFFB8281F),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 44,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(0, 10, 8, isLast ? 0 : 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('$index. $exerciseName', style: nameStyle),
-                          if (exercise.setTemplates.isNotEmpty &&
-                              exercise.setTemplates.first.restSeconds > 0)
+                          if (restSeconds > 0)
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                'descanso ${_restLabel(exercise.setTemplates.first.restSeconds)}',
+                                'descanso ${_restLabel(restSeconds)}',
                                 style: context.textTheme.bodySmall?.copyWith(
                                   color: WorkoutCardPalette.secondaryInk,
                                 ),
@@ -555,59 +776,38 @@ class _ExercisePrescription extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isReordering)
-                      PopupMenuButton<String>(
-                        tooltip: 'Opções para $exerciseName',
-                        padding: EdgeInsets.zero,
-                        icon: LiftrIcon(
-                          LiftrIconName.more,
-                          size: 18,
-                          color: colors.textSecondary,
-                        ),
-                        onSelected: (value) {
-                          if (value == 'delete') onDelete();
-                        },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Remover'),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 56,
-              child: Padding(
-                padding: EdgeInsets.only(top: 10, bottom: isLast ? 0 : 10),
-                child: groups.isEmpty
-                    ? _PrescriptionValuesRow(
-                        series: '1 a ${exercise.totalSetsCount}',
-                        reps: '—',
-                        load: '—',
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (
-                            var index = 0;
-                            index < groups.length;
-                            index++
-                          ) ...[
-                            _PrescriptionValuesRow(
-                              series: _seriesLabel(groups[index]),
-                              reps: _repsLabel(groups[index].first),
-                              load: _loadLabel(groups[index].first),
+                  ),
+                  Expanded(
+                    flex: 56,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 10, bottom: isLast ? 0 : 10),
+                      child: groups.isEmpty
+                          ? _PrescriptionValuesRow(
+                              series: exercise.totalSetsCount > 0
+                                  ? '1 a ${exercise.totalSetsCount}'
+                                  : '—',
+                              reps: '—',
+                              load: '—',
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (
+                                  var groupIndex = 0;
+                                  groupIndex < groups.length;
+                                  groupIndex++
+                                )
+                                  _PrescriptionValuesRow(
+                                    series: _seriesLabel(groups[groupIndex]),
+                                    reps: _repsLabel(groups[groupIndex].first),
+                                    load: _loadLabel(groups[groupIndex].first),
+                                  ),
+                              ],
                             ),
-                          ],
-                        ],
-                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -724,15 +924,17 @@ class _IconButton extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: label,
     button: true,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: LiftrIcon(icon, color: context.appColors.textPrimary),
+    child: Transform.translate(
+      offset: const Offset(-10, 0),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: LiftrIcon(icon, color: context.appColors.textPrimary),
+          ),
         ),
       ),
     ),

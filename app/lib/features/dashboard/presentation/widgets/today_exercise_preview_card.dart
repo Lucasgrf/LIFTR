@@ -25,12 +25,10 @@ class TodayExercisePreviewCard extends ConsumerWidget {
     super.key,
     required this.index,
     required this.workoutExercise,
-    this.embedded = false,
   });
 
   final int index;
   final WorkoutExercise workoutExercise;
-  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

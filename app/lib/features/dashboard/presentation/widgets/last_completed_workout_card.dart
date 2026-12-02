@@ -67,6 +67,7 @@ class LastCompletedWorkoutCard extends StatelessWidget {
           'Abrir registro de ${session.workoutName}, ${_formatDateLabel(completedAt)}',
       child: InkWell(
         onTap: onTap ?? () => context.push('/session/${session.id}/summary'),
+        borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: EdgeInsets.zero,
           child: Row(
@@ -81,6 +82,9 @@ class LastCompletedWorkoutCard extends StatelessWidget {
                       fichaColor ??
                       WorkoutCardPalette.forWorkout(session.workoutName),
                   borderRadius: BorderRadius.circular(3),
+                  border: Border.all(
+                    color: WorkoutCardPalette.ink.withValues(alpha: .15),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
