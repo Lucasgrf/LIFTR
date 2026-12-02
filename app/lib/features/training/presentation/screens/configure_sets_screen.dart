@@ -458,53 +458,62 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    'Série ${idx + 1}',
-                                    style: context.textTheme.titleMedium
-                                        ?.copyWith(
-                                          color: colors.textPrimary,
-                                          fontFeatures:
-                                              AppTypography.tabularFeatures,
-                                        ),
-                                  ),
-                                  const SizedBox(width: 8),
                                   Expanded(
-                                    child: InkWell(
-                                      onTap: () => _pickSetType(idx),
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 10,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.end,
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                typeLabel,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: context
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      color: colors.primary,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      children: [
+                                        Text(
+                                          'Série ${idx + 1}',
+                                          style: context.textTheme.titleMedium
+                                              ?.copyWith(
+                                                color: colors.textPrimary,
+                                                fontFeatures: AppTypography
+                                                    .tabularFeatures,
                                               ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            LiftrIcon(
-                                              LiftrIconName.chevronDown,
-                                              size: 16,
-                                              color: colors.textSecondary,
-                                            ),
-                                          ],
                                         ),
-                                      ),
+                                        InkWell(
+                                          onTap: () => _pickSetType(idx),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 10,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    typeLabel,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: context
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                          color: colors.primary,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                LiftrIcon(
+                                                  LiftrIconName.chevronDown,
+                                                  size: 16,
+                                                  color: colors.textSecondary,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   IconButton(

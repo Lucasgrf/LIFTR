@@ -492,12 +492,14 @@ class _DatePill extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: context.textTheme.labelMedium?.copyWith(
-                    color: selected ? colors.background : colors.textPrimary,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    fontFeatures: AppTypography.tabularFeatures,
+                Flexible(
+                  child: Text(
+                    label,
+                    style: context.textTheme.labelMedium?.copyWith(
+                      color: selected ? colors.background : colors.textPrimary,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ),
                   ),
                 ),
               ],
