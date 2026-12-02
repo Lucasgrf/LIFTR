@@ -10,6 +10,7 @@ import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/history/data/datasources/history_remote_datasource.dart';
@@ -665,7 +666,13 @@ void main() {
         await tester.pumpAndSettle();
 
         // Log set 1 -> starts expanded timer
-        await tester.tap(find.byIcon(Icons.check_rounded).first);
+        await tester.tap(
+          find
+              .byWidgetPredicate(
+                (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+              )
+              .first,
+        );
         await tester.pump();
         expect(find.text('Descanso'), findsOneWidget);
         expect(
@@ -830,11 +837,21 @@ void main() {
         await tester.pump();
         expect(find.text('18'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.check_rounded).first);
+        await tester.tap(
+          find
+              .byWidgetPredicate(
+                (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+              )
+              .first,
+        );
         await tester.pumpAndSettle();
 
-        // Set 2 should now also reflect 18 kg automatically!
-        expect(find.text('18'), findsNWidgets(2));
+        // Set 1 logged at 18 kg AND Set 2 expanded stepper propagated to 18!
+        expect(
+          find.bySemanticsLabel(RegExp(r'^Série 1, 18 kg,')),
+          findsOneWidget,
+        );
+        expect(find.text('18'), findsOneWidget);
 
         await tester.tap(find.text('Pular'));
         await tester.pumpAndSettle();
@@ -923,7 +940,7 @@ void main() {
         expect(find.text('60 × 8'), findsOneWidget);
         expect(find.text('1 com drop para 45 kg'), findsOneWidget);
         expect(find.text('Ótima técnica no supino.'), findsOneWidget);
-        expect(find.text('Sincronizado com o WhatsApp'), findsOneWidget);
+        expect(find.text('Salvo e sincronizado'), findsOneWidget);
       },
     );
 
@@ -964,7 +981,10 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byType(WorkoutMoodIcon), findsNWidgets(5));
+          expect(
+            find.bySemanticsLabel(RegExp(r'^Sensação: ')),
+            findsNWidgets(5),
+          );
           expect(find.text('Fraco'), findsOneWidget);
           expect(find.text('Cansado'), findsOneWidget);
           expect(find.text('Normal'), findsOneWidget);
@@ -1196,7 +1216,7 @@ void main() {
 
         expect(find.text('Supino Reto'), findsOneWidget);
         expect(find.textContaining('séries.'), findsOneWidget);
-        expect(find.text('Sincronizado com o WhatsApp'), findsOneWidget);
+        expect(find.text('Salvo e sincronizado'), findsOneWidget);
         expect(find.text('CONSOLIDAÇÃO 1/2'), findsNothing);
         expect(find.text('SUBIR CARGA'), findsNothing);
 

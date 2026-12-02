@@ -241,7 +241,7 @@ void main() {
         expect(radius.full, 999);
 
         expect(motion.instant, Duration.zero);
-        expect(motion.fast.inMilliseconds, 140);
+        expect(motion.fast.inMilliseconds, 160);
         expect(motion.standard.inMilliseconds, 220);
         expect(motion.emphasis.inMilliseconds, lessThanOrEqualTo(260));
         expect(motion.curveStandard, const Cubic(0.23, 1.0, 0.32, 1.0));
@@ -384,7 +384,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.byType(SvgPicture), findsNWidgets(4));
-          expect(find.bySemanticsLabel('liftr'), findsOneWidget);
+          expect(find.bySemanticsLabel('liftr'), findsNWidgets(4));
           expect(tester.takeException(), isNull);
         }
       },

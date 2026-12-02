@@ -202,11 +202,11 @@ void main() {
           findsOneWidget,
         );
         expect(
-          tester.getSize(find.bySemanticsLabel('Diminuir Carga')).width,
+          tester.getSize(find.byTooltip('Diminuir Carga')).width,
           greaterThanOrEqualTo(48),
         );
         expect(
-          tester.getSize(find.bySemanticsLabel('Aumentar Carga')).height,
+          tester.getSize(find.byTooltip('Aumentar Carga')).height,
           greaterThanOrEqualTo(48),
         );
         expect(tester.takeException(), isNull);
@@ -240,7 +240,7 @@ void main() {
         );
 
         expect(
-          find.text('Modo Offline • 1 alteração salva localmente'),
+          find.text('Sem internet · 1 alteração salva neste celular'),
           findsOneWidget,
         );
         expect(find.text('Nova versão v0.2.0 disponível'), findsOneWidget);

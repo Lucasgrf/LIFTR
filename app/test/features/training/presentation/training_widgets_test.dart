@@ -128,15 +128,18 @@ void main() {
   });
 
   group('WorkoutCard Widget Test', () {
-    testWidgets('should render workout name and day of week label', (tester) async {
+    testWidgets('should render workout name, order number, and volume summary', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         createWidgetUnderTest(
           const WorkoutCard(workout: tWorkout),
         ),
       );
 
+      expect(find.text('1'), findsOneWidget);
       expect(find.text('Treino A - Peito e Tríceps'), findsOneWidget);
-      expect(find.textContaining('Segunda-feira'), findsOneWidget);
+      expect(find.text('0 exercícios, 0 séries'), findsOneWidget);
     });
   });
 }

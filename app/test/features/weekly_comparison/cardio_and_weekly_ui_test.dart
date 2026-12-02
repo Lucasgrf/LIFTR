@@ -5,6 +5,7 @@ import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -298,7 +299,11 @@ void main() {
       expect(find.text('KG'), findsNothing);
       expect(find.text('Drop-set'), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+        ),
+      );
       await tester.pump();
 
       expect(capturedRest, 0);
@@ -565,7 +570,7 @@ void main() {
 
         expect(find.text('Comparação semanal'), findsWidgets);
         expect(find.text('1h 15m'), findsWidgets);
-        expect(find.text('+20 min vs ant.'), findsOneWidget);
+        expect(find.text('+20 min vs anterior'), findsOneWidget);
         expect(find.text('Esteira · 18/11'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }

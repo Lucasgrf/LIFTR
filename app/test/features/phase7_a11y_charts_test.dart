@@ -885,7 +885,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        final skipBtn = find.text('Pular e fazer depois');
+        final skipBtn = find.text('Ir para o app');
         await tester.ensureVisible(skipBtn);
         await tester.tap(skipBtn);
         await tester.pumpAndSettle();
@@ -945,7 +945,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        final skipBtn = find.text('Pular e fazer depois');
+        final skipBtn = find.text('Ir para o app');
         await tester.ensureVisible(skipBtn);
         await tester.tap(skipBtn);
         await tester.pumpAndSettle();

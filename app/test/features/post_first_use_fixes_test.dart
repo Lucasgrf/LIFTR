@@ -11,6 +11,7 @@ import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -329,7 +330,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.check_rounded).first);
+        await tester.tap(
+          find
+              .byWidgetPredicate(
+                (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+              )
+              .first,
+        );
         await tester.pump();
         expect(find.text('02:00'), findsOneWidget);
 
@@ -344,7 +351,13 @@ void main() {
         );
         await tester.tap(find.text('Supino Reto com Barra'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.check_rounded).first);
+        await tester.tap(
+          find
+              .byWidgetPredicate(
+                (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+              )
+              .first,
+        );
         await tester.pump();
         expect(find.text('03:00'), findsOneWidget);
 
@@ -516,7 +529,7 @@ void main() {
         onlineController.add(false);
         await tester.pumpAndSettle();
         expect(find.byType(OfflineBannerWidget), findsOneWidget);
-        expect(find.textContaining('Modo Offline'), findsOneWidget);
+        expect(find.textContaining('Sem internet'), findsOneWidget);
       },
     );
   });
@@ -615,7 +628,11 @@ void main() {
         expect(find.text('+3'), findsOneWidget);
         expect(find.text('Outro drop'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.check_rounded));
+        await tester.tap(
+          find.byWidgetPredicate(
+            (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+          ),
+        );
         await tester.pump();
 
         expect(savedType, SetType.dropSet);

@@ -531,7 +531,7 @@ void main() {
       await tester.tap(find.text('Atualizações do app'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nova versão do LIFTR'), findsOneWidget);
+      expect(find.text('Nova versão do liftr'), findsOneWidget);
       expect(find.text('Atualizar agora'), findsOneWidget);
     });
 

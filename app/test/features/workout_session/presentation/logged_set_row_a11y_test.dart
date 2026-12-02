@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/logged_set_row.dart';
 
@@ -197,7 +198,9 @@ void main() {
       );
 
       final checkInkWell = find.ancestor(
-        of: find.byIcon(Icons.check_rounded),
+        of: find.byWidgetPredicate(
+          (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+        ),
         matching: find.byType(InkWell),
       );
       expect(checkInkWell, findsOneWidget);
