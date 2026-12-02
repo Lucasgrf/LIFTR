@@ -11,16 +11,18 @@ import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
+import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_completion_stamp.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -34,10 +36,12 @@ class SessionSummaryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
+    ref.watch(sessionAutoSyncProvider);
     final sessionAsync = ref.watch(liveSessionDetailProvider(sessionId));
     final historyAsync = ref.watch(historyListProvider);
     final plans =
         ref.watch(trainingPlansStateProvider).asData?.value ?? const [];
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
     final offline = ref.watch(isOfflineModeProvider);
     final pendingCount = ref.watch(pendingSyncCountProvider);
     final canPop = GoRouter.maybeOf(context)?.canPop() ?? false;
@@ -65,8 +69,14 @@ class SessionSummaryScreen extends ConsumerWidget {
           final targetSets = session.exercises
               .where((exercise) => !exercise.isCardio)
               .fold<int>(0, (sum, exercise) => sum + exercise.targetSetsCount);
-          final topExercises = session.exercises.take(5).toList();
-          final remainingExercises = session.exercises.skip(5).toList();
+          final completedExercises = session.exercises
+              .where((exercise) => exercise.sets.isNotEmpty)
+              .toList();
+          final notDoneExercises = session.exercises
+              .where((exercise) => exercise.sets.isEmpty)
+              .toList();
+          final topExercises = completedExercises.take(5).toList();
+          final remainingExercises = completedExercises.skip(5).toList();
           final plan = plans
               .where(
                 (item) => item.workouts.any(
@@ -85,12 +95,12 @@ class SessionSummaryScreen extends ConsumerWidget {
           final orderLabel = plan == null
               ? 'Ficha'
               : 'Ficha ${queueIndex < 0 ? 1 : queueIndex + 1} de ${queue.length}';
-          final sessionWorkout = plan?.workouts
-              .where((workout) => workout.id == session.workoutId)
-              .firstOrNull;
-          final cardColor = sessionWorkout == null
-              ? WorkoutCardPalette.forWorkout(session.workoutName)
-              : WorkoutCardPalette.forIndex(sessionWorkout.sortOrder);
+          final cardColor = resolveWorkoutCardColorById(
+            workoutId: session.workoutId,
+            workoutName: session.workoutName,
+            plans: plans,
+            overrides: colorOverrides,
+          );
           final previous = historyAsync.asData?.value
               .where(
                 (item) =>
@@ -109,13 +119,21 @@ class SessionSummaryScreen extends ConsumerWidget {
               'Execução ${session.executionScore}%',
           ];
 
+          final syncCopy = offline
+              ? 'Sem internet. O treino fica salvo no celular e sincroniza quando a conexão voltar.'
+              : pendingCount == 0
+              ? 'Salvo e sincronizado'
+              : pendingCount == 1
+              ? 'Sincronizando 1 alteração.'
+              : 'Sincronizando $pendingCount alterações.';
+
           return SafeArea(
             child: Column(
               children: [
                 if (offline)
                   OfflineBannerWidget(pendingChangesCount: pendingCount),
                 Padding(
-                  padding: const EdgeInsets.only(top: 32),
+                  padding: const EdgeInsets.only(top: 8),
                   child: ResponsiveContainer(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Row(
@@ -149,7 +167,8 @@ class SessionSummaryScreen extends ConsumerWidget {
                             titleDate,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: context.textTheme.bodyMedium?.copyWith(
+                            style: context.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
                               color: colors.textSecondary,
                             ),
                           ),
@@ -234,6 +253,8 @@ class SessionSummaryScreen extends ConsumerWidget {
                                                     text:
                                                         '${NumberFormat('#,##0', 'pt_BR').format(session.totalVolumeKg.round())} kg',
                                                     style: const TextStyle(
+                                                      color: WorkoutCardPalette
+                                                          .penInk,
                                                       fontWeight:
                                                           FontWeight.w600,
                                                     ),
@@ -262,16 +283,9 @@ class SessionSummaryScreen extends ConsumerWidget {
                                           count: remainingExercises.length,
                                           exercises: remainingExercises,
                                         ),
-                                      if (session.exercises.any(
-                                        (exercise) => exercise.sets.isEmpty,
-                                      ))
+                                      if (notDoneExercises.isNotEmpty)
                                         _NotDoneLine(
-                                          exercises: session.exercises
-                                              .where(
-                                                (exercise) =>
-                                                    exercise.sets.isEmpty,
-                                              )
-                                              .toList(),
+                                          exercises: notDoneExercises,
                                         ),
                                     ],
                                   ),
@@ -280,6 +294,7 @@ class SessionSummaryScreen extends ConsumerWidget {
                                     right: -4,
                                     child: LiftrCompletionStamp(
                                       surfaceColor: cardColor,
+                                      animate: true,
                                       date: ptBrDateFormat(
                                         'd MMM',
                                       ).format(completedAt).toUpperCase(),
@@ -302,6 +317,7 @@ class SessionSummaryScreen extends ConsumerWidget {
                                 '${secondaryMetrics.join('. ')}.',
                                 style: context.textTheme.bodyMedium?.copyWith(
                                   color: colors.textSecondary,
+                                  fontFeatures: AppTypography.tabularFeatures,
                                 ),
                               ),
                             ],
@@ -316,25 +332,17 @@ class SessionSummaryScreen extends ConsumerWidget {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                offline
-                                    ? Icon(
-                                        Icons.cloud_off_outlined,
-                                        size: 16,
-                                        color: colors.textSecondary,
-                                      )
-                                    : LiftrIcon(
-                                        LiftrIconName.check,
-                                        size: 16,
-                                        color: colors.textSecondary,
-                                      ),
+                                LiftrIcon(
+                                  offline
+                                      ? LiftrIconName.wifiOff
+                                      : LiftrIconName.check,
+                                  size: 16,
+                                  color: colors.textSecondary,
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    offline
-                                        ? 'Sem internet. O treino fica salvo no celular e sincroniza quando a conexão voltar.'
-                                        : pendingCount == 0
-                                        ? 'Sincronizado com o WhatsApp'
-                                        : 'Sincronizando $pendingCount alterações.',
+                                    syncCopy,
                                     style: context.textTheme.bodySmall
                                         ?.copyWith(color: colors.textSecondary),
                                   ),
@@ -373,27 +381,48 @@ TextStyle? _metaStyle(BuildContext context) =>
     );
 
 class _SessionExerciseLine extends StatelessWidget {
-  const _SessionExerciseLine({required this.exercise, this.compact = false});
+  const _SessionExerciseLine({
+    required this.exercise,
+    this.compact = false,
+    this.onCard = true,
+  });
 
   final SessionExercise exercise;
   final bool compact;
+  final bool onCard;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final primaryInk = onCard ? WorkoutCardPalette.ink : colors.textPrimary;
+    final secondaryInk =
+        onCard ? WorkoutCardPalette.secondaryInk : colors.textSecondary;
+    final penInk = onCard ? WorkoutCardPalette.penInk : colors.primary;
+    final dividerColor = onCard
+        ? (compact
+              ? WorkoutCardPalette.ink.withValues(alpha: .22)
+              : WorkoutCardPalette.ink)
+        : colors.divider;
+
     final sets = exercise.sets.where((set) => !set.isWarmup).toList();
-    final reps = sets.map((set) => set.repsCompleted).join(', ');
-    final load = sets.isEmpty ? null : sets.first.weightKg;
+    final isMixedLoads =
+        sets.isNotEmpty && sets.map((s) => s.weightKg).toSet().length > 1;
+    final setsSummary = exercise.isCardio
+        ? formatCardioSeconds(exercise.totalCardioDurationSeconds)
+        : sets.isEmpty
+        ? null
+        : isMixedLoads
+        ? sets
+              .map((s) => '${_weight(s.weightKg)}×${s.repsCompleted}')
+              .join(', ')
+        : '${_weight(sets.first.weightKg)} × ${sets.map((s) => s.repsCompleted).join(', ')}';
     final total = exercise.totalVolumeKg.round();
+
     return Container(
       padding: const EdgeInsets.only(top: 10, bottom: 10),
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(
-            color: compact
-                ? WorkoutCardPalette.ink.withValues(alpha: .22)
-                : WorkoutCardPalette.ink,
-            width: compact ? 1 : 2,
-          ),
+          top: BorderSide(color: dividerColor, width: compact ? 1 : 2),
         ),
       ),
       child: Column(
@@ -406,27 +435,29 @@ class _SessionExerciseLine extends StatelessWidget {
                 child: Text(
                   exercise.exercise?.name ?? 'Exercício',
                   style: context.textTheme.bodyMedium?.copyWith(
-                    color: WorkoutCardPalette.ink,
+                    color: primaryInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
-                '${NumberFormat('#,##0', 'pt_BR').format(total)} kg',
+                exercise.isCardio
+                    ? formatCardioSeconds(exercise.totalCardioDurationSeconds)
+                    : '${NumberFormat('#,##0', 'pt_BR').format(total)} kg',
                 style: context.textTheme.bodyMedium?.copyWith(
-                  color: WorkoutCardPalette.ink,
+                  color: primaryInk,
                   fontWeight: FontWeight.w600,
                   fontFeatures: AppTypography.tabularFeatures,
                 ),
               ),
             ],
           ),
-          if (sets.isNotEmpty)
+          if (setsSummary != null && !exercise.isCardio)
             Text(
-              '${_weight(load!)} × $reps',
+              setsSummary,
               style: context.textTheme.bodyMedium?.copyWith(
-                color: WorkoutCardPalette.penInk,
+                color: penInk,
                 fontWeight: FontWeight.w600,
                 fontFeatures: AppTypography.tabularFeatures,
               ),
@@ -439,9 +470,7 @@ class _SessionExerciseLine extends StatelessWidget {
           ))
             Text(
               _detailNotes(exercise),
-              style: context.textTheme.bodySmall?.copyWith(
-                color: WorkoutCardPalette.secondaryInk,
-              ),
+              style: context.textTheme.bodySmall?.copyWith(color: secondaryInk),
             ),
         ],
       ),
@@ -484,47 +513,60 @@ class _MoreExercisesRow extends StatelessWidget {
   final List<SessionExercise> exercises;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => showLiftrSheet<void>(
-      context: context,
-      title: 'Outros exercícios',
-      builder: (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final exercise in exercises)
-            _SessionExerciseLine(exercise: exercise),
-        ],
-      ),
-    ),
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: WorkoutCardPalette.ink.withValues(alpha: .22)),
+  Widget build(BuildContext context) {
+    final label = count == 1 ? 'Mais 1 exercício' : 'Mais $count exercícios';
+    return InkWell(
+      onTap: () => showLiftrSheet<void>(
+        context: context,
+        title: 'Outros exercícios',
+        builder: (context) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < exercises.length; i++)
+              _SessionExerciseLine(
+                exercise: exercises[i],
+                compact: i > 0,
+                onCard: false,
+              ),
+          ],
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Mais $count exercícios',
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: WorkoutCardPalette.ink,
-                fontWeight: FontWeight.w600,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: WorkoutCardPalette.ink.withValues(alpha: .22),
               ),
             ),
           ),
-          Text(
-            '${NumberFormat('#,##0', 'pt_BR').format(exercises.fold<double>(0, (total, exercise) => total + exercise.totalVolumeKg).round())} kg',
-            style: context.textTheme.bodyMedium?.copyWith(
-              color: WorkoutCardPalette.ink,
-              fontWeight: FontWeight.w600,
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    color: WorkoutCardPalette.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                '${NumberFormat('#,##0', 'pt_BR').format(exercises.fold<double>(0, (total, exercise) => total + exercise.totalVolumeKg).round())} kg',
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: WorkoutCardPalette.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppTypography.tabularFeatures,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _NotDoneLine extends StatelessWidget {
