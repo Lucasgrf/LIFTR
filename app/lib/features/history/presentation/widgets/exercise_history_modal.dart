@@ -50,7 +50,7 @@ class ExerciseHistoryModal extends ConsumerStatefulWidget {
       builder: (context) => ExerciseHistoryModal(
         exerciseId: exerciseId,
         exerciseName: exerciseName,
-      isCustom: isCustom,
+        isCustom: isCustom,
         embedded: true,
       ),
     );
