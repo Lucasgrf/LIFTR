@@ -63,7 +63,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
       (updated) {
         ref.read(trainingPlansStateProvider.notifier).refresh();
         ref.invalidate(dashboardDataProvider);
-        context.showSnackBar('Programa "${updated.name}" ativado!');
+        context.showSnackBar('Programa "${updated.name}" ativado.');
         Navigator.pop(context);
       },
       (failure) => context.showSnackBar(
@@ -93,9 +93,9 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
       context,
       title: 'Criar e ativar "${template.name}"?',
       message:
-          'Um novo programa com ${pluralize(template.sessions.length, 'sessão', 'sessões')} será criado e ativado. Seu histórico de cargas continua preservado.',
+          'Um novo programa com ${pluralize(template.sessions.length, 'ficha', 'fichas')} será criado e ativado. Seu histórico de cargas continua preservado.',
       confirmLabel: 'Criar e ativar',
-      icon: Icons.fitness_center_rounded,
+      liftrIcon: LiftrIconName.plus,
       isDestructive: false,
     );
     if (!confirmed || !mounted) return;
@@ -144,7 +144,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
             ref.invalidate(dashboardDataProvider);
             if (!mounted) return;
             context.showSnackBar(
-              'Programa "${activated.name}" criado e ativado!',
+              'Programa "${activated.name}" criado e ativado.',
             );
             Navigator.pop(context);
           },
@@ -182,19 +182,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LiftrSheetHeader(
-          title: 'Trocar programa',
-          trailing: Semantics(
-            label: 'Fechar seleção de programa',
-            button: true,
-            child: IconButton(
-              tooltip: 'Fechar seleção de programa',
-              onPressed: () => Navigator.pop(context),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: Icon(Icons.close_rounded, color: colors.textSecondary),
-            ),
-          ),
-        ),
+        const LiftrSheetHeader(title: 'Trocar programa'),
         const SizedBox(height: 12),
         Expanded(
           child: ListView(
@@ -205,15 +193,15 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.info_outline_rounded,
+                    LiftrIcon(
+                      LiftrIconName.info,
                       size: 18,
                       color: colors.textSecondary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Seu histórico de cargas e progressões é 100% preservado ao trocar de programa.',
+                        'Seu histórico de cargas e progressões fica preservado ao trocar de programa.',
                         style: context.textTheme.bodySmall?.copyWith(
                           color: colors.textSecondary,
                         ),
@@ -223,8 +211,6 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Quick AI + Import actions
               Text(
                 'Criar com IA ou importar',
                 style: context.textTheme.labelMedium?.copyWith(
@@ -233,10 +219,10 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
               ),
               const SizedBox(height: 8),
               _ProgramActionRow(
-                icon: Icons.auto_awesome_rounded,
+                icon: LiftrIconName.plus,
                 title: 'Montar treino com IA',
                 subtitle:
-                    'Estudo rápido com IA para criar as sessões e séries no seu perfil',
+                    'Estudo guiado com IA para gerar fichas e séries no seu perfil',
                 onTap: () {
                   HapticFeedback.selectionClick();
                   Navigator.pop(context);
@@ -245,7 +231,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
               ),
               Divider(height: 1, color: colors.divider),
               _ProgramActionRow(
-                icon: Icons.qr_code_scanner_rounded,
+                icon: LiftrIconName.copy,
                 title: 'Importar treino por código',
                 subtitle: 'Cole um código LIFTR-PLAN-V1 compartilhado com você',
                 onTap: () {
@@ -255,7 +241,6 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 },
               ),
               const SizedBox(height: 18),
-
               if (widget.plans.isNotEmpty) ...[
                 Text(
                   'Seus programas',
@@ -292,8 +277,8 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
-                                      '${pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões')} · ${pluralize(plan.totalWeeklySetsCount, 'série', 'séries')}',
-                                      style: context.textTheme.labelSmall
+                                      '${pluralize(plan.totalWorkoutsCount, 'ficha', 'fichas')} · ${pluralize(plan.totalWeeklySetsCount, 'série', 'séries')}',
+                                      style: context.textTheme.bodySmall
                                           ?.copyWith(
                                             color: colors.textSecondary,
                                             fontFeatures:
@@ -311,15 +296,28 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                                     strokeWidth: 2,
                                   ),
                                 )
+                              else if (plan.isActive)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    LiftrIcon(
+                                      LiftrIconName.check,
+                                      size: 18,
+                                      color: colors.textPrimary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Ativo',
+                                      style: context.textTheme.labelMedium
+                                          ?.copyWith(color: colors.textPrimary),
+                                    ),
+                                  ],
+                                )
                               else
                                 Text(
-                                  plan.isActive ? 'Ativo' : 'Ativar',
+                                  'Ativar',
                                   style: context.textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: plan.isActive
-                                            ? colors.primaryLight
-                                            : colors.textSecondary,
-                                      ),
+                                      ?.copyWith(color: colors.textSecondary),
                                 ),
                               Semantics(
                                 label: 'Compartilhar ${plan.name}',
@@ -351,7 +349,6 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 }),
                 const SizedBox(height: 16),
               ],
-
               Text(
                 'Modelos prontos (2 a 6 dias)',
                 style: context.textTheme.labelMedium?.copyWith(
@@ -380,12 +377,11 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                                   const SizedBox(height: 4),
                                   Text(
                                     '${tpl.daysPerWeek}×/sem${tpl.focusTag == null ? '' : ' · ${tpl.focusTag}'}',
-                                    style: context.textTheme.labelSmall
-                                        ?.copyWith(
-                                          color: colors.textSecondary,
-                                          fontFeatures:
-                                              AppTypography.tabularFeatures,
-                                        ),
+                                    style: context.textTheme.bodySmall?.copyWith(
+                                      color: colors.textSecondary,
+                                      fontFeatures:
+                                          AppTypography.tabularFeatures,
+                                    ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -406,8 +402,9 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                                 ),
                               )
                             else
-                              Icon(
-                                Icons.add_rounded,
+                              LiftrIcon(
+                                LiftrIconName.plus,
+                                size: 20,
                                 color: colors.textPrimary,
                               ),
                           ],
@@ -425,7 +422,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
           padding: const EdgeInsets.only(top: 8),
           child: AppButton.secondary(
             label: 'Criar programa personalizado',
-            icon: Icons.add_rounded,
+            liftrIcon: LiftrIconName.plus,
             onPressed: () {
               Navigator.pop(context);
               context.push('/training/new');
@@ -444,7 +441,6 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius.xl)),
-        border: Border.all(color: colors.border),
       ),
       child: SafeArea(
         top: false,
@@ -465,7 +461,7 @@ class _ProgramActionRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final LiftrIconName icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -479,7 +475,7 @@ class _ProgramActionRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            Icon(icon, color: colors.textSecondary, size: 20),
+            LiftrIcon(icon, color: colors.textSecondary, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -489,7 +485,7 @@ class _ProgramActionRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: context.textTheme.labelSmall?.copyWith(
+                    style: context.textTheme.bodySmall?.copyWith(
                       color: colors.textSecondary,
                     ),
                   ),
@@ -497,7 +493,11 @@ class _ProgramActionRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, color: colors.textTertiary),
+            LiftrIcon(
+              LiftrIconName.chevron,
+              size: 20,
+              color: colors.textTertiary,
+            ),
           ],
         ),
       ),

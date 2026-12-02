@@ -8,6 +8,7 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 
@@ -57,18 +58,13 @@ class RestTimerWidget extends ConsumerWidget {
         ? fitnessColors.progressUp
         : isPaused
             ? colors.textTertiary
-            : colors.primaryLight;
-    final borderColor = isCompleted
-        ? fitnessColors.progressUp
-        : isPaused
-            ? colors.border
-            : colors.primary.withValues(alpha: 0.48);
+            : colors.primary;
 
     final progressColor = isCompleted
         ? fitnessColors.progressUp
         : isPaused
             ? colors.textTertiary
-            : fitnessColors.timerActive;
+            : colors.primary;
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.05, end: 1.0),
@@ -118,204 +114,205 @@ class RestTimerWidget extends ConsumerWidget {
                 excludeFromSemantics: true,
                 onTap: () {},
                 child: Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(radius.xl),
-                    border: Border.all(color: borderColor, width: 1),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(radius.xl),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        LiftrProgressBar(
-                          progress: remainingRatio,
-                          height: 3,
-                          color: progressColor,
-                          trackColor: colors.surfaceVariant,
-                          borderRadius: 0,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 10, 12),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Row 1: State eyebrow + exercise context | Large countdown + minimize button
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        LiftrEyebrow(
-                                          statusLabel,
-                                          color: statusColor,
-                                        ),
-                                        if (timerState.exerciseName !=
-                                            null) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            timerState.exerciseName!,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: context
-                                                .textTheme.labelSmall
-                                                ?.copyWith(
-                                              color: colors.textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 108),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerRight,
-                                      child: Text(
-                                        isCompleted
-                                            ? '00:00'
-                                            : timerState.formattedRemaining,
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        style: context.textTheme.displayMedium
-                                            ?.copyWith(
-                                          fontSize: 28,
-                                          height: 1.05,
-                                          color: isCompleted
-                                              ? fitnessColors.progressUp
-                                              : colors.textPrimary,
-                                          fontFeatures:
-                                              AppTypography.tabularFeatures,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Semantics(
-                                    label: 'Minimizar cronômetro para o rodapé',
-                                    button: true,
-                                    child: IconButton(
-                                      onPressed: () {
-                                        HapticFeedback.selectionClick();
-                                        notifier.minimize();
-                                      },
-                                      constraints: const BoxConstraints(
-                                        minWidth: 48,
-                                        minHeight: 48,
-                                      ),
-                                      tooltip: 'Minimizar cronômetro',
-                                      icon: Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              // Row 2: Controls (safe at 320px + 1.3x scale)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: isCompleted
-                                    ? Row(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(radius.xl),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          LiftrProgressBar(
+                            progress: remainingRatio,
+                            height: 2,
+                            color: progressColor,
+                            trackColor: colors.divider,
+                            borderRadius: 0,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 10, 12),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Expanded(
-                                            child: Text(
-                                              'Pronto para a próxima série',
-                                              maxLines: 2,
+                                          LiftrEyebrow(
+                                            statusLabel,
+                                            color: statusColor,
+                                          ),
+                                          if (timerState.exerciseName !=
+                                              null) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              timerState.exerciseName!,
+                                              maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: context
-                                                  .textTheme.labelMedium
+                                                  .textTheme
+                                                  .labelSmall
                                                   ?.copyWith(
                                                 color: colors.textSecondary,
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          _TimerActionChip(
-                                            label: 'OK',
-                                            semanticLabel:
-                                                'Fechar aviso de descanso concluído',
-                                            isPrimary: true,
-                                            onTap: () {
-                                              HapticFeedback.lightImpact();
-                                              notifier.dismissCompleted();
-                                            },
-                                          ),
-                                        ],
-                                      )
-                                    : Wrap(
-                                        alignment:
-                                            WrapAlignment.spaceBetween,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        children: [
-                                          _TimerActionChip(
-                                            label: '-${stepSeconds}s',
-                                            semanticLabel:
-                                                'Diminuir descanso em $stepSeconds segundos',
-                                            onTap: () {
-                                              HapticFeedback.selectionClick();
-                                              notifier
-                                                  .addSeconds(-stepSeconds);
-                                            },
-                                          ),
-                                          _TimerIconActionChip(
-                                            icon: isPaused
-                                                ? Icons.play_arrow_rounded
-                                                : Icons.pause_rounded,
-                                            semanticLabel: isPaused
-                                                ? 'Retomar descanso'
-                                                : 'Pausar descanso',
-                                            onTap: () {
-                                              HapticFeedback.selectionClick();
-                                              notifier.togglePauseResume();
-                                            },
-                                          ),
-                                          _TimerActionChip(
-                                            label: '+${stepSeconds}s',
-                                            semanticLabel:
-                                                'Aumentar descanso em $stepSeconds segundos',
-                                            onTap: () {
-                                              HapticFeedback.selectionClick();
-                                              notifier.addSeconds(stepSeconds);
-                                            },
-                                          ),
-                                          _TimerActionChip(
-                                            label: 'Pular',
-                                            semanticLabel: 'Pular descanso',
-                                            isPrimary: true,
-                                            onTap: () {
-                                              HapticFeedback.lightImpact();
-                                              notifier.stop();
-                                            },
-                                          ),
+                                          ],
                                         ],
                                       ),
-                              ),
-                            ],
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 108),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Text(
+                                          isCompleted
+                                              ? '00:00'
+                                              : timerState.formattedRemaining,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: context.textTheme.displayMedium
+                                              ?.copyWith(
+                                            fontSize: 28,
+                                            height: 1.05,
+                                            color: isCompleted
+                                                ? fitnessColors.progressUp
+                                                : colors.textPrimary,
+                                            fontFeatures:
+                                                AppTypography.tabularFeatures,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Semantics(
+                                      label: 'Minimizar cronômetro para o rodapé',
+                                      button: true,
+                                      child: IconButton(
+                                        onPressed: () {
+                                          HapticFeedback.selectionClick();
+                                          notifier.minimize();
+                                        },
+                                        constraints: const BoxConstraints(
+                                          minWidth: 48,
+                                          minHeight: 48,
+                                        ),
+                                        tooltip: 'Minimizar cronômetro',
+                                        icon: LiftrIcon(
+                                          LiftrIconName.chevronDown,
+                                          size: 20,
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: isCompleted
+                                      ? Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                'Pronto para a próxima série',
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: context
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                  color: colors.textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _TimerActionChip(
+                                              label: 'OK',
+                                              semanticLabel:
+                                                  'Fechar aviso de descanso concluído',
+                                              isPrimary: true,
+                                              onTap: () {
+                                                HapticFeedback.lightImpact();
+                                                notifier.dismissCompleted();
+                                              },
+                                            ),
+                                          ],
+                                        )
+                                      : Wrap(
+                                          alignment:
+                                              WrapAlignment.spaceBetween,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: [
+                                            _TimerActionChip(
+                                              label: '-${stepSeconds}s',
+                                              semanticLabel:
+                                                  'Diminuir descanso em $stepSeconds segundos',
+                                              onTap: () {
+                                                HapticFeedback.selectionClick();
+                                                notifier
+                                                    .addSeconds(-stepSeconds);
+                                              },
+                                            ),
+                                            _TimerIconActionChip(
+                                              icon: isPaused
+                                                  ? LiftrIconName.play
+                                                  : LiftrIconName.pause,
+                                              semanticLabel: isPaused
+                                                  ? 'Retomar descanso'
+                                                  : 'Pausar descanso',
+                                              onTap: () {
+                                                HapticFeedback.selectionClick();
+                                                notifier.togglePauseResume();
+                                              },
+                                            ),
+                                            _TimerActionChip(
+                                              label: '+${stepSeconds}s',
+                                              semanticLabel:
+                                                  'Aumentar descanso em $stepSeconds segundos',
+                                              onTap: () {
+                                                HapticFeedback.selectionClick();
+                                                notifier
+                                                    .addSeconds(stepSeconds);
+                                              },
+                                            ),
+                                            _TimerActionChip(
+                                              label: 'Pular',
+                                              semanticLabel: 'Pular descanso',
+                                              isPrimary: true,
+                                              onTap: () {
+                                                HapticFeedback.lightImpact();
+                                                notifier.stop();
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
       ),
     );
   }
@@ -356,11 +353,11 @@ class _MinimizedFooterTimer extends StatelessWidget {
           ? 'Descanso concluído'
           : 'Descanso minimizado: ${timerState.formattedRemaining}',
       child: Material(
-        color: colors.surfaceElevated,
+        color: colors.surfaceSubtle,
         child: Container(
           decoration: BoxDecoration(
             border: Border(
-              top: BorderSide(color: colors.border, width: 1),
+              top: BorderSide(color: colors.divider, width: 1),
             ),
           ),
           child: Column(
@@ -368,9 +365,9 @@ class _MinimizedFooterTimer extends StatelessWidget {
             children: [
               LiftrProgressBar(
                 progress: remainingRatio,
-                height: 2.5,
+                height: 2,
                 color: progressColor,
-                trackColor: colors.surfaceVariant,
+                trackColor: colors.divider,
                 borderRadius: 0,
               ),
               InkWell(
@@ -384,8 +381,8 @@ class _MinimizedFooterTimer extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.timer_rounded,
+                        LiftrIcon(
+                          LiftrIconName.timer,
                           size: 18,
                           color: statusColor,
                         ),
@@ -438,10 +435,10 @@ class _MinimizedFooterTimer extends StatelessWidget {
                                 minWidth: 48,
                                 minHeight: 48,
                               ),
-                              icon: Icon(
+                              icon: LiftrIcon(
                                 isPaused
-                                    ? Icons.play_arrow_rounded
-                                    : Icons.pause_rounded,
+                                    ? LiftrIconName.play
+                                    : LiftrIconName.pause,
                                 color: colors.textPrimary,
                                 size: 20,
                               ),
@@ -453,10 +450,16 @@ class _MinimizedFooterTimer extends StatelessWidget {
                           child: InkWell(
                             onTap: onExpand,
                             borderRadius: BorderRadius.circular(radius.small),
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: 48,
                               height: 48,
-                              child: Icon(Icons.keyboard_arrow_up_rounded),
+                              child: Center(
+                                child: LiftrIcon(
+                                  LiftrIconName.chevronUp,
+                                  size: 20,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -489,27 +492,21 @@ class _TimerActionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
     return Semantics(
       label: semanticLabel,
       button: true,
       child: Material(
-        color: isPrimary ? colors.primaryMuted : colors.surfaceVariant,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius.small),
-          side: isPrimary
-              ? BorderSide(color: colors.primary.withValues(alpha: 0.35))
-              : BorderSide.none,
-        ),
+        color: isPrimary ? colors.textPrimary : colors.background,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(radius.small),
+          customBorder: const StadiumBorder(),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Center(
                 widthFactor: 1,
                 child: Text(
@@ -518,7 +515,7 @@ class _TimerActionChip extends StatelessWidget {
                   softWrap: false,
                   style: context.textTheme.labelMedium?.copyWith(
                     color:
-                        isPrimary ? colors.primaryLight : colors.textSecondary,
+                        isPrimary ? colors.background : colors.textPrimary,
                     fontWeight: FontWeight.w700,
                     fontFeatures: AppTypography.tabularFeatures,
                   ),
@@ -539,29 +536,30 @@ class _TimerIconActionChip extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final LiftrIconName icon;
   final String semanticLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
     return Semantics(
       label: semanticLabel,
       button: true,
       child: Material(
-        color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(radius.small),
+        color: colors.background,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(radius.small),
+          customBorder: const StadiumBorder(),
           child: SizedBox(
             width: 48,
             height: 48,
-            child: Icon(icon, size: 20, color: colors.textPrimary),
+            child: Center(
+              child: LiftrIcon(icon, size: 18, color: colors.textPrimary),
+            ),
           ),
         ),
       ),

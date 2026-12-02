@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 class AppMotion extends ThemeExtension<AppMotion> {
   const AppMotion({
     this.instant = Duration.zero,
-    this.fast = const Duration(milliseconds: 140),
+    this.fast = const Duration(milliseconds: 160),
     this.standard = const Duration(milliseconds: 220),
     this.emphasis = const Duration(milliseconds: 260),
     this.curveStandard = const Cubic(0.23, 1.0, 0.32, 1.0),
+    this.curveDrawer = const Cubic(0.32, 0.72, 0.0, 1.0),
     this.curveExit = const Cubic(0.4, 0.0, 1.0, 1.0),
   });
 
@@ -16,6 +17,7 @@ class AppMotion extends ThemeExtension<AppMotion> {
   final Duration standard;
   final Duration emphasis;
   final Curve curveStandard;
+  final Curve curveDrawer;
   final Curve curveExit;
 
   /// Returns [Duration.zero] when platform reduced-motion is active.
@@ -33,6 +35,7 @@ class AppMotion extends ThemeExtension<AppMotion> {
     Duration? standard,
     Duration? emphasis,
     Curve? curveStandard,
+    Curve? curveDrawer,
     Curve? curveExit,
   }) {
     return AppMotion(
@@ -41,6 +44,7 @@ class AppMotion extends ThemeExtension<AppMotion> {
       standard: standard ?? this.standard,
       emphasis: emphasis ?? this.emphasis,
       curveStandard: curveStandard ?? this.curveStandard,
+      curveDrawer: curveDrawer ?? this.curveDrawer,
       curveExit: curveExit ?? this.curveExit,
     );
   }

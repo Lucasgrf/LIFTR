@@ -12,6 +12,7 @@ import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/theme/theme_provider.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/features/auth/presentation/screens/login_screen.dart';
 import 'package:personal_fitness_os/features/auth/presentation/screens/register_screen.dart';
 import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
@@ -476,11 +477,14 @@ void main() {
         find.text('Seu próximo treino, sem calendário fixo.'),
         findsOneWidget,
       );
-      expect(find.text('Entrar'), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, 'Entrar'), findsOneWidget);
 
       await tester.pumpWidget(wrapApp(const RegisterScreen()));
       expect(find.bySemanticsLabel('liftr'), findsOneWidget);
-      expect(find.text('Criar conta'), findsOneWidget);
+      expect(
+        find.widgetWithText(ElevatedButton, 'Criar conta'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -523,8 +527,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Passo 6 de 6'), findsOneWidget);
-        expect(find.text('Conectar WhatsApp'), findsOneWidget);
-        expect(find.text('Pular e fazer depois'), findsOneWidget);
+        expect(find.text('Tudo pronto'), findsOneWidget);
+        expect(find.text('Ir para o app'), findsOneWidget);
+        expect(find.textContaining('WhatsApp'), findsNothing);
       },
     );
   });
@@ -533,7 +538,7 @@ void main() {
     testWidgets(
       'renders the current ficha, queue controls, and no legacy insight',
       (tester) async {
-        final dashboardData = DashboardData(
+        const dashboardData = DashboardData(
           activePlan: tPlan,
           todayWorkout: tLowerA,
         );
@@ -654,7 +659,13 @@ void main() {
         expect(find.text('AQ'), findsWidgets);
 
         // Tap check button to start Rest Timer (-15s, +15s, Pular)
-        await tester.tap(find.byIcon(Icons.check_rounded).first);
+        await tester.tap(
+          find
+              .byWidgetPredicate(
+                (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+              )
+              .first,
+        );
         await tester.pump();
         expect(find.text('Descanso'), findsOneWidget);
         expect(find.text('-15s'), findsOneWidget);
@@ -726,7 +737,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Seu histórico de cargas e progressões é 100% preservado ao trocar de programa.',
+          'Seu histórico de cargas e progressões fica preservado ao trocar de programa.',
         ),
         findsOneWidget,
       );
@@ -875,11 +886,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('FEITO'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Sincronizado com o WhatsApp'),
+        find.text('Salvo e sincronizado'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Sincronizado com o WhatsApp'), findsOneWidget);
+      expect(find.text('Salvo e sincronizado'), findsOneWidget);
     });
   });
 }

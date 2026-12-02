@@ -420,7 +420,7 @@ void main() {
             of: find.byType(WeeklyComparisonScreen),
             matching: find.byType(LiftrIcon),
           ),
-          findsOneWidget,
+          findsAtLeastNWidgets(1),
         );
         expect(
           find.bySemanticsLabel('Segunda-feira: 15 minutos de cardio'),

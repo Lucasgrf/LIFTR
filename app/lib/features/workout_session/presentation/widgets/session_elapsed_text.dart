@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:personal_fitness_os/core/theme/app_typography.dart';
 
 /// Leaf widget that renders and ticks elapsed workout duration (`mm:ss`)
 /// independently so the parent [WorkoutSessionScreen] never rebuilds every
@@ -61,11 +62,20 @@ class _SessionElapsedTextState extends State<SessionElapsedText> {
       widget.startedAt,
       now: widget.nowProvider?.call(),
     );
-    return Text(
-      SessionElapsedText.formatElapsed(elapsed),
-      maxLines: 1,
-      softWrap: false,
-      style: widget.style,
+    final formatted = SessionElapsedText.formatElapsed(elapsed);
+    final minutes = elapsed ~/ 60;
+    final seconds = elapsed % 60;
+    return Semantics(
+      label: 'Tempo de treino: $minutes minutos e $seconds segundos',
+      excludeSemantics: true,
+      child: Text(
+        formatted,
+        maxLines: 1,
+        softWrap: false,
+        style: (widget.style ?? const TextStyle()).copyWith(
+          fontFeatures: AppTypography.tabularFeatures,
+        ),
+      ),
     );
   }
 }

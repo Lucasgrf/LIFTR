@@ -13,9 +13,11 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
@@ -27,13 +29,14 @@ import 'package:personal_fitness_os/features/dashboard/presentation/widgets/toda
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/widgets/import_plan_sheet.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_comparison_data.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/widgets/log_cardio_modal.dart';
-import 'package:personal_fitness_os/features/workout_session/domain/helpers/session_exercise_builder.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/helpers/session_exercise_builder.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -45,8 +48,10 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool _isStartingWorkout = false;
+  String? _selectedOutOfOrderWorkoutId;
 
   Future<void> _startWorkout(Workout? workout) async {
+    if (_isStartingWorkout) return;
     setState(() => _isStartingWorkout = true);
     try {
       final useCase = ref.read(startWorkoutSessionUseCaseProvider);
@@ -65,6 +70,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       if (!mounted) return;
       result.fold(
         (session) {
+          _selectedOutOfOrderWorkoutId = null;
           ref.invalidate(dashboardDataProvider);
           context.push('/session/${session.id}');
         },
@@ -105,17 +111,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     BuildContext context,
     TrainingPlan plan,
     List<Workout> orderedWorkouts,
+    String selectedId,
+    Map<String, int> colorOverrides,
   ) {
     final colors = context.appColors;
     showLiftrSheet<void>(
       context: context,
       title: 'Escolher a ficha de hoje',
-      trailing: IconButton(
-        onPressed: () => Navigator.of(context).pop(),
-        tooltip: 'Fechar',
-        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-        icon: LiftrIcon(LiftrIconName.close, color: colors.textPrimary),
-      ),
       contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       builder: (sheetContext) {
         return Column(
@@ -128,10 +130,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               child: InkWell(
                 onTap: () {
                   HapticFeedback.selectionClick();
+                  final skippedName = orderedWorkouts.first.name;
                   ref
                       .read(workoutQueueProvider.notifier)
                       .skipFirstToEnd(plan.id, orderedWorkouts);
+                  setState(() => _selectedOutOfOrderWorkoutId = null);
                   Navigator.pop(sheetContext);
+                  context.showSnackBar(
+                    '$skippedName foi para o fim do baralho.',
+                  );
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -169,12 +176,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: 12),
             _QueueSheetCards(
               workouts: orderedWorkouts,
-              selectedId: orderedWorkouts.first.id,
+              selectedId: selectedId,
+              colorOverrides: colorOverrides,
               onSelect: (workout) {
                 HapticFeedback.selectionClick();
-                ref
-                    .read(workoutQueueProvider.notifier)
-                    .selectNext(plan.id, orderedWorkouts, workout.id);
+                setState(() {
+                  _selectedOutOfOrderWorkoutId =
+                      workout.id == orderedWorkouts.first.id ? null : workout.id;
+                });
                 Navigator.pop(sheetContext);
               },
             ),
@@ -187,15 +196,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isNightMode =
-        Theme.of(context).brightness == Brightness.dark &&
-        MediaQuery.sizeOf(context).width >= 390 &&
-        MediaQuery.sizeOf(context).width <= 430 &&
-        MediaQuery.textScalerOf(context).scale(14) < 20;
     final settings = ref.watch(userSettingsProvider);
     final dashboardAsync = ref.watch(dashboardDataProvider);
     final weekSummaryAsync = ref.watch(currentWeekSummaryProvider);
     ref.watch(workoutQueueProvider);
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
     final now = ref.watch(appClockProvider)();
     final rawDate = ptBrDateFormat(
       "EEEE, d 'de' MMMM",
@@ -271,12 +276,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           data.lastCompletedSession?.workoutId,
                     )
               : const <Workout>[];
+          final selectedIndex = _selectedOutOfOrderWorkoutId == null
+              ? 0
+              : orderedWorkouts.indexWhere(
+                  (w) => w.id == _selectedOutOfOrderWorkoutId,
+                );
+          final resolvedIndex = selectedIndex <= 0 ? 0 : selectedIndex;
+          final isOutOfOrder = resolvedIndex > 0;
           final workout = orderedWorkouts.isNotEmpty
-              ? orderedWorkouts.first
+              ? orderedWorkouts[resolvedIndex]
               : data.todayWorkout;
+          final remainingEdges = orderedWorkouts.length <= 1
+              ? const <Workout>[]
+              : [
+                  ...orderedWorkouts.sublist(resolvedIndex + 1),
+                  ...orderedWorkouts.sublist(0, resolvedIndex),
+                ];
+          final nextWorkoutName =
+              remainingEdges.isNotEmpty ? remainingEdges.first.name : null;
+
           final completedWorkout = data.activePlan?.workouts
               .where((item) => item.id == data.lastCompletedSession?.workoutId)
               .firstOrNull;
+          final activePlans = plan == null ? const <TrainingPlan>[] : [plan];
           final hasDockCta = data.activeSession != null || workout != null;
 
           return Column(
@@ -298,7 +320,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               displayName: settings.displayName,
                               avatarUrl: settings.avatarUrl,
                               avatarStoragePath: settings.avatarStoragePath,
-                              showProfile: plan != null && !isNightMode,
                             ),
                             const SizedBox(height: 16),
                             TodayWorkoutBanner(
@@ -307,13 +328,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               activePlan: plan,
                               isLoading: _isStartingWorkout,
                               queuePosition: orderedWorkouts.isNotEmpty
-                                  ? 1
+                                  ? resolvedIndex + 1
                                   : null,
                               queueTotal: orderedWorkouts.isNotEmpty
                                   ? orderedWorkouts.length
                                   : null,
+                              isOutOfOrder: isOutOfOrder,
                               onStartWorkout: _startWorkout,
-                              onSkipOrSwap: null,
                             ),
                             if (workout == null &&
                                 data.activeSession == null) ...[
@@ -323,18 +344,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 onPaste: () => ImportPlanSheet.show(context),
                               ),
                             ],
-                            if (!isNightMode &&
-                                data.activeSession == null &&
+                            if (data.activeSession == null &&
                                 workout != null &&
-                                orderedWorkouts.length > 1) ...[
+                                remainingEdges.isNotEmpty) ...[
                               _QueueEdges(
-                                workouts: orderedWorkouts.skip(1).toList(),
+                                workouts: remainingEdges,
+                                colorOverrides: colorOverrides,
                               ),
                               const SizedBox(height: 12),
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   final nextWorkout = Text(
-                                    'Depois vem ${orderedWorkouts[1].name}',
+                                    'Depois vem $nextWorkoutName',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: context.textTheme.bodyMedium
@@ -345,6 +366,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                       context,
                                       plan!,
                                       orderedWorkouts,
+                                      workout.id,
+                                      colorOverrides,
                                     ),
                                     style: TextButton.styleFrom(
                                       minimumSize: const Size(48, 48),
@@ -385,16 +408,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 },
                               ),
                             ],
-                            if (isNightMode &&
-                                data.activeSession == null &&
-                                workout != null &&
-                                orderedWorkouts.length > 1)
-                              _QueueEdges(
-                                workouts: orderedWorkouts.skip(1).toList(),
-                                compactSpacing: true,
-                              ),
-                            if (!isNightMode &&
-                                data.lastCompletedSession != null) ...[
+                            if (data.lastCompletedSession != null) ...[
                               const SizedBox(height: 48),
                               LastCompletedWorkoutCard(
                                 session: data.lastCompletedSession!,
@@ -403,10 +417,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   data.weeklySessions,
                                 ),
                                 referenceNow: now,
-                                fichaColor: completedWorkout == null
-                                    ? null
-                                    : WorkoutCardPalette.forIndex(
-                                        completedWorkout.sortOrder,
+                                fichaColor: completedWorkout != null
+                                    ? resolveWorkoutCardColor(
+                                        completedWorkout,
+                                        colorOverrides,
+                                      )
+                                    : resolveWorkoutCardColorById(
+                                        workoutId:
+                                            data.lastCompletedSession!.workoutId,
+                                        workoutName:
+                                            data.lastCompletedSession!.workoutName,
+                                        plans: activePlans,
+                                        overrides: colorOverrides,
                                       ),
                               ),
                             ],
@@ -423,7 +445,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                     context.push('/weekly-comparison'),
                                 onLogCardio: () => LogCardioModal.show(context),
                                 now: now,
-                                compactHtmlNight: isNightMode,
                               ),
                             ],
                           ],
@@ -437,6 +458,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 _TodayStartDock(
                   workout: workout,
                   activeSession: data.activeSession,
+                  activePlans: activePlans,
+                  colorOverrides: colorOverrides,
                   isLoading: _isStartingWorkout,
                   onStart: () {
                     final activeSession = data.activeSession;
@@ -461,14 +484,12 @@ class _DashboardHeader extends StatelessWidget {
     required this.displayName,
     required this.avatarUrl,
     required this.avatarStoragePath,
-    required this.showProfile,
   });
 
   final String date;
   final String? displayName;
   final String? avatarUrl;
   final String? avatarStoragePath;
-  final bool showProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -483,39 +504,37 @@ class _DashboardHeader extends StatelessWidget {
             ),
           ),
         ),
-        if (showProfile) ...[
-          Semantics(
-            label: 'Abrir perfil',
-            button: true,
-            child: InkWell(
-              onTap: () => context.push('/profile'),
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.surfaceSubtle,
-                      border: Border.all(color: colors.borderSubtle),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: _HeaderAvatarThumb(
-                      avatarUrl: avatarUrl,
-                      storagePath: avatarStoragePath,
-                      displayName: displayName,
-                    ),
+        Semantics(
+          label: 'Abrir perfil',
+          button: true,
+          child: InkWell(
+            onTap: () => context.push('/profile'),
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.surfaceSubtle,
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _HeaderAvatarThumb(
+                    avatarUrl: avatarUrl,
+                    storagePath: avatarStoragePath,
+                    displayName: displayName,
                   ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 4),
-        ],
+        ),
+        const SizedBox(width: 4),
         Semantics(
           label: 'Abrir configurações',
           button: true,
@@ -560,9 +579,12 @@ class _HeaderAvatarThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final name = displayName?.trim().split(RegExp(r'\s+')) ?? const <String>[];
+    final trimmed = displayName?.trim() ?? '';
+    final name = trimmed.isEmpty
+        ? const <String>[]
+        : trimmed.split(RegExp(r'\s+'));
     final initials = name.isEmpty
-        ? 'LF'
+        ? 'Eu'
         : name.length == 1
         ? name.first.characters.take(2).toString().toUpperCase()
         : '${name.first.characters.first}${name.last.characters.first}'
@@ -606,16 +628,16 @@ class _HeaderAvatarThumb extends StatelessWidget {
 }
 
 class _QueueEdges extends StatelessWidget {
-  const _QueueEdges({required this.workouts, this.compactSpacing = false});
+  const _QueueEdges({required this.workouts, required this.colorOverrides});
 
   final List<Workout> workouts;
-  final bool compactSpacing;
+  final Map<String, int> colorOverrides;
 
   @override
   Widget build(BuildContext context) {
     final visible = workouts.take(4).toList();
     if (visible.isEmpty) return const SizedBox.shrink();
-    final step = compactSpacing ? 7.0 : 8.0;
+    const step = 8.0;
     return SizedBox(
       height: step * (visible.length - 1) + 10,
       child: Stack(
@@ -628,7 +650,10 @@ class _QueueEdges extends StatelessWidget {
               child: Container(
                 height: 10,
                 decoration: BoxDecoration(
-                  color: WorkoutCardPalette.forIndex(visible[index].sortOrder),
+                  color: resolveWorkoutCardColor(
+                    visible[index],
+                    colorOverrides,
+                  ),
                   borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(6),
                   ),
@@ -645,12 +670,16 @@ class _TodayStartDock extends StatelessWidget {
   const _TodayStartDock({
     required this.workout,
     required this.activeSession,
+    required this.activePlans,
+    required this.colorOverrides,
     required this.isLoading,
     required this.onStart,
   });
 
   final Workout? workout;
   final WorkoutSession? activeSession;
+  final List<TrainingPlan> activePlans;
+  final Map<String, int> colorOverrides;
   final bool isLoading;
   final VoidCallback onStart;
 
@@ -661,8 +690,13 @@ class _TodayStartDock extends StatelessWidget {
         ? 'Continuar ${activeSession!.workoutName}'
         : 'Começar ${workout!.name}';
     final cardColor = activeSession != null
-        ? WorkoutCardPalette.forWorkout(activeSession!.workoutName)
-        : WorkoutCardPalette.forIndex(workout!.sortOrder);
+        ? resolveWorkoutCardColorById(
+            workoutId: activeSession!.workoutId,
+            workoutName: activeSession!.workoutName,
+            plans: activePlans,
+            overrides: colorOverrides,
+          )
+        : resolveWorkoutCardColor(workout!, colorOverrides);
 
     return ColoredBox(
       color: colors.background,
@@ -677,45 +711,50 @@ class _TodayStartDock extends StatelessWidget {
             child: InkWell(
               onTap: isLoading ? null : onStart,
               borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
+              child: Container(
                 height: 56,
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isLoading)
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colors.background,
-                          ),
-                        )
-                      else ...[
-                        Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isLoading)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.background,
                         ),
-                        const SizedBox(width: 10),
-                      ],
-                      Flexible(
-                        child: Text(
-                          isLoading ? 'Iniciando treino' : label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: context.textTheme.labelLarge?.copyWith(
-                            color: colors.background,
+                      )
+                    else ...[
+                      Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(
+                            color: WorkoutCardPalette.ink.withValues(
+                              alpha: 0.25,
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 10),
                     ],
-                  ),
+                    Flexible(
+                      child: Text(
+                        isLoading ? 'Iniciando treino' : label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: context.textTheme.labelLarge?.copyWith(
+                          color: colors.background,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -734,32 +773,16 @@ class _EmptyTodayActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      SizedBox(
-        height: 56,
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: () => context.push('/training/new'),
-          icon: const LiftrIcon(LiftrIconName.plus),
-          label: const Text('Montar programa'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 56),
-            padding: EdgeInsets.zero,
-          ),
-        ),
+      AppButton.primary(
+        label: 'Montar programa',
+        liftrIcon: LiftrIconName.plus,
+        onPressed: () => context.push('/training/new'),
       ),
       const SizedBox(height: 8),
-      SizedBox(
-        height: 56,
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: onPaste,
-          icon: const LiftrIcon(LiftrIconName.copy),
-          label: const Text('Colar código de programa'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 56),
-            padding: EdgeInsets.zero,
-          ),
-        ),
+      AppButton.secondary(
+        label: 'Colar código de programa',
+        liftrIcon: LiftrIconName.copy,
+        onPressed: onPaste,
       ),
     ],
   );
@@ -773,7 +796,6 @@ class _ThisWeekStrip extends StatelessWidget {
     required this.onCompare,
     required this.onLogCardio,
     required this.now,
-    this.compactHtmlNight = false,
   });
 
   final WeeklyStats stats;
@@ -782,12 +804,11 @@ class _ThisWeekStrip extends StatelessWidget {
   final VoidCallback onCompare;
   final VoidCallback onLogCardio;
   final DateTime now;
-  final bool compactHtmlNight;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final weekdays = const ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+    const weekdays = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
     final today = DateTime(now.year, now.month, now.day);
     final monday = today.subtract(Duration(days: today.weekday - 1));
     final daysByDate = <DateTime, dynamic>{};
@@ -813,19 +834,18 @@ class _ThisWeekStrip extends StatelessWidget {
             Expanded(
               child: Text('Esta semana', style: context.textTheme.titleLarge),
             ),
-            if (!compactHtmlNight)
-              TextButton(
-                onPressed: onCompare,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.textPrimary,
-                  textStyle: context.textTheme.labelMedium?.copyWith(
-                    decoration: TextDecoration.underline,
-                    decorationThickness: 1.5,
-                  ),
+            TextButton(
+              onPressed: onCompare,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: colors.textPrimary,
+                textStyle: context.textTheme.labelMedium?.copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationThickness: 1.5,
                 ),
-                child: const Text('Comparar'),
               ),
+              child: const Text('Comparar'),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -843,38 +863,37 @@ class _ThisWeekStrip extends StatelessWidget {
               ),
           ],
         ),
-        if (!compactHtmlNight) const SizedBox(height: 16),
-        if (!compactHtmlNight)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
-            children: [
-              Text(
-                'Cardio:',
-                style: context.textTheme.bodyMedium?.copyWith(
-                  color: colors.textSecondary,
+        const SizedBox(height: 16),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            Text(
+              'Cardio:',
+              style: context.textTheme.bodyMedium?.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+            Text(
+              '${formatCardioSeconds(cardioSeconds)}$cardioChange.',
+              style: context.textTheme.bodyMedium?.copyWith(
+                fontFeatures: AppTypography.tabularFeatures,
+              ),
+            ),
+            TextButton(
+              onPressed: onLogCardio,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: colors.textPrimary,
+                textStyle: context.textTheme.labelMedium?.copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationThickness: 1.5,
                 ),
               ),
-              Text(
-                '${formatCardioSeconds(cardioSeconds)}$cardioChange.',
-                style: context.textTheme.bodyMedium?.copyWith(
-                  fontFeatures: AppTypography.tabularFeatures,
-                ),
-              ),
-              TextButton(
-                onPressed: onLogCardio,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.textPrimary,
-                  textStyle: context.textTheme.labelMedium?.copyWith(
-                    decoration: TextDecoration.underline,
-                    decorationThickness: 1.5,
-                  ),
-                ),
-                child: const Text('Registrar'),
-              ),
-            ],
-          ),
+              child: const Text('Registrar'),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -898,6 +917,7 @@ class _WeekdayStamp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final stampColor = colors.stampInk;
     final isToday = date == now;
     final future = date.isAfter(now);
     final session = sessions.where((item) {
@@ -927,10 +947,10 @@ class _WeekdayStamp extends StatelessWidget {
         SizedBox(
           height: 48,
           child: Center(
-            child: initials != null
-                ? Opacity(
-                    opacity: muted,
-                    child: Transform.rotate(
+            child: Opacity(
+              opacity: muted,
+              child: initials != null
+                  ? Transform.rotate(
                       angle: _rotationFor(date),
                       child: Container(
                         width: 40,
@@ -938,29 +958,29 @@ class _WeekdayStamp extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: colors.danger, width: 2),
+                          border: Border.all(color: stampColor, width: 2),
                         ),
                         child: Text(
                           initials,
                           style: context.textTheme.bodySmall?.copyWith(
-                            color: colors.danger,
+                            color: stampColor,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                    ),
-                  )
-                : Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isToday ? colors.textPrimary : colors.divider,
-                        width: isToday ? 1.5 : 1,
+                    )
+                  : Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isToday ? colors.textPrimary : colors.divider,
+                          width: isToday ? 1.5 : 1,
+                        ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ),
       ],
@@ -969,8 +989,10 @@ class _WeekdayStamp extends StatelessWidget {
 
   String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return 'TR';
-    if (parts.length == 1) return parts.first.characters.take(2).toString();
+    if (parts.isEmpty || parts.first.isEmpty) return 'TR';
+    if (parts.length == 1) {
+      return parts.first.characters.take(2).toString().toUpperCase();
+    }
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
@@ -984,17 +1006,19 @@ class _QueueSheetCards extends StatelessWidget {
   const _QueueSheetCards({
     required this.workouts,
     required this.selectedId,
+    required this.colorOverrides,
     required this.onSelect,
   });
 
   final List<Workout> workouts;
   final String selectedId;
+  final Map<String, int> colorOverrides;
   final ValueChanged<Workout> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final height = (68 + (textScale - 1) * 54).clamp(68.0, 88.0).toDouble();
+    final height = (82 + (textScale - 1) * 76).clamp(82.0, 136.0).toDouble();
     final step = height - 8;
     return SizedBox(
       height: height + step * (workouts.length - 1),
@@ -1006,10 +1030,12 @@ class _QueueSheetCards extends StatelessWidget {
               left: 0,
               right: 0,
               top: index * step,
-              height: height,
+              height: index == workouts.length - 1 ? height - 8 : height,
               child: _QueueSheetCard(
                 order: index + 1,
                 workout: workouts[index],
+                color: resolveWorkoutCardColor(workouts[index], colorOverrides),
+                isLast: index == workouts.length - 1,
                 selected: workouts[index].id == selectedId,
                 onTap: () => onSelect(workouts[index]),
               ),
@@ -1024,25 +1050,30 @@ class _QueueSheetCard extends StatelessWidget {
   const _QueueSheetCard({
     required this.order,
     required this.workout,
+    required this.color,
+    required this.isLast,
     required this.selected,
     required this.onTap,
   });
 
   final int order;
   final Workout workout;
+  final Color color;
+  final bool isLast;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = WorkoutCardPalette.forWorkout(workout.name);
+    final summary =
+        '${pluralize(workout.exercises.length, 'exercício', 'exercícios')}, ${pluralize(workout.totalWorkingSetsCount, 'série', 'séries')}';
     return Semantics(
-      label:
-          '$order, ${workout.name}, ${workout.exercises.length} exercícios, ${workout.totalWorkingSetsCount} séries',
+      label: '$order, ${workout.name}, $summary',
       button: true,
-      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
       child: Transform.translate(
-        offset: Offset(0, selected ? -4 : 0),
+        offset: Offset(0, selected ? -6 : 0),
         child: Material(
           color: color,
           borderRadius: BorderRadius.circular(6),
@@ -1051,7 +1082,7 @@ class _QueueSheetCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(6),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: EdgeInsets.fromLTRB(16, 11, 16, isLast ? 11 : 17),
               child: Row(
                 children: [
                   SizedBox(
@@ -1080,18 +1111,19 @@ class _QueueSheetCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${workout.exercises.length} exercícios, ${workout.totalWorkingSetsCount} séries',
+                          summary,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.textTheme.bodyMedium?.copyWith(
                             color: WorkoutCardPalette.secondaryInk,
+                            fontFeatures: AppTypography.tabularFeatures,
                           ),
                         ),
                       ],
                     ),
                   ),
                   if (selected)
-                    LiftrIcon(
+                    const LiftrIcon(
                       LiftrIconName.check,
                       color: WorkoutCardPalette.ink,
                     ),

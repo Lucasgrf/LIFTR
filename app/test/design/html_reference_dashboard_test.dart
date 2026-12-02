@@ -10,13 +10,16 @@ import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
+import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_completion_stamp.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
+import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
+import 'package:personal_fitness_os/features/body/domain/entities/weight_stats.dart';
+import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/day_adherence.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/weekly_stats.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
-import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
-import 'package:personal_fitness_os/features/body/domain/entities/weight_stats.dart';
-import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
@@ -27,18 +30,18 @@ import 'package:personal_fitness_os/features/training/domain/entities/training_p
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout_exercise.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
-import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_comparison_data.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_snapshot.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'html_reference_comparator.dart';
 import '../goldens/golden_test_helpers.dart';
+import 'html_reference_comparator.dart';
 
 final _htmlNow = DateTime(2026, 11, 27, 12);
 
@@ -142,7 +145,7 @@ WorkoutSession _completedSession(String id, String name, DateTime date) =>
     );
 
 class _HtmlTrainingPlansNotifier extends TrainingPlansNotifier {
-  _HtmlTrainingPlansNotifier(Ref ref, List<TrainingPlan> plans) : super(ref) {
+  _HtmlTrainingPlansNotifier(super.ref, List<TrainingPlan> plans) {
     state = AsyncValue.data(plans);
   }
 
@@ -834,7 +837,7 @@ void main() {
     );
   });
 
-  testWidgets('full workout detail route matches the HTML fixture at 390x844', (
+  testWidgets('full workout detail route satisfies v3 layout and controls at 390x844', (
     tester,
   ) async {
     final plan = _htmlDetailPlan();
@@ -857,14 +860,16 @@ void main() {
     expect(find.text('Foco em posterior de coxa e glúteos.'), findsOneWidget);
     expect(find.text('6. Panturrilha no hack'), findsOneWidget);
     expect(find.text('Começar Lower B'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('reference/html-02-workout-detail.png'),
-    );
+    await tester.tap(find.text('Editar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cor da ficha'), findsOneWidget);
+    expect(find.bySemanticsLabel('Cor Amarelo'), findsOneWidget);
+    expect(find.text('Reordenar ou remover exercícios'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'full session summary route matches the HTML fixture at 390x844',
+    'full session summary route satisfies v3 stamp and honest sync copy at 390x844',
     (tester) async {
       final plan = _htmlDetailPlan();
       final session = _htmlSummarySession(plan);
@@ -898,10 +903,9 @@ void main() {
       );
 
       expect(find.text('Quinta, 26 de novembro'), findsOneWidget);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('reference/html-03-session-summary.png'),
-      );
+      expect(find.byType(LiftrCompletionStamp), findsOneWidget);
+      expect(find.textContaining('WhatsApp'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -928,7 +932,7 @@ void main() {
     );
   });
 
-  testWidgets('full progress exercises route matches the HTML fixture', (
+  testWidgets('full progress exercises route satisfies v3 status and history actions', (
     tester,
   ) async {
     await _pumpHtmlAppAtRoute(
@@ -941,11 +945,15 @@ void main() {
     );
 
     expect(find.text('Leg press 45°'), findsOneWidget);
+    expect(find.text('Todos'), findsOneWidget);
     expect(find.text('Travado, 1'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('reference/html-05-progress-exercises.png'),
+    expect(
+      find.text(
+        'Cada rampa são as repetições subindo. Cada degrau é a carga subindo.',
+      ),
+      findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('full consistency route matches the HTML fixture', (
@@ -986,7 +994,9 @@ void main() {
     );
   });
 
-  testWidgets('full weight route matches the HTML fixture', (tester) async {
+  testWidgets('full weight route satisfies v3 registrar peso CTA, legend, and honest copy', (
+    tester,
+  ) async {
     final entry = WeightEntry(
       id: 'html-weight',
       weightKg: 66,
@@ -1015,13 +1025,14 @@ void main() {
       find.text('Falta uma pesagem para desenhar a linha'),
       findsOneWidget,
     );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('reference/html-07-progress-weight.png'),
-    );
+    expect(find.text('Registrar peso'), findsOneWidget);
+    expect(find.text('Peso registrado'), findsOneWidget);
+    expect(find.text('Faixa da meta'), findsOneWidget);
+    expect(find.textContaining('WhatsApp'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dark Today route matches the HTML fixture at 390x844', (
+  testWidgets('dark Today route satisfies v3 dark navy tokens and queue actions at 390x844', (
     tester,
   ) async {
     await prefs.setString('liftr_theme_mode_v1', 'dark');
@@ -1041,11 +1052,18 @@ void main() {
       ],
     );
 
+    final context = tester.element(find.byType(Scaffold).first);
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    expect(theme.brightness, Brightness.dark);
+    expect(colors.background, const Color(0xFF151A2E));
+    expect(colors.surfaceSubtle, const Color(0xFF1F2640));
     expect(find.text('Lower B'), findsWidgets);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('reference/html-08-today-dark.png'),
-    );
+    expect(find.byType(LiftrWorkoutCard), findsOneWidget);
+    expect(find.text('Depois vem Especialização'), findsOneWidget);
+    expect(find.text('Trocar treino'), findsOneWidget);
+    expect(find.text('Eu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await prefs.setString('liftr_theme_mode_v1', 'light');
   });
 

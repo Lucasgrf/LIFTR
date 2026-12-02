@@ -7,6 +7,7 @@ import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
@@ -69,6 +70,7 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final radius = context.appRadius;
     final entriesAsync = ref.watch(weightHistoryProvider);
     final statsAsync = ref.watch(weightStatsProvider);
     final settings = ref.watch(userSettingsProvider);
@@ -107,6 +109,7 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
               const SizedBox(height: 16),
               AppButton.primary(
                 label: 'Registrar peso',
+                liftrIcon: LiftrIconName.plus,
                 onPressed: () => showProfileBodyDataSheet(
                   context,
                   settings,
@@ -141,6 +144,13 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
             'Na manutenção, o esperado é variar de −0,10 a +0,10 kg por semana.',
         };
 
+        final minKg = points.isEmpty
+            ? null
+            : points.map((p) => p.rawKg).reduce(math.min);
+        final maxKg = points.isEmpty
+            ? null
+            : points.map((p) => p.rawKg).reduce(math.max);
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -163,88 +173,153 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
               },
             ),
             const SizedBox(height: 10),
-            Container(
-              decoration: BoxDecoration(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(radius.xl),
+              child: Container(
                 color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              padding: const EdgeInsets.fromLTRB(16, 15, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    points.length < 2
-                        ? 'Falta uma pesagem para desenhar a linha'
-                        : 'Seu peso ao longo do tempo',
-                    style: context.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      points.isEmpty
+                          ? 'Sem pesagens neste período'
+                          : points.length < 2
+                          ? 'Falta uma pesagem para desenhar a linha'
+                          : 'Seu peso ao longo do tempo',
+                      style: context.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'A faixa hachurada é onde você estaria seguindo a meta.',
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
+                    const SizedBox(height: 4),
+                    Text(
+                      points.isEmpty
+                          ? 'Selecione um período maior ou registre uma nova pesagem.'
+                          : 'A faixa hachurada é onde você estaria seguindo a meta.',
+                      style: context.textTheme.bodyMedium?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 120,
-                    width: double.infinity,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final chartWidth = constraints.maxWidth + 32;
-                        return OverflowBox(
-                          alignment: Alignment.centerLeft,
-                          minWidth: chartWidth,
-                          maxWidth: chartWidth,
-                          child: Transform.translate(
-                            offset: const Offset(-16, 0),
-                            child: Semantics(
-                              label:
-                                  'Gráfico de peso, ${points.length} pesagens, tendência ${delta > .1
-                                      ? 'de alta'
-                                      : delta < -.1
-                                      ? 'de queda'
-                                      : 'estável'}',
-                              child: CustomPaint(
-                                size: Size(chartWidth, 120),
-                                painter: _WeightGoalPainter(
-                                  values: points
-                                      .map((point) => point.rawKg)
-                                      .toList(),
-                                  ink: colors.primary,
-                                  line: colors.divider,
-                                  hatch: colors.textPrimary.withValues(
-                                    alpha: .28,
+                    const SizedBox(height: 10),
+                    if (points.isNotEmpty) ...[
+                      if (minKg != null && maxKg != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  'Mín ${minKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textTertiary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
+                                ),
+                                Text(
+                                  'Máx ${maxKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textTertiary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        height: 120,
+                        width: double.infinity,
+                        child: Semantics(
+                          label:
+                              'Gráfico de peso, ${points.length} pesagens, tendência ${delta > .1
+                                  ? 'de alta'
+                                  : delta < -.1
+                                  ? 'de queda'
+                                  : 'estável'}',
+                          child: CustomPaint(
+                            painter: _WeightGoalPainter(
+                              values: points
+                                  .map((point) => point.rawKg)
+                                  .toList(),
+                              goal: settings.goal,
+                              ink: colors.primary,
+                              line: colors.divider,
+                              hatch: colors.textPrimary.withValues(alpha: .28),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  color: colors.primary,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Peso registrado',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: colors.textPrimary.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Faixa da meta',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
+            AppButton.secondary(
+              label: 'Registrar peso',
+              liftrIcon: LiftrIconName.plus,
               onPressed: () => showProfileBodyDataSheet(
                 context,
                 settings,
                 forceRecordWeight: true,
-              ),
-              icon: const LiftrIcon(LiftrIconName.message, size: 20),
-              label: const Text('Mandar peso pelo WhatsApp'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-                foregroundColor: colors.textPrimary,
-                side: BorderSide(color: colors.textPrimary, width: 1.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
               ),
             ),
           ],
@@ -329,12 +404,14 @@ class _PeriodSelector extends StatelessWidget {
 class _WeightGoalPainter extends CustomPainter {
   const _WeightGoalPainter({
     required this.values,
+    required this.goal,
     required this.ink,
     required this.line,
     required this.hatch,
   });
 
   final List<double> values;
+  final UserGoal goal;
   final Color ink;
   final Color line;
   final Color hatch;
@@ -344,15 +421,33 @@ class _WeightGoalPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = line
       ..strokeWidth = 1;
-    canvas.drawLine(Offset(0, 40), Offset(size.width, 40), gridPaint);
-    canvas.drawLine(Offset(0, 80), Offset(size.width, 80), gridPaint);
+    canvas.drawLine(const Offset(0, 40), Offset(size.width, 40), gridPaint);
+    canvas.drawLine(const Offset(0, 80), Offset(size.width, 80), gridPaint);
 
-    final target = Path()
-      ..moveTo(0, size.height * .77)
-      ..lineTo(size.width, size.height * .25)
-      ..lineTo(size.width, size.height * .5)
-      ..lineTo(0, size.height * .92)
-      ..close();
+    final Path target = switch (goal) {
+      UserGoal.bulking =>
+        Path()
+          ..moveTo(0, size.height * .77)
+          ..lineTo(size.width, size.height * .25)
+          ..lineTo(size.width, size.height * .50)
+          ..lineTo(0, size.height * .92)
+          ..close(),
+      UserGoal.cutting =>
+        Path()
+          ..moveTo(0, size.height * .25)
+          ..lineTo(size.width, size.height * .75)
+          ..lineTo(size.width, size.height * .92)
+          ..lineTo(0, size.height * .42)
+          ..close(),
+      UserGoal.maintenance =>
+        Path()
+          ..moveTo(0, size.height * .40)
+          ..lineTo(size.width, size.height * .40)
+          ..lineTo(size.width, size.height * .62)
+          ..lineTo(0, size.height * .62)
+          ..close(),
+    };
+
     canvas.save();
     canvas.clipPath(target);
     final hatchPaint = Paint()
@@ -367,16 +462,19 @@ class _WeightGoalPainter extends CustomPainter {
     }
     canvas.restore();
 
-    final markerX = values.length < 2 ? size.width * .943 : size.width;
-    final all = values.isEmpty ? const <double>[0] : values;
-    final low = all.reduce(math.min);
-    final high = all.reduce(math.max);
+    if (values.isEmpty) return;
+
+    final maxX = math.max(12.0, size.width - 12.0);
+    final low = values.reduce(math.min);
+    final high = values.reduce(math.max);
     final span = (high - low).abs() < .01 ? 1.0 : high - low;
     final points = <Offset>[];
-    for (var i = 0; i < all.length; i++) {
-      final x = all.length < 2 ? markerX : size.width * i / (all.length - 1);
-      final normalized = (all[i] - low) / span;
-      final y = all.length < 2 ? 52.0 : size.height * (.8 - normalized * .6);
+    for (var i = 0; i < values.length; i++) {
+      final x = values.length < 2
+          ? maxX
+          : 6.0 + (maxX - 6.0) * i / (values.length - 1);
+      final normalized = (values[i] - low) / span;
+      final y = values.length < 2 ? 52.0 : size.height * (.8 - normalized * .6);
       points.add(Offset(x, y));
     }
     final trendPaint = Paint()
@@ -398,6 +496,7 @@ class _WeightGoalPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WeightGoalPainter oldDelegate) =>
       oldDelegate.values != values ||
+      oldDelegate.goal != goal ||
       oldDelegate.ink != ink ||
       oldDelegate.line != line ||
       oldDelegate.hatch != hatch;

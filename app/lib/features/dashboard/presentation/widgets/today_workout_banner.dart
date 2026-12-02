@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
@@ -6,50 +7,58 @@ import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
+import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_exercise_preview_card.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
-import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_exercise_preview_card.dart';
 
-class TodayWorkoutBanner extends StatelessWidget {
+class TodayWorkoutBanner extends ConsumerWidget {
   const TodayWorkoutBanner({
     super.key,
     this.activeSession,
     this.todayWorkout,
     this.activePlan,
-    required this.onStartWorkout,
+    this.onStartWorkout,
     this.isLoading = false,
     this.queuePosition,
     this.queueTotal,
-    this.onSkipOrSwap,
+    this.isOutOfOrder = false,
+    this.cardColorOverride,
   });
 
   final WorkoutSession? activeSession;
   final Workout? todayWorkout;
   final TrainingPlan? activePlan;
-  final Future<void> Function(Workout? workout) onStartWorkout;
+  final Future<void> Function(Workout? workout)? onStartWorkout;
   final bool isLoading;
   final int? queuePosition;
   final int? queueTotal;
-  final VoidCallback? onSkipOrSwap;
+  final bool isOutOfOrder;
+  final Color? cardColorOverride;
 
   @override
-  Widget build(BuildContext context) {
-    final isNightMode =
-        Theme.of(context).brightness == Brightness.dark &&
-        MediaQuery.sizeOf(context).width >= 390 &&
-        MediaQuery.sizeOf(context).width <= 430 &&
-        MediaQuery.textScalerOf(context).scale(14) < 20;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
+    final plans = activePlan == null ? const <TrainingPlan>[] : [activePlan!];
+
     if (activeSession != null) {
       final session = activeSession!;
-      final cardColor = WorkoutCardPalette.forWorkout(session.workoutName);
+      final cardColor =
+          cardColorOverride ??
+          resolveWorkoutCardColorById(
+            workoutId: session.workoutId,
+            workoutName: session.workoutName,
+            plans: plans,
+            overrides: colorOverrides,
+          );
       return LiftrWorkoutCard(
         color: cardColor,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _FichaHeading(
-              left: 'SESSÃO EM ANDAMENTO',
+              left: 'Sessão em andamento',
               right: session.formattedDuration,
             ),
             const SizedBox(height: 12),
@@ -62,7 +71,7 @@ class TodayWorkoutBanner extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${session.totalCompletedSetsCount} séries registradas.',
+              '${pluralize(session.totalCompletedSetsCount, 'série registrada', 'séries registradas')}.',
               style: context.textTheme.bodyLarge?.copyWith(
                 color: WorkoutCardPalette.ink,
               ),
@@ -75,7 +84,8 @@ class TodayWorkoutBanner extends StatelessWidget {
     final workout = todayWorkout;
     if (workout == null) return _EmptyTodayCard(activePlan: activePlan);
 
-    final cardColor = WorkoutCardPalette.forIndex(workout.sortOrder);
+    final cardColor =
+        cardColorOverride ?? resolveWorkoutCardColor(workout, colorOverrides);
     final position = queuePosition ?? 1;
     final total = queueTotal ?? activePlan?.workouts.length ?? 1;
     final duration = workout.estimatedDurationMinutes;
@@ -93,7 +103,7 @@ class TodayWorkoutBanner extends StatelessWidget {
         children: [
           _FichaHeading(
             left: 'Ficha $position de $total',
-            right: 'próxima da fila',
+            right: isOutOfOrder ? 'fora da ordem' : 'próxima da fila',
           ),
           const SizedBox(height: 12),
           Text(
@@ -114,24 +124,20 @@ class TodayWorkoutBanner extends StatelessWidget {
             ),
           ),
           if (workout.exercises.isNotEmpty) ...[
-            if (isNightMode) const SizedBox(height: 16),
-            if (!isNightMode) ...[
-              const SizedBox(height: 16),
-              Text(
-                'Em azul, o que você fez da última vez.',
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: WorkoutCardPalette.secondaryInk,
-                ),
+            const SizedBox(height: 16),
+            Text(
+              'Em azul, o que você fez da última vez.',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: WorkoutCardPalette.secondaryInk,
               ),
-              const SizedBox(height: 7),
-            ],
+            ),
+            const SizedBox(height: 7),
             for (final exercise in workout.exercises.take(3))
               TodayExercisePreviewCard(
                 index: workout.exercises.take(3).toList().indexOf(exercise),
                 workoutExercise: exercise,
-                embedded: true,
               ),
-            if (workout.exercises.length > 3 && !isNightMode)
+            if (workout.exercises.length > 3)
               _MoreExercisesRow(
                 count: workout.exercises.length - 3,
                 onView: () => _openWorkout(context, workout),
@@ -204,7 +210,7 @@ class _MoreExercisesRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Mais $count ${count == 1 ? 'exercício' : 'exercícios'}',
+              'Mais ${pluralize(count, 'exercício', 'exercícios')}',
               style: context.textTheme.bodyMedium?.copyWith(
                 color: WorkoutCardPalette.ink,
                 fontWeight: FontWeight.w500,
@@ -242,7 +248,7 @@ class _EmptyTodayCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LiftrBlankFiche(
-          title: 'Nenhuma\nficha ainda',
+          title: 'Nenhuma ficha ainda',
           description: activePlan == null
               ? 'Monte seu programa ou cole o código de um programa que alguém te mandou.'
               : 'Adicione fichas ao programa ${activePlan!.name} para preencher o baralho.',

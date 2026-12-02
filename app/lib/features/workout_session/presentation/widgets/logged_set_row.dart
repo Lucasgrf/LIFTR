@@ -10,6 +10,8 @@ import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 
@@ -447,25 +449,27 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
             title: const Text('Série válida'),
             subtitle: const Text('Conta para progressão e volume'),
             trailing: _setType == SetType.working
-                ? Icon(Icons.check_rounded, color: colors.primary)
+                ? LiftrIcon(LiftrIconName.check, color: colors.primary)
                 : null,
             onTap: () => Navigator.pop(ctx, SetType.working),
           ),
+          Divider(height: 1, color: colors.divider),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Aquecimento (AQ)'),
             subtitle: const Text('Não entra na progressão nem no volume'),
             trailing: _setType == SetType.warmup
-                ? Icon(Icons.check_rounded, color: colors.primary)
+                ? LiftrIcon(LiftrIconName.check, color: colors.primary)
                 : null,
             onTap: () => Navigator.pop(ctx, SetType.warmup),
           ),
+          Divider(height: 1, color: colors.divider),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Drop-set (DROP)'),
             subtitle: const Text('Redução de carga imediata após a série'),
             trailing: _setType == SetType.dropSet
-                ? Icon(Icons.check_rounded, color: colors.primary)
+                ? LiftrIcon(LiftrIconName.check, color: colors.primary)
                 : null,
             onTap: () => Navigator.pop(ctx, SetType.dropSet),
           ),
@@ -639,7 +643,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       case SetType.dropSet:
         label = 'DROP';
         bg = Colors.transparent;
-        fg = colors.primaryLight;
+        fg = colors.primary;
         break;
       case SetType.myoRep:
         label = 'MYO';
@@ -649,7 +653,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       case SetType.working:
         label = '${widget.setNumber}';
         bg = Colors.transparent;
-        fg = _isCompleted ? colors.primaryLight : colors.textSecondary;
+        fg = _isCompleted ? colors.primary : colors.textSecondary;
         break;
     }
 
@@ -751,8 +755,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.bolt_rounded,
+                              LiftrIcon(
+                                LiftrIconName.plus,
                                 size: 14,
                                 color: fitnessColors.dropSetTag,
                               ),
@@ -784,30 +788,27 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                   type: MaterialType.transparency,
                   child: InkWell(
                     onTap: _isSaving ? null : _handleSave,
-                    borderRadius: BorderRadius.circular(radius.small),
+                    customBorder: const StadiumBorder(),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Center(
                         widthFactor: 1,
                         child: Ink(
                           padding: EdgeInsets.symmetric(
-                            horizontal: context.appSpacing.space8,
+                            horizontal: context.appSpacing.space12,
                             vertical: context.appSpacing.space8,
                           ),
                           decoration: BoxDecoration(
-                            color: colors.primaryMuted,
-                            borderRadius: BorderRadius.circular(radius.small),
-                            border: Border.all(
-                              color: colors.primary.withValues(alpha: 0.35),
-                            ),
+                            color: colors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(radius.full),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.check_rounded,
+                              LiftrIcon(
+                                LiftrIconName.check,
                                 size: 14,
-                                color: colors.primaryLight,
+                                color: colors.primary,
                               ),
                               AppSpacing.horizontalGap4,
                               Flexible(
@@ -816,7 +817,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: context.textTheme.labelSmall?.copyWith(
-                                    color: colors.primaryLight,
+                                    color: colors.primary,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -842,28 +843,27 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                             HapticFeedback.lightImpact();
                             widget.onApplyToRemaining!(_weight, _reps);
                           },
-                    borderRadius: BorderRadius.circular(radius.small),
+                    customBorder: const StadiumBorder(),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Center(
                         widthFactor: 1,
                         child: Ink(
                           padding: EdgeInsets.symmetric(
-                            horizontal: context.appSpacing.space8,
+                            horizontal: context.appSpacing.space12,
                             vertical: context.appSpacing.space8,
                           ),
                           decoration: BoxDecoration(
-                            color: colors.surfaceElevated,
-                            borderRadius: BorderRadius.circular(radius.small),
-                            border: Border.all(color: colors.borderSubtle),
+                            color: colors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(radius.full),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.copy_all_rounded,
+                              LiftrIcon(
+                                LiftrIconName.copy,
                                 size: 14,
-                                color: colors.primaryLight,
+                                color: colors.primary,
                               ),
                               AppSpacing.horizontalGap4,
                               Flexible(
@@ -872,7 +872,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: context.textTheme.labelSmall?.copyWith(
-                                    color: colors.primaryLight,
+                                    color: colors.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -898,25 +898,25 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                             HapticFeedback.lightImpact();
                             widget.onDelete!();
                           },
-                    borderRadius: BorderRadius.circular(radius.small),
+                    customBorder: const StadiumBorder(),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Center(
                         widthFactor: 1,
                         child: Ink(
                           padding: EdgeInsets.symmetric(
-                            horizontal: context.appSpacing.space8,
+                            horizontal: context.appSpacing.space12,
                             vertical: context.appSpacing.space8,
                           ),
                           decoration: BoxDecoration(
-                            color: colors.surfaceElevated,
-                            borderRadius: BorderRadius.circular(radius.small),
+                            color: colors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(radius.full),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.undo_rounded,
+                              LiftrIcon(
+                                LiftrIconName.refresh,
                                 size: 14,
                                 color: colors.textSecondary,
                               ),
@@ -961,18 +961,19 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
           width: 34,
           height: 34,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             color: Colors.transparent,
           ),
-          child: Icon(
-            Icons.directions_run_rounded,
+          child: LiftrIcon(
+            LiftrIconName.timer,
             size: 18,
-            color: isDone ? colors.primaryLight : colors.textSecondary,
+            color: isDone ? colors.primary : colors.textSecondary,
           ),
         ),
       );
       final cardioStepper = _TactileStepper(
         valueText: '$_durationMinutes min',
+        isPenInk: isDone,
         valueLabel: 'Editar tempo de cardio: $_durationMinutes min',
         decrementLabel: 'Diminuir tempo de cardio',
         incrementLabel: 'Aumentar tempo de cardio',
@@ -1016,7 +1017,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(radius.full),
                     border: Border.all(
-                      color: isDone ? colors.primaryLight : colors.divider,
+                      color: isDone ? colors.primary : colors.divider,
                     ),
                   ),
                   child: _isSaving
@@ -1024,13 +1025,15 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                           padding: EdgeInsets.all(context.appSpacing.space8),
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: colors.onPrimary,
+                            color: colors.textPrimary,
                           ),
                         )
-                      : Icon(
-                          Icons.check_rounded,
-                          size: 21,
-                          color: isDone ? colors.primaryLight : colors.textTertiary,
+                      : Center(
+                          child: LiftrIcon(
+                            LiftrIconName.check,
+                            size: 20,
+                            color: isDone ? colors.primary : colors.textTertiary,
+                          ),
                         ),
                 ),
               ),
@@ -1100,6 +1103,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     final weightStepper = _TactileStepper(
       valueText: _weightCleared ? '—' : _formatWeight(_weight),
       unitLabel: _weightCleared ? null : 'kg',
+      isPenInk: _isCompleted || _userEditedWeight,
       hasError: _weightError != null,
       valueLabel: _weightCleared
           ? 'Editar carga: vazia'
@@ -1140,6 +1144,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     final repsStepper = _TactileStepper(
       valueText: _repsCleared ? '—' : '$_reps',
       unitLabel: _repsCleared ? null : 'reps',
+      isPenInk: _isCompleted || _userEditedReps,
       hasError: _repsError != null,
       valueLabel: _repsCleared
           ? 'Editar repetições: vazia'
@@ -1236,9 +1241,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                   borderRadius: BorderRadius.circular(radius.full),
                   border: Border.all(
                     color: hasPendingEdit
-                        ? colors.primaryLight
+                        ? colors.primary
                         : isDone
-                            ? colors.primaryLight
+                            ? colors.primary
                             : colors.divider,
                   ),
                 ),
@@ -1247,17 +1252,19 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                         padding: EdgeInsets.all(context.appSpacing.space8),
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: colors.onPrimary,
+                          color: colors.textPrimary,
                         ),
                       )
-                    : Icon(
-                        Icons.check_rounded,
-                        size: 21,
-                        color: hasPendingEdit
-                            ? colors.primaryLight
-                            : isDone
-                                ? colors.primaryLight
-                                : colors.textTertiary,
+                    : Center(
+                        child: LiftrIcon(
+                          LiftrIconName.check,
+                          size: 20,
+                          color: hasPendingEdit
+                              ? colors.primary
+                              : isDone
+                                  ? colors.primary
+                                  : colors.textTertiary,
+                        ),
                       ),
               ),
             ),
@@ -1296,9 +1303,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                     borderRadius: BorderRadius.circular(radius.full),
                     border: Border.all(
                       color: hasPendingEdit
-                          ? colors.primaryLight
+                          ? colors.primary
                           : isDone
-                              ? colors.primaryLight
+                              ? colors.primary
                               : colors.divider,
                     ),
                   ),
@@ -1307,17 +1314,19 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                           padding: EdgeInsets.all(context.appSpacing.space8),
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: colors.onPrimary,
+                            color: colors.textPrimary,
                           ),
                         )
-                      : Icon(
-                          Icons.check_rounded,
-                          size: 21,
-                          color: hasPendingEdit
-                              ? colors.primaryLight
-                              : isDone
-                                  ? colors.primaryLight
-                                  : colors.textTertiary,
+                      : Center(
+                          child: LiftrIcon(
+                            LiftrIconName.check,
+                            size: 20,
+                            color: hasPendingEdit
+                                ? colors.primary
+                                : isDone
+                                    ? colors.primary
+                                    : colors.textTertiary,
+                          ),
                         ),
                 ),
               ),
@@ -1411,8 +1420,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(
-                                      Icons.bolt_rounded,
+                                    LiftrIcon(
+                                      LiftrIconName.chevron,
                                       size: 13,
                                       color: fitnessColors.dropSetTag,
                                     ),
@@ -1513,8 +1522,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
               liveRegion: true,
               child: Row(
                 children: [
-                  Icon(
-                    Icons.error_outline_rounded,
+                  LiftrIcon(
+                    LiftrIconName.info,
                     size: 14,
                     color: colors.danger,
                   ),
@@ -1562,8 +1571,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.undo_rounded,
+                            LiftrIcon(
+                              LiftrIconName.refresh,
                               size: 14,
                               color: colors.textSecondary,
                             ),
@@ -1615,8 +1624,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.bolt_rounded,
+                        LiftrIcon(
+                          LiftrIconName.chevron,
                           size: 13,
                           color: fitnessColors.dropSetTag,
                         ),
@@ -1655,8 +1664,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(
-                                      Icons.add_rounded,
+                                    LiftrIcon(
+                                      LiftrIconName.plus,
                                       size: 14,
                                       color: fitnessColors.dropSetTag,
                                     ),
@@ -1693,8 +1702,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                Icons.subdirectory_arrow_right_rounded,
+                              LiftrIcon(
+                                LiftrIconName.chevron,
                                 size: 13,
                                 color: fitnessColors.dropSetTag,
                               ),
@@ -1777,10 +1786,12 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                               child: SizedBox(
                                 width: 48,
                                 height: 48,
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
-                                  color: colors.textTertiary,
+                                child: Center(
+                                  child: LiftrIcon(
+                                    LiftrIconName.close,
+                                    size: 16,
+                                    color: colors.textTertiary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1853,7 +1864,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                             HapticFeedback.lightImpact();
                             widget.onApplyToRemaining!(_weight, _reps);
                           },
-                    borderRadius: BorderRadius.circular(radius.small),
+                    customBorder: const StadiumBorder(),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
                         minWidth: 48,
@@ -1863,21 +1874,20 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                         widthFactor: 1,
                         child: Ink(
                           padding: EdgeInsets.symmetric(
-                            horizontal: context.appSpacing.space8,
+                            horizontal: context.appSpacing.space12,
                             vertical: context.appSpacing.space8,
                           ),
                           decoration: BoxDecoration(
-                            color: colors.surfaceElevated,
-                            borderRadius: BorderRadius.circular(radius.small),
-                            border: Border.all(color: colors.borderSubtle),
+                            color: colors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(radius.full),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.copy_all_rounded,
+                              LiftrIcon(
+                                LiftrIconName.copy,
                                 size: 14,
-                                color: colors.primaryLight,
+                                color: colors.primary,
                               ),
                               AppSpacing.horizontalGap4,
                               Flexible(
@@ -1886,7 +1896,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: context.textTheme.labelSmall?.copyWith(
-                                    color: colors.primaryLight,
+                                    color: colors.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -1964,9 +1974,6 @@ class _CompactValueCell extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       alignment: Alignment.center,
       padding: EdgeInsets.symmetric(horizontal: context.appSpacing.space8),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.divider)),
-      ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -1975,7 +1982,7 @@ class _CompactValueCell extends StatelessWidget {
           softWrap: false,
           style: context.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
-            color: colors.primaryLight,
+            color: colors.primary,
             fontFeatures: AppTypography.tabularFeatures,
           ),
         ),
@@ -1990,6 +1997,7 @@ class _TactileStepper extends StatelessWidget {
     this.unitLabel,
     this.valueLabel,
     this.hasError = false,
+    this.isPenInk = false,
     required this.decrementLabel,
     required this.incrementLabel,
     required this.onDecrement,
@@ -2001,6 +2009,7 @@ class _TactileStepper extends StatelessWidget {
   final String? unitLabel;
   final String? valueLabel;
   final bool hasError;
+  final bool isPenInk;
   final String decrementLabel;
   final String incrementLabel;
   final VoidCallback onDecrement;
@@ -2034,12 +2043,15 @@ class _TactileStepper extends StatelessWidget {
                 borderRadius: BorderRadius.horizontal(
                   left: Radius.circular(radius.small),
                 ),
-                child: const SizedBox(
+                child: SizedBox(
                   width: 48,
                   height: 48,
-                  child: Icon(
-                    Icons.remove_rounded,
-                    size: 18,
+                  child: Center(
+                    child: LiftrIcon(
+                      LiftrIconName.minus,
+                      size: 16,
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -2080,7 +2092,9 @@ class _TactileStepper extends StatelessWidget {
                                 softWrap: false,
                                 style: context.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: colors.primaryLight,
+                                  color: isPenInk
+                                      ? colors.primary
+                                      : colors.textPrimary,
                                   fontFeatures: AppTypography.tabularFeatures,
                                 ),
                               ),
@@ -2118,12 +2132,15 @@ class _TactileStepper extends StatelessWidget {
                 borderRadius: BorderRadius.horizontal(
                   right: Radius.circular(radius.small),
                 ),
-                child: const SizedBox(
+                child: SizedBox(
                   width: 48,
                   height: 48,
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 18,
+                  child: Center(
+                    child: LiftrIcon(
+                      LiftrIconName.plus,
+                      size: 16,
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -2203,11 +2220,11 @@ class _NumericEditDialogState extends State<_NumericEditDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
     final quickReps = widget.quickRepsOptions;
     final quickDeltas = widget.quickWeightDeltas;
 
     return AlertDialog(
+      backgroundColor: colors.surface,
       title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2216,6 +2233,10 @@ class _NumericEditDialogState extends State<_NumericEditDialog> {
           TextField(
             controller: _controller,
             autofocus: true,
+            style: context.textTheme.titleLarge?.copyWith(
+              color: colors.primary,
+              fontFeatures: AppTypography.tabularFeatures,
+            ),
             keyboardType: TextInputType.numberWithOptions(
               decimal: widget.decimal,
             ),
@@ -2225,7 +2246,19 @@ class _NumericEditDialogState extends State<_NumericEditDialog> {
               else
                 FilteringTextInputFormatter.digitsOnly,
             ],
-            decoration: InputDecoration(errorText: _errorText),
+            decoration: InputDecoration(
+              errorText: _errorText,
+              filled: false,
+              border: UnderlineInputBorder(
+                borderSide: BorderSide(color: colors.divider),
+              ),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: colors.divider),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: colors.primary, width: 1.5),
+              ),
+            ),
             onChanged: (_) {
               if (_errorText != null) {
                 setState(() => _errorText = null);
@@ -2246,11 +2279,9 @@ class _NumericEditDialogState extends State<_NumericEditDialog> {
                       fontFeatures: AppTypography.tabularFeatures,
                     ),
                   ),
-                  backgroundColor: colors.surfaceElevated,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.small),
-                    side: BorderSide(color: colors.border),
-                  ),
+                  backgroundColor: colors.surfaceSubtle,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
                   onPressed: () => Navigator.pop(context, '$val'),
                 );
               }).toList(),
@@ -2273,11 +2304,9 @@ class _NumericEditDialogState extends State<_NumericEditDialog> {
                       fontFeatures: AppTypography.tabularFeatures,
                     ),
                   ),
-                  backgroundColor: colors.surfaceElevated,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.small),
-                    side: BorderSide(color: colors.border),
-                  ),
+                  backgroundColor: colors.surfaceSubtle,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
                   onPressed: () {
                     final currentVal =
                         parsePtBrDouble(_controller.text) ?? 0.0;
@@ -2296,13 +2325,14 @@ class _NumericEditDialogState extends State<_NumericEditDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppButton.text(
+          label: 'Cancelar',
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
         ),
-        TextButton(
+        AppButton.primary(
+          label: 'Aplicar',
+          compact: true,
           onPressed: _confirm,
-          child: const Text('Aplicar'),
         ),
       ],
     );

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/theme/app_motion.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/core/theme/theme_provider.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_brand_mark.dart';
@@ -25,7 +26,7 @@ class _AppState extends ConsumerState<App> {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'LIFTR',
+      title: 'liftr',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -41,7 +42,7 @@ class _AppState extends ConsumerState<App> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (child != null) child,
+              ?child,
               if (_showSplash)
                 Positioned.fill(
                   child: _LiftrStartupSplash(
@@ -114,31 +115,42 @@ class _LiftrStartupSplashState extends State<_LiftrStartupSplash>
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF17191E);
-    const pen = Color(0xFF1C3FAA);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF151A2E) : const Color(0xFFF4F5F0);
+    final ink = isDark ? const Color(0xFFF4F5F0) : const Color(0xFF17191E);
+    final pen = isDark ? const Color(0xFFF3D55B) : const Color(0xFF1C3FAA);
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+
     return AbsorbPointer(
       child: Semantics(
         label: 'liftr',
         image: true,
         child: ColoredBox(
-          color: const Color(0xFFF4F5F0),
+          color: bg,
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 AnimatedBuilder(
                   animation: _controller,
-                  builder: (context, child) => CustomPaint(
-                    size: const Size(120, 120),
-                    painter: _RampRevealPainter(
-                      progress: _controller.value,
-                      ink: ink,
-                      pen: pen,
-                    ),
-                  ),
+                  builder: (context, child) {
+                    final progress = reducedMotion
+                        ? 1.0
+                        : AppMotion.defaults.curveStandard.transform(
+                            _controller.value,
+                          );
+                    return CustomPaint(
+                      size: const Size(120, 120),
+                      painter: _RampRevealPainter(
+                        progress: progress,
+                        ink: ink,
+                        pen: pen,
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 24),
-                const LiftrWordmarkOnly(height: 55),
+                LiftrWordmarkOnly(height: 55, color: ink),
               ],
             ),
           ),

@@ -5,8 +5,9 @@ import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 
@@ -41,7 +42,7 @@ class _CreateTrainingPlanScreenState
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
@@ -60,7 +61,7 @@ class _CreateTrainingPlanScreenState
     result.fold(
       (created) {
         ref.read(trainingPlansStateProvider.notifier).refresh();
-        context.showSnackBar('Programa "${created.name}" criado com sucesso!');
+        context.showSnackBar('Programa "${created.name}" criado.');
         context.pop();
       },
       (failure) {
@@ -88,10 +89,12 @@ class _CreateTrainingPlanScreenState
                   children: [
                     LiftrEditorialPageHeader(
                       title: 'Novo programa',
-                      onBack: () => context.pop(),
+                      onBack: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/training'),
                     ),
                     AppInput(
-                      label: 'Nome do Programa *',
+                      label: 'Nome do programa',
                       hint: 'Ex: Hipertrofia ABCD, Upper/Lower, PPL...',
                       controller: _nameController,
                       validator: (val) {
@@ -102,9 +105,8 @@ class _CreateTrainingPlanScreenState
                       },
                     ),
                     const SizedBox(height: 16),
-
                     AppInput(
-                      label: 'Descrição / Objetivo (Opcional)',
+                      label: 'Descrição ou objetivo (opcional)',
                       hint:
                           'Ex: Foco em peitoral e deltóide lateral, 4x por semana...',
                       controller: _descriptionController,
@@ -112,7 +114,6 @@ class _CreateTrainingPlanScreenState
                       keyboardType: TextInputType.multiline,
                     ),
                     const SizedBox(height: 20),
-
                     LiftrListGroup(
                       children: [
                         LiftrListRow.toggle(
@@ -125,10 +126,9 @@ class _CreateTrainingPlanScreenState
                       ],
                     ),
                     const SizedBox(height: 32),
-
                     AppButton.primary(
-                      label: 'Salvar Programa',
-                      icon: Icons.check_rounded,
+                      label: 'Salvar programa',
+                      liftrIcon: LiftrIconName.check,
                       isLoading: _isLoading,
                       onPressed: _submit,
                     ),

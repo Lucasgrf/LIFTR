@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,8 +7,9 @@ import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/widgets/empty_state_widget.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/exercise_history_modal.dart';
@@ -27,6 +30,9 @@ class AggregatedExerciseProgress {
     required this.completionRatio,
     required this.status,
     this.stalledSessions = 0,
+    this.remainingReps = 0,
+    this.hasRepTarget = true,
+    this.completionHistory = const [],
   });
 
   final String id;
@@ -38,6 +44,9 @@ class AggregatedExerciseProgress {
   final double completionRatio;
   final ExerciseProgressStatus status;
   final int stalledSessions;
+  final int remainingReps;
+  final bool hasRepTarget;
+  final List<double> completionHistory;
 }
 
 List<AggregatedExerciseProgress> aggregateExerciseProgress(
@@ -70,13 +79,25 @@ List<AggregatedExerciseProgress> aggregateExerciseProgress(
       0,
       (maximum, set) => set.weightKg > maximum ? set.weightKg : maximum,
     );
-    final targetReps = (exercise.targetSetsCount * exercise.targetRepsMax)
-        .clamp(1, 999);
+    final rawTargetReps = exercise.targetSetsCount * exercise.targetRepsMax;
+    final hasRepTarget = rawTargetReps > 0;
     final totalReps = latestSets.fold<int>(
       0,
       (sum, set) => sum + set.repsCompleted,
     );
-    final ratio = (totalReps / targetReps).clamp(0.0, 1.0);
+    final ratio = hasRepTarget ? (totalReps / rawTargetReps).clamp(0.0, 1.0) : 1.0;
+    final remainingReps =
+        hasRepTarget ? math.max(0, rawTargetReps - totalReps) : 0;
+
+    final historyRatios = entries.take(6).toList().reversed.map((entry) {
+      final entryTarget = entry.$2.targetSetsCount * entry.$2.targetRepsMax;
+      final entryReps = entry.$3.fold<int>(
+        0,
+        (sum, set) => sum + set.repsCompleted,
+      );
+      if (entryTarget <= 0) return 1.0;
+      return (entryReps / entryTarget).clamp(0.0, 1.0);
+    }).toList(growable: false);
 
     var stalledSessions = 1;
     for (var index = 1; index < entries.length; index++) {
@@ -127,6 +148,9 @@ List<AggregatedExerciseProgress> aggregateExerciseProgress(
         completionRatio: ratio,
         status: status,
         stalledSessions: stalledSessions,
+        remainingReps: remainingReps,
+        hasRepTarget: hasRepTarget,
+        completionHistory: historyRatios,
       ),
     );
   });
@@ -170,13 +194,20 @@ class _ProgressExercisesViewState extends ConsumerState<ProgressExercisesView> {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return EmptyStateWidget(
-            icon: Icons.show_chart_rounded,
-            title: 'Sem dados de progressão ainda',
-            subtitle:
-                'Complete seu primeiro treino para ver as cargas e repetições aqui.',
-            actionLabel: 'Ir para Hoje',
-            onAction: () => context.go('/'),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const LiftrBlankFiche(
+                title: 'Sem dados de progressão ainda',
+                description:
+                    'Complete seu primeiro treino para ver as cargas e repetições aqui.',
+              ),
+              const SizedBox(height: 16),
+              AppButton.primary(
+                label: 'Ir para Hoje',
+                onPressed: () => context.go('/'),
+              ),
+            ],
           );
         }
 
@@ -229,12 +260,25 @@ class _ProgressExercisesViewState extends ConsumerState<ProgressExercisesView> {
                 ),
               ],
             ),
-            const SizedBox(height: 5),
-            for (var index = 0; index < filtered.length; index++) ...[
-              if (index > 0)
-                Divider(height: 1, thickness: 1, color: colors.divider),
-              _ProgressExerciseRow(item: filtered[index]),
-            ],
+            const SizedBox(height: 8),
+            if (filtered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                child: Text(
+                  _filter == 1
+                      ? 'Nenhum exercício com repetições subindo nesta janela.'
+                      : 'Nenhum exercício estagnado no momento.',
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              )
+            else
+              for (var index = 0; index < filtered.length; index++) ...[
+                if (index > 0)
+                  Divider(height: 1, thickness: 1, color: colors.divider),
+                _ProgressExerciseRow(item: filtered[index]),
+              ],
           ],
         );
       },
@@ -282,6 +326,7 @@ class _ProgressFilterChip extends StatelessWidget {
                     style: context.textTheme.bodyMedium?.copyWith(
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       color: selected ? colors.background : colors.textPrimary,
+                      fontFeatures: AppTypography.tabularFeatures,
                     ),
                   ),
                 ),
@@ -306,18 +351,19 @@ class _ProgressExerciseRow extends StatelessWidget {
         ? item.latestWeightKg.toInt().toString()
         : item.latestWeightKg.toStringAsFixed(1).replaceAll('.', ',');
     final detail = '${item.setsCount} × ${item.repsMin}–${item.repsMax}';
-    final status = item.status == ExerciseProgressStatus.stalled
-        ? 'travada há ${item.stalledSessions} treinos'
-        : item.completionRatio >= .98
-        ? 'no topo, sobe no próximo'
-        : 'faltam ${((1 - item.completionRatio).clamp(0, 1) * item.repsMax).round()} repetições';
-    final rampProfile = item.status == ExerciseProgressStatus.stalled
-        ? 3
-        : item.completionRatio < .4
-        ? 2
-        : item.completionRatio < .98
-        ? 1
-        : 0;
+    final remaining = item.remainingReps;
+    final String status;
+    if (item.status == ExerciseProgressStatus.stalled) {
+      status = 'travada há ${item.stalledSessions} treinos';
+    } else if (!item.hasRepTarget) {
+      status = 'ritmo mantido';
+    } else if (remaining == 0 || item.completionRatio >= .98) {
+      status = 'no topo, sobe no próximo';
+    } else if (remaining == 1) {
+      status = 'falta 1 repetição';
+    } else {
+      status = 'faltam $remaining repetições';
+    }
 
     return Semantics(
       button: true,
@@ -369,11 +415,14 @@ class _ProgressExerciseRow extends StatelessWidget {
                     Text(
                       status,
                       style: context.textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
+                        color: item.status == ExerciseProgressStatus.stalled
+                            ? colors.textPrimary
+                            : colors.textSecondary,
                         fontWeight:
                             item.status == ExerciseProgressStatus.stalled
                             ? FontWeight.w600
                             : FontWeight.w400,
+                        fontFeatures: AppTypography.tabularFeatures,
                       ),
                     ),
                   ],
@@ -387,7 +436,9 @@ class _ProgressExerciseRow extends StatelessWidget {
                   painter: _RampPainter(
                     ink: colors.primary,
                     line: colors.divider,
-                    profile: rampProfile,
+                    points: item.completionHistory,
+                    isStalled: item.status == ExerciseProgressStatus.stalled,
+                    atCeiling: remaining == 0 || item.completionRatio >= .98,
                   ),
                 ),
               ),
@@ -403,106 +454,81 @@ class _RampPainter extends CustomPainter {
   const _RampPainter({
     required this.ink,
     required this.line,
-    required this.profile,
+    required this.points,
+    required this.isStalled,
+    required this.atCeiling,
   });
 
   final Color ink;
   final Color line;
-  final int profile;
+  final List<double> points;
+  final bool isStalled;
+  final bool atCeiling;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / 96;
-    final scaleY = size.height / 40;
-    canvas.save();
-    canvas.scale(scaleX, scaleY);
-
     final basePaint = Paint()
       ..color = line
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
+
+    // Horizontal ceiling baseline
+    canvas.drawLine(
+      const Offset(4, 8),
+      Offset(size.width - 8, 8),
+      basePaint,
+    );
+
+    if (isStalled) {
+      const y = 22.0;
+      for (var x = 4.0; x <= size.width - 14; x += 7) {
+        canvas.drawCircle(Offset(x, y), 1.2, Paint()..color = ink);
+      }
+      canvas.drawCircle(Offset(size.width - 12, y), 3.5, Paint()..color = ink);
+      return;
+    }
+
+    final series = points.isEmpty ? const [0.5] : points;
+    const minX = 4.0;
+    final maxX = size.width - 12;
+    const minY = 8.0;
+    const maxY = 34.0;
+
+    final offsets = <Offset>[];
+    if (series.length == 1) {
+      final y = maxY - series.first.clamp(0.0, 1.0) * (maxY - minY);
+      offsets.add(Offset(minX, y));
+      offsets.add(Offset(maxX, y));
+    } else {
+      for (var i = 0; i < series.length; i++) {
+        final x = minX + (maxX - minX) * (i / (series.length - 1));
+        final y = maxY - series[i].clamp(0.0, 1.0) * (maxY - minY);
+        offsets.add(Offset(x, y));
+      }
+    }
+
+    final path = Path()..moveTo(offsets.first.dx, offsets.first.dy);
+    for (final pt in offsets.skip(1)) {
+      path.lineTo(pt.dx, pt.dy);
+    }
+
     final inkPaint = Paint()
       ..color = ink
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final path = Path();
-    if (profile == 3) {
-      path
-        ..moveTo(4, 22)
-        ..lineTo(18, 22)
-        ..lineTo(32, 23)
-        ..lineTo(46, 22)
-        ..lineTo(60, 22)
-        ..lineTo(74, 22);
-    } else if (profile == 2) {
-      path
-        ..moveTo(4, 28)
-        ..lineTo(18, 25)
-        ..lineTo(32, 22)
-        ..lineTo(32, 18)
-        ..lineTo(46, 20)
-        ..lineTo(60, 18)
-        ..lineTo(74, 19);
-    } else if (profile == 1) {
-      path
-        ..moveTo(4, 30)
-        ..lineTo(18, 26)
-        ..lineTo(18, 20)
-        ..lineTo(32, 17)
-        ..lineTo(46, 14)
-        ..lineTo(60, 12)
-        ..lineTo(74, 10);
-    } else {
-      path
-        ..moveTo(4, 34)
-        ..lineTo(16, 30)
-        ..lineTo(28, 26)
-        ..lineTo(28, 20)
-        ..lineTo(40, 16)
-        ..lineTo(52, 12)
-        ..lineTo(52, 8)
-        ..lineTo(64, 6);
-    }
-    if (profile == 0) {
-      final baseline = Path()
-        ..moveTo(4, 34)
-        ..lineTo(16, 30)
-        ..lineTo(28, 26)
-        ..lineTo(28, 20)
-        ..lineTo(40, 16)
-        ..lineTo(52, 12)
-        ..lineTo(64, 12);
-      canvas.drawPath(baseline, basePaint);
-    }
-    if (profile == 3) {
-      for (var x = 4.0; x <= 74; x += 7) {
-        canvas.drawCircle(Offset(x, 22), 1, Paint()..color = ink);
-      }
-    } else {
-      canvas.drawPath(path, inkPaint);
-    }
-    canvas.drawCircle(
-      Offset(
-        profile == 0 ? 64 : 74,
-        profile == 0
-            ? 6
-            : profile == 3
-            ? 22
-            : profile == 1
-            ? 10
-            : 19,
-      ),
-      3.5,
-      Paint()..color = ink,
-    );
-    canvas.restore();
+    canvas.drawPath(path, inkPaint);
+
+    final last = offsets.last;
+    canvas.drawCircle(last, atCeiling ? 4.0 : 3.5, Paint()..color = ink);
   }
 
   @override
   bool shouldRepaint(covariant _RampPainter oldDelegate) =>
       oldDelegate.ink != ink ||
       oldDelegate.line != line ||
-      oldDelegate.profile != profile;
+      oldDelegate.points != points ||
+      oldDelegate.isStalled != isStalled ||
+      oldDelegate.atCeiling != atCeiling;
 }

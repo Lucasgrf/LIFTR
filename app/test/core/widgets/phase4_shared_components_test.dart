@@ -10,7 +10,6 @@ import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
@@ -74,7 +73,7 @@ class _TestExerciseListNotifier extends ExerciseListNotifier {
 }
 
 class _TestTrainingPlansNotifier extends TrainingPlansNotifier {
-  _TestTrainingPlansNotifier(Ref ref, this.plans) : super(ref);
+  _TestTrainingPlansNotifier(super.ref, this.plans);
 
   final List<TrainingPlan> plans;
 
@@ -161,16 +160,16 @@ void main() {
         expect(find.byType(LiftrSheetHeader), findsOneWidget);
         expect(find.byType(ResponsiveContainer), findsOneWidget);
 
-        // Handle geometry: 36x4 with AppRadius.defaults.xs (4.0)
+        // Handle geometry: 40x4 pill
         final handleBox = find.byWidgetPredicate((widget) {
           if (widget is! Container) return false;
           final constraints = widget.constraints;
           final dec = widget.decoration;
           return constraints != null &&
-              constraints.maxWidth == 36 &&
+              constraints.maxWidth == 40 &&
               constraints.maxHeight == 4 &&
               dec is BoxDecoration &&
-              dec.borderRadius == BorderRadius.circular(AppRadius.defaults.xs);
+              dec.borderRadius == BorderRadius.circular(999);
         });
         expect(handleBox, findsOneWidget);
 
@@ -360,7 +359,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(tester.takeException(), isNull);
-        final cancelButton = find.widgetWithText(TextButton, 'Cancelar');
+        final cancelButton = find.text('Cancelar');
         await tester.ensureVisible(cancelButton);
         await tester.tap(cancelButton);
         await tester.pumpAndSettle();
@@ -395,8 +394,8 @@ void main() {
         final destructiveBtn = tester.widget<ElevatedButton>(
           find.byType(ElevatedButton).last,
         );
-        final cancelBtn = tester.widget<TextButton>(
-          find.byType(TextButton).last,
+        final cancelBtn = tester.widget<OutlinedButton>(
+          find.byType(OutlinedButton).last,
         );
         expect(destructiveBtn.autofocus, isFalse);
         expect(cancelBtn.autofocus, isTrue);
@@ -415,7 +414,7 @@ void main() {
           Focus.of(
             tester.element(
               find.descendant(
-                of: find.byType(TextButton).last,
+                of: find.byType(OutlinedButton).last,
                 matching: find.text('Cancelar'),
               ),
             ),
@@ -680,12 +679,10 @@ void main() {
 
         await tester.tap(find.text('Editar'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Reordenar exercícios'));
+        await tester.tap(find.text('Reordenar ou remover exercícios'));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byTooltip('Opções para Supino Reto'));
-        await tester.tap(find.byTooltip('Opções para Supino Reto'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Remover'));
+        await tester.ensureVisible(find.byTooltip('Remover Supino Reto'));
+        await tester.tap(find.byTooltip('Remover Supino Reto'));
         await tester.pumpAndSettle();
         expect(find.text('Remover exercício?'), findsOneWidget);
         expect(

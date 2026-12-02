@@ -4,6 +4,7 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_motion.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 
 enum AppButtonType { primary, secondary, text, destructive }
 
@@ -14,6 +15,8 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.liftrIcon,
+    this.compact = false,
     this.autofocus = false,
   }) : _type = AppButtonType.primary;
 
@@ -23,6 +26,8 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.liftrIcon,
+    this.compact = false,
     this.autofocus = false,
   }) : _type = AppButtonType.secondary;
 
@@ -32,6 +37,8 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.liftrIcon,
+    this.compact = false,
     this.autofocus = false,
   }) : _type = AppButtonType.text;
 
@@ -41,6 +48,8 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.liftrIcon,
+    this.compact = false,
     this.autofocus = false,
   }) : _type = AppButtonType.destructive;
 
@@ -48,6 +57,8 @@ class AppButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
+  final LiftrIconName? liftrIcon;
+  final bool compact;
   final bool autofocus;
   final AppButtonType _type;
 
@@ -69,19 +80,47 @@ class _AppButtonState extends State<AppButton> {
     setState(() => _isPressed = pressed);
   }
 
-  Widget _buttonLabel(BuildContext context, Color foreground) => Text(
-    widget.label,
-    textAlign: TextAlign.center,
-    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: foreground),
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-  );
+  Widget _buttonLabel(BuildContext context, Color foreground) {
+    final isText = widget._type == AppButtonType.text;
+    final baseStyle = (widget.compact || isText)
+        ? Theme.of(context).textTheme.labelMedium
+        : Theme.of(context).textTheme.labelLarge;
+
+    return Text(
+      widget.label,
+      textAlign: TextAlign.center,
+      style: baseStyle?.copyWith(
+        color: foreground,
+        decoration: isText ? TextDecoration.underline : null,
+        decorationColor: isText ? foreground : null,
+        decorationThickness: isText ? 1.5 : null,
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  ButtonStyle _focusRing(
+    ButtonStyle base,
+    Color focusColor, {
+    BorderSide? restingSide,
+  }) {
+    return base.copyWith(
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(color: focusColor, width: 2);
+        }
+        return restingSide;
+      }),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final radius = context.appRadius;
     final motion = context.appMotion;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final isDisabled = widget.onPressed == null || widget.isLoading;
 
     final Color fgColor;
@@ -93,16 +132,17 @@ class _AppButtonState extends State<AppButton> {
         fgColor = isDisabled ? colors.textDisabled : colors.onPrimary;
         break;
       case AppButtonType.secondary:
-        fgColor = isDisabled ? colors.textDisabled : colors.textPrimary;
-        break;
       case AppButtonType.text:
         fgColor = isDisabled ? colors.textDisabled : colors.textPrimary;
         break;
     }
 
     final isTextButton = widget._type == AppButtonType.text;
+    final shrinkWrap = isTextButton || widget.compact;
+    final iconSize = widget.compact ? 20.0 : 22.0;
+
     final content = Row(
-      mainAxisSize: isTextButton ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (widget.isLoading) ...[
@@ -111,46 +151,60 @@ class _AppButtonState extends State<AppButton> {
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
+              value: disableAnimations ? 0.75 : null,
               valueColor: AlwaysStoppedAnimation<Color>(fgColor),
             ),
+          ),
+          AppSpacing.horizontalGap8,
+        ] else if (widget.liftrIcon != null) ...[
+          LiftrIcon(
+            widget.liftrIcon!,
+            size: iconSize,
+            color: fgColor,
+            strokeWidth: 2.0,
           ),
           AppSpacing.horizontalGap8,
         ] else if (widget.icon != null) ...[
           Icon(widget.icon, size: 20, color: fgColor),
           AppSpacing.horizontalGap8,
         ],
-        if (isTextButton)
+        if (shrinkWrap)
           Flexible(child: _buttonLabel(context, fgColor))
         else
           Expanded(child: _buttonLabel(context, fgColor)),
       ],
     );
 
+    final minHeight = widget.compact ? 48.0 : 56.0;
+    final hPad = widget.compact ? 16.0 : 20.0;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius.medium),
+    );
+
     final Widget button;
     switch (widget._type) {
       case AppButtonType.primary:
         button = ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: double.infinity,
-            minHeight: 56,
+          constraints: BoxConstraints(
+            minWidth: widget.compact ? 48 : double.infinity,
+            minHeight: minHeight,
           ),
           child: ElevatedButton(
             autofocus: widget.autofocus,
             onPressed: isDisabled ? null : _handleTap,
-            style: ElevatedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.appSpacing.space16,
-                vertical: context.appSpacing.space12,
+            style: _focusRing(
+              ElevatedButton.styleFrom(
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 12),
+                backgroundColor: colors.textPrimary,
+                foregroundColor: colors.background,
+                disabledBackgroundColor: colors.surfaceElevated,
+                disabledForegroundColor: colors.textDisabled,
+                shape: shape,
+                elevation: 0,
+                shadowColor: Colors.transparent,
               ),
-              backgroundColor: colors.textPrimary,
-              foregroundColor: colors.background,
-              disabledBackgroundColor: colors.surfaceElevated,
-              disabledForegroundColor: colors.textDisabled,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radius.medium),
-              ),
-              elevation: 0,
-              shadowColor: Colors.transparent,
+              colors.borderFocus,
+              restingSide: BorderSide.none,
             ),
             child: content,
           ),
@@ -158,57 +212,53 @@ class _AppButtonState extends State<AppButton> {
         break;
       case AppButtonType.destructive:
         button = ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: double.infinity,
-            minHeight: 56,
+          constraints: BoxConstraints(
+            minWidth: widget.compact ? 48 : double.infinity,
+            minHeight: minHeight,
           ),
           child: ElevatedButton(
             autofocus: widget.autofocus,
             onPressed: isDisabled ? null : _handleTap,
-            style: ElevatedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.appSpacing.space16,
-                vertical: context.appSpacing.space12,
+            style: _focusRing(
+              ElevatedButton.styleFrom(
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 12),
+                backgroundColor: colors.danger,
+                foregroundColor: colors.onPrimary,
+                disabledBackgroundColor: colors.surfaceElevated,
+                disabledForegroundColor: colors.textDisabled,
+                shape: shape,
+                elevation: 0,
+                shadowColor: Colors.transparent,
               ),
-              backgroundColor: colors.danger,
-              foregroundColor: colors.onPrimary,
-              disabledBackgroundColor: colors.surfaceElevated,
-              disabledForegroundColor: colors.textDisabled,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radius.medium),
-              ),
-              elevation: 0,
-              shadowColor: Colors.transparent,
+              colors.borderFocus,
+              restingSide: BorderSide.none,
             ),
             child: content,
           ),
         );
         break;
       case AppButtonType.secondary:
+        final lineColor =
+            isDisabled ? colors.borderSubtle : colors.textPrimary;
         button = ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: double.infinity,
-            minHeight: 56,
+          constraints: BoxConstraints(
+            minWidth: widget.compact ? 48 : double.infinity,
+            minHeight: minHeight,
           ),
           child: OutlinedButton(
             autofocus: widget.autofocus,
             onPressed: isDisabled ? null : _handleTap,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.appSpacing.space16,
-                vertical: context.appSpacing.space12,
+            style: _focusRing(
+              OutlinedButton.styleFrom(
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 12),
+                foregroundColor: colors.textPrimary,
+                disabledForegroundColor: colors.textDisabled,
+                backgroundColor: Colors.transparent,
+                side: BorderSide(color: lineColor, width: 1.5),
+                shape: shape,
               ),
-              foregroundColor: colors.textPrimary,
-              disabledForegroundColor: colors.textDisabled,
-              side: BorderSide(
-                color: isDisabled
-                    ? colors.borderSubtle
-                    : colors.borderInteractive,
-              ),
-              backgroundColor: colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radius.medium),
-              ),
+              colors.borderFocus,
+              restingSide: BorderSide(color: lineColor, width: 1.5),
             ),
             child: content,
           ),
@@ -218,13 +268,15 @@ class _AppButtonState extends State<AppButton> {
         button = TextButton(
           autofocus: widget.autofocus,
           onPressed: isDisabled ? null : _handleTap,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            foregroundColor: colors.primaryLight,
-            disabledForegroundColor: colors.textDisabled,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radius.small),
+          style: _focusRing(
+            TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: colors.textPrimary,
+              disabledForegroundColor: colors.textDisabled,
+              shape: shape,
             ),
+            colors.borderFocus,
+            restingSide: BorderSide.none,
           ),
           child: content,
         );
@@ -236,7 +288,7 @@ class _AppButtonState extends State<AppButton> {
       onPointerUp: (_) => _setPressed(false),
       onPointerCancel: (_) => _setPressed(false),
       child: AnimatedScale(
-        scale: (_isPressed && !isDisabled) ? 0.985 : 1.0,
+        scale: (!disableAnimations && _isPressed && !isDisabled) ? 0.96 : 1.0,
         duration: motion.resolve(context, motion.fast),
         curve: motion.curveStandard,
         child: button,

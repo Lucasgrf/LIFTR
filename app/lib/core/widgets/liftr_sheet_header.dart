@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 
 class LiftrSheetHeader extends StatelessWidget {
   const LiftrSheetHeader({
@@ -10,17 +10,38 @@ class LiftrSheetHeader extends StatelessWidget {
     this.eyebrow,
     this.subtitle,
     this.trailing,
+    this.showCloseButton = true,
   });
 
   final String title;
   final String? eyebrow;
   final String? subtitle;
   final Widget? trailing;
+  final bool showCloseButton;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
+    final effectiveTrailing =
+        trailing ??
+        (showCloseButton
+            ? Transform.translate(
+                offset: const Offset(10, 0),
+                child: IconButton(
+                  tooltip: 'Fechar',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: LiftrIcon(
+                    LiftrIconName.close,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              )
+            : null);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -28,17 +49,17 @@ class LiftrSheetHeader extends StatelessWidget {
       children: [
         Center(
           child: Container(
-            width: 36,
+            width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: colors.border,
-              borderRadius: BorderRadius.circular(radius.xs),
+              color: colors.divider,
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
         ),
         const SizedBox(height: 16),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Column(
@@ -57,16 +78,16 @@ class LiftrSheetHeader extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.textSecondary,
-                          ),
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
-            if (trailing != null) ...[
+            if (effectiveTrailing != null) ...[
               const SizedBox(width: 12),
-              trailing!,
+              effectiveTrailing,
             ],
           ],
         ),

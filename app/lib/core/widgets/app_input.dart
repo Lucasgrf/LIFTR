@@ -4,6 +4,7 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 
 class AppInput extends StatefulWidget {
   const AppInput({
@@ -33,6 +34,7 @@ class AppInput extends StatefulWidget {
     this.onChanged,
     this.maxLines = 1,
     this.minLines,
+    this.usePenInk = true,
   });
 
   final String? label;
@@ -60,6 +62,7 @@ class AppInput extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final int? maxLines;
   final int? minLines;
+  final bool usePenInk;
 
   @override
   State<AppInput> createState() => _AppInputState();
@@ -78,6 +81,7 @@ class _AppInputState extends State<AppInput> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final Widget? effectiveSuffix =
         widget.suffix ??
         (widget.obscureText
@@ -87,15 +91,20 @@ class _AppInputState extends State<AppInput> {
                     : null,
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: _obscured ? 'Mostrar senha' : 'Ocultar senha',
-                icon: Icon(
-                  _obscured
-                      ? Icons.visibility_rounded
-                      : Icons.visibility_off_rounded,
+                icon: LiftrIcon(
+                  _obscured ? LiftrIconName.eye : LiftrIconName.eyeOff,
                   size: 20,
-                  color: context.appColors.textSecondary,
+                  color: colors.textSecondary,
                 ),
               )
             : null);
+
+    final effectiveStyle =
+        widget.style ??
+        Theme.of(context).textTheme.bodyLarge?.copyWith(
+          color: widget.usePenInk ? colors.primary : colors.textPrimary,
+          fontWeight: widget.usePenInk ? FontWeight.w500 : FontWeight.w400,
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,7 +136,7 @@ class _AppInputState extends State<AppInput> {
           onChanged: widget.onChanged,
           maxLines: widget.obscureText ? 1 : widget.maxLines,
           minLines: widget.obscureText ? null : widget.minLines,
-          style: widget.style,
+          style: effectiveStyle,
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: widget.prefix,
@@ -204,19 +213,19 @@ class AppNumericInput extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Semantics(
-                label: 'Diminuir $label',
-                button: true,
-                child: IconButton(
-                  tooltip: 'Diminuir $label',
-                  onPressed: value - step >= min ? _decrement : null,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  icon: const Icon(Icons.remove, size: 20),
-                  color: colors.textPrimary,
-                  disabledColor: colors.textDisabled,
+              IconButton(
+                tooltip: 'Diminuir $label',
+                onPressed: value - step >= min ? _decrement : null,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                icon: LiftrIcon(
+                  LiftrIconName.minus,
+                  size: 20,
+                  color: value - step >= min
+                      ? colors.textPrimary
+                      : colors.textDisabled,
                 ),
               ),
               Expanded(
@@ -228,6 +237,7 @@ class AppNumericInput extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: colors.primary,
                         fontWeight: FontWeight.w600,
                         fontFeatures: AppTypography.tabularFeatures,
                       ),
@@ -235,19 +245,19 @@ class AppNumericInput extends StatelessWidget {
                   ),
                 ),
               ),
-              Semantics(
-                label: 'Aumentar $label',
-                button: true,
-                child: IconButton(
-                  tooltip: 'Aumentar $label',
-                  onPressed: value + step <= max ? _increment : null,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  icon: const Icon(Icons.add, size: 20),
-                  color: colors.textPrimary,
-                  disabledColor: colors.textDisabled,
+              IconButton(
+                tooltip: 'Aumentar $label',
+                onPressed: value + step <= max ? _increment : null,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                icon: LiftrIcon(
+                  LiftrIconName.plus,
+                  size: 20,
+                  color: value + step <= max
+                      ? colors.textPrimary
+                      : colors.textDisabled,
                 ),
               ),
             ],

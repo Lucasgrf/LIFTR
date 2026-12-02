@@ -48,7 +48,7 @@ void main() {
           ),
         );
 
-        expect(find.text('SESSÃO EM ANDAMENTO'), findsOneWidget);
+        expect(find.text('Sessão em andamento'), findsOneWidget);
         expect(find.text('Treino A - Peito e Tríceps'), findsOneWidget);
         expect(find.text('0 séries registradas.'), findsOneWidget);
       },

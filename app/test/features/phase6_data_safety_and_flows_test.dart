@@ -403,16 +403,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        void requestDelete() {
-          final deleteIcon = find.byIcon(Icons.delete_outline_rounded);
-          tester
-              .widget<IconButton>(
-                find
-                    .ancestor(of: deleteIcon, matching: find.byType(IconButton))
-                    .first,
-              )
-              .onPressed!
-              .call();
+        Future<void> requestDelete() async {
+          final target = find.bySemanticsLabel('Remover cardio Corrida');
+          await tester.drag(find.byType(ListView).first, const Offset(0, -80));
+          await tester.pumpAndSettle();
+          await tester.tap(target);
         }
 
         // Bottom CTA replaces AppBar action
@@ -420,7 +415,7 @@ void main() {
         expect(find.text('Cardio'), findsNothing);
 
         // Cancel confirmation skips repository call
-        requestDelete();
+        await requestDelete();
         await tester.pumpAndSettle();
         expect(find.text('Remover cardio?'), findsOneWidget);
         await tester.tap(find.text('Cancelar'));
@@ -428,7 +423,7 @@ void main() {
         expect(repo.deletedIds, isEmpty);
 
         // Confirm with Err shows error SnackBar and NOT success message
-        requestDelete();
+        await requestDelete();
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remover'));
         await tester.pumpAndSettle();
@@ -438,7 +433,7 @@ void main() {
 
         // Confirm with Success shows success SnackBar
         repo.deleteResult = const Success(null);
-        requestDelete();
+        await requestDelete();
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remover'));
         await tester.pumpAndSettle();
@@ -730,7 +725,7 @@ void main() {
         expect(find.text('Série 1'), findsOneWidget);
         expect(find.text('Série 2'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('Remover série').first);
+        await tester.tap(find.byTooltip('Remover série 1'));
         await tester.pumpAndSettle();
 
         expect(find.text('Série 1 removida'), findsOneWidget);
@@ -868,7 +863,7 @@ void main() {
         expect(repo.deletePlanCalls, 0);
         expect(find.byType(SwitchProgramSheet), findsNothing);
         expect(
-          find.text('Programa "AB (Superior / Inferior)" criado e ativado!'),
+          find.text('Programa "AB (Superior / Inferior)" criado e ativado.'),
           findsOneWidget,
         );
       },
@@ -1263,17 +1258,7 @@ void main() {
         expect(find.byTooltip('Limpar busca'), findsOneWidget);
         tester.testTextInput.hide();
         await tester.pumpAndSettle();
-        tester
-            .widget<IconButton>(
-              find
-                  .ancestor(
-                    of: find.byIcon(Icons.clear_rounded),
-                    matching: find.byType(IconButton),
-                  )
-                  .first,
-            )
-            .onPressed!
-            .call();
+        await tester.tap(find.byTooltip('Limpar busca').first);
         await tester.pumpAndSettle();
         expect(find.text('Supino Reto'), findsOneWidget);
 
@@ -1294,13 +1279,24 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Elevação Lateral'),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('Elevação Lateral'), findsOneWidget);
 
         await tester.enterText(find.byType(TextField), 'nada-aqui');
         await tester.pumpAndSettle();
         expect(find.text('Limpar busca'), findsOneWidget);
+        await tester.ensureVisible(find.text('Limpar busca'));
         await tester.tap(find.text('Limpar busca'));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Elevação Lateral'),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('Elevação Lateral'), findsOneWidget);
 
         // 2. SwapExerciseSheet Limpar busca
@@ -1322,8 +1318,14 @@ void main() {
         await tester.enterText(find.byType(TextField), 'inexistente');
         await tester.pumpAndSettle();
         expect(find.text('Limpar busca'), findsOneWidget);
+        await tester.ensureVisible(find.text('Limpar busca'));
         await tester.tap(find.text('Limpar busca'));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Elevação Lateral'),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('Elevação Lateral'), findsOneWidget);
 
         // 3. ProgressExercisesView uses status filters instead of text search
@@ -1554,16 +1556,12 @@ void main() {
         );
         expect(spacer48Boxes, findsNothing);
 
-        final closeFinder = find.byIcon(Icons.close_rounded);
-        final closeInkWell = find.ancestor(
-          of: closeFinder,
-          matching: find.byType(InkWell),
-        );
-        final closeSize = tester.getSize(closeInkWell);
+        final closeTarget = find.bySemanticsLabel('Ocultar aviso offline');
+        final closeSize = tester.getSize(closeTarget);
         expect(closeSize.width, greaterThanOrEqualTo(48));
         expect(closeSize.height, greaterThanOrEqualTo(48));
 
-        await tester.tap(closeInkWell);
+        await tester.tap(closeTarget);
         expect(dismissed, isTrue);
       },
     );

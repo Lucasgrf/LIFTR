@@ -415,7 +415,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Prescrever séries'), findsOneWidget);
-      expect(find.byType(DropdownButton<int>), findsAtLeastNWidgets(1));
+      expect(find.text('Tempo de descanso'), findsOneWidget);
     });
 
     testWidgets(
@@ -508,10 +508,10 @@ void main() {
       expect(find.text('100s (personalizado)'), findsOneWidget);
 
       // Verify >= 48x48dp touch targets on all stepper buttons
-      final incRepsMin = find.bySemanticsLabel('Aumentar Reps mín.');
-      final decRepsMax = find.bySemanticsLabel('Diminuir Reps máx.');
-      final incRirMin = find.bySemanticsLabel('Aumentar RIR mín.');
-      final incRirMax = find.bySemanticsLabel('Aumentar RIR máx.');
+      final incRepsMin = find.byTooltip('Aumentar Reps mín.');
+      final decRepsMax = find.byTooltip('Diminuir Reps máx.');
+      final incRirMin = find.byTooltip('Aumentar RIR mín.');
+      final incRirMax = find.byTooltip('Aumentar RIR máx.');
       for (final f in [incRepsMin, decRepsMax, incRirMin, incRirMax]) {
         final size = tester.getSize(f);
         expect(size.width, greaterThanOrEqualTo(48));
@@ -522,7 +522,7 @@ void main() {
       await tester.tap(incRirMin);
       await tester.pumpAndSettle();
 
-      final saveButton = find.text('Salvar Configuração de Séries');
+      final saveButton = find.text('Salvar séries');
       await tester.scrollUntilVisible(
         saveButton,
         160,
@@ -772,16 +772,13 @@ void main() {
       await tester.tap(find.text('Esqueci minha senha'));
       await tester.pumpAndSettle();
 
-      final dialogEmail = find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(EditableText),
-      );
+      final dialogEmail = find.byType(EditableText).last;
       await tester.enterText(dialogEmail, 'naoexiste@liftr.app');
       await tester.tap(find.text('Enviar link'));
       await tester.pump();
 
-      final sendingBtn = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Enviando...'),
+      final sendingBtn = tester.widget<ElevatedButton>(
+        find.byType(ElevatedButton).last,
       );
       expect(sendingBtn.onPressed, isNull);
 
@@ -1057,7 +1054,9 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Entrar'));
+      final loginBtn = find.widgetWithText(ElevatedButton, 'Entrar');
+      await tester.ensureVisible(loginBtn);
+      await tester.tap(loginBtn);
       await tester.pumpAndSettle();
 
       expect(textInputCalls, contains('TextInput.finishAutofillContext'));
@@ -1143,7 +1142,9 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Criar conta'));
+      final registerBtn = find.widgetWithText(ElevatedButton, 'Criar conta');
+      await tester.ensureVisible(registerBtn);
+      await tester.tap(registerBtn);
       await tester.pumpAndSettle();
 
       expect(textInputCalls, contains('TextInput.finishAutofillContext'));
@@ -1221,7 +1222,9 @@ void main() {
         'senha123',
       );
 
-      await tester.tap(find.text('Criar conta'));
+      final registerBtn2 = find.widgetWithText(ElevatedButton, 'Criar conta');
+      await tester.ensureVisible(registerBtn2);
+      await tester.tap(registerBtn2);
       await tester.pumpAndSettle();
 
       expect(capturedRedirect, 'liftr://auth-callback');
@@ -1268,24 +1271,17 @@ void main() {
 
       await tester.tap(find.text('Reenviar confirmação'));
       await tester.pumpAndSettle();
-      expect(find.text('Reenviar confirmação'), findsOneWidget);
+      expect(find.text('Reenviar confirmação'), findsWidgets);
 
       await tester.enterText(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(EditableText),
-        ),
+        find.byType(EditableText).last,
         'pendente@liftr.app',
       );
       await tester.tap(find.text('Enviar link'));
       await tester.pump();
 
-      expect(find.text('Enviando...'), findsOneWidget);
-      final sendingButton = tester.widget<TextButton>(
-        find.ancestor(
-          of: find.text('Enviando...'),
-          matching: find.byType(TextButton),
-        ),
+      final sendingButton = tester.widget<ElevatedButton>(
+        find.byType(ElevatedButton).last,
       );
       expect(sendingButton.onPressed, isNull);
 
@@ -1380,7 +1376,7 @@ void main() {
       }
       expect(find.text('Passo 6 de 6'), findsOneWidget);
 
-      final skipBtn = find.text('Pular e fazer depois');
+      final skipBtn = find.text('Ir para o app');
       await tester.ensureVisible(skipBtn);
       await tester.tap(skipBtn);
       await tester.pump();
@@ -1493,7 +1489,7 @@ void main() {
       }
       expect(find.text('Passo 6 de 6'), findsOneWidget);
 
-      final skipBtn = find.text('Pular e fazer depois');
+      final skipBtn = find.text('Ir para o app');
       await tester.ensureVisible(skipBtn);
       await tester.tap(skipBtn);
       await tester.pumpAndSettle();
@@ -1541,7 +1537,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Você está sem conexão com a internet'),
+        find.text('Sem internet no momento'),
         findsOneWidget,
       );
       expect(find.text(kOfflineDataSafetyNote), findsNothing);

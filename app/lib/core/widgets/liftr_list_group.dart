@@ -31,7 +31,8 @@ class LiftrListGroup extends StatelessWidget {
             children: [
               for (int i = 0; i < children.length; i++) ...[
                 children[i],
-                if (i < children.length - 1) const Divider(height: 1),
+                if (i < children.length - 1)
+                  Divider(height: 1, indent: 16, color: colors.divider),
               ],
             ],
           ),
@@ -100,62 +101,93 @@ class LiftrListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    final rowContent = Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 12)],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    color: labelColor ?? colors.textPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: context.textTheme.labelSmall?.copyWith(
-                      color: colors.textTertiary,
-                    ),
-                  ),
-                ],
-              ],
+    final labelColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          style: context.textTheme.bodyLarge?.copyWith(
+            color: labelColor ?? colors.textPrimary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle!,
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: colors.textSecondary,
             ),
           ),
-          if (value.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: context.textTheme.labelMedium?.copyWith(
-                  color: valueColor ?? colors.textSecondary,
-                  fontFeatures: AppTypography.tabularFeatures,
-                ),
-              ),
-            ),
-          ],
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ] else if (showChevron) ...[
-            const SizedBox(width: 6),
-            LiftrIcon(
-              LiftrIconName.chevron,
-              size: 20,
-              color: colors.textTertiary,
-            ),
-          ],
         ],
-      ),
+      ],
+    );
+
+    final Widget? trailingWidget = trailing != null
+        ? trailing!
+        : (showChevron
+              ? LiftrIcon(
+                  LiftrIconName.chevron,
+                  size: 20,
+                  color: colors.textTertiary,
+                )
+              : null);
+
+    final rowContent = LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final stackValueBelow =
+            value.isNotEmpty &&
+            (constraints.maxWidth < 340 ||
+                (textScale > 1.15 && value.length > 16));
+
+        return Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(
+                child: stackValueBelow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          labelColumn,
+                          const SizedBox(height: 4),
+                          Text(
+                            value,
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: valueColor ?? colors.textSecondary,
+                              fontFeatures: AppTypography.tabularFeatures,
+                            ),
+                          ),
+                        ],
+                      )
+                    : labelColumn,
+              ),
+              if (value.isNotEmpty && !stackValueBelow) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: context.textTheme.labelMedium?.copyWith(
+                      color: valueColor ?? colors.textSecondary,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ),
+                  ),
+                ),
+              ],
+              if (trailingWidget != null) ...[
+                const SizedBox(width: 8),
+                trailingWidget,
+              ],
+            ],
+          ),
+        );
+      },
     );
 
     if (onTap == null) {
@@ -202,7 +234,7 @@ class _LiftrToggleListRow extends LiftrListRow {
                   children: [
                     Text(
                       label,
-                      style: context.textTheme.bodyMedium?.copyWith(
+                      style: context.textTheme.bodyLarge?.copyWith(
                         color: colors.textPrimary,
                         fontWeight: FontWeight.w500,
                       ),
@@ -211,8 +243,8 @@ class _LiftrToggleListRow extends LiftrListRow {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: colors.textTertiary,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
                           fontFeatures: AppTypography.tabularFeatures,
                         ),
                       ),

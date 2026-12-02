@@ -51,6 +51,8 @@ class AppTheme {
       fontFamily: AppTypography.fontFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.background,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      focusColor: colors.borderFocus.withValues(alpha: 0.16),
       cardTheme: CardThemeData(
         color: colors.surfaceSubtle,
         elevation: 0,
@@ -84,6 +86,7 @@ class AppTheme {
         secondaryLabelStyle: textTheme.labelMedium?.copyWith(
           color: colors.background,
         ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         side: BorderSide.none,
         shape: const StadiumBorder(),
       ),
@@ -114,7 +117,7 @@ class AppTheme {
         }),
         checkColor: WidgetStatePropertyAll(colors.background),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius.xs),
+          borderRadius: BorderRadius.circular(radius.small),
         ),
       ),
       radioTheme: RadioThemeData(
@@ -139,6 +142,13 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: borderRadius),
           textStyle: textTheme.labelLarge,
           elevation: 0,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: colors.borderFocus, width: 2);
+            }
+            return BorderSide.none;
+          }),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -149,6 +159,13 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: borderRadius),
           textStyle: textTheme.labelLarge,
           elevation: 0,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: colors.borderFocus, width: 2);
+            }
+            return BorderSide.none;
+          }),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -158,6 +175,13 @@ class AppTheme {
           side: BorderSide(color: colors.textPrimary, width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: borderRadius),
           textStyle: textTheme.labelLarge,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: colors.borderFocus, width: 2);
+            }
+            return BorderSide(color: colors.textPrimary, width: 1.5);
+          }),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -165,9 +189,32 @@ class AppTheme {
           minimumSize: const Size(48, 48),
           foregroundColor: colors.textPrimary,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radius.small),
+            borderRadius: BorderRadius.circular(radius.medium),
           ),
           textStyle: textTheme.labelMedium,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: colors.borderFocus, width: 2);
+            }
+            return BorderSide.none;
+          }),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius.medium),
+            ),
+          ),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: colors.borderFocus, width: 2);
+            }
+            return BorderSide.none;
+          }),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -175,7 +222,6 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius.xl),
-          side: BorderSide(color: colors.border),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -191,14 +237,14 @@ class AppTheme {
         space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: colors.surfaceElevated,
+        backgroundColor: colors.textPrimary,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: colors.textPrimary,
+          color: colors.background,
+          fontWeight: FontWeight.w500,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius.medium),
-          side: BorderSide(color: colors.border),
         ),
       ),
     );

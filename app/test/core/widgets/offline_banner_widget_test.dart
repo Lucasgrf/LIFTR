@@ -16,7 +16,9 @@ void main() {
       );
 
       expect(
-        find.text('Modo Offline • Alterações salvas localmente'),
+        find.text(
+          'Sem internet · O treino fica salvo neste celular e sobe quando voltar',
+        ),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.wifi_off_rounded), findsNothing);

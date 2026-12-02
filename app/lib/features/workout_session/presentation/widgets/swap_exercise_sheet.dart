@@ -5,6 +5,8 @@ import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
@@ -161,13 +163,21 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
           onChanged: (value) => setState(() => _query = value.trim()),
           decoration: InputDecoration(
             hintText: 'Buscar exercício...',
-            prefixIcon: Icon(
-              Icons.search_rounded,
-              color: colors.textTertiary,
+            prefixIcon: Padding(
+              padding: const EdgeInsets.all(14),
+              child: LiftrIcon(
+                LiftrIconName.search,
+                size: 18,
+                color: colors.textTertiary,
+              ),
             ),
             suffixIcon: _query.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.clear_rounded, size: 18),
+                    icon: LiftrIcon(
+                      LiftrIconName.close,
+                      size: 18,
+                      color: colors.textSecondary,
+                    ),
                     tooltip: 'Limpar busca',
                     onPressed: () {
                       _searchController.clear();
@@ -219,7 +229,9 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
                 ...catalogList.map(
                   (ex) => _SwapOptionRow(
                     exercise: ex,
-                    subtitle: ex.primaryMuscleGroup,
+                    subtitle: ExerciseCard.getMuscleLabel(
+                      ex.primaryMuscleGroup,
+                    ),
                     onTap: () {
                       HapticFeedback.selectionClick();
                       widget.onSelect(ex);
@@ -245,17 +257,13 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
                       ),
                       if (_query.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        TextButton.icon(
+                        AppButton.text(
+                          label: 'Limpar busca',
+                          liftrIcon: LiftrIconName.close,
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _query = '');
                           },
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            foregroundColor: colors.primaryLight,
-                          ),
-                          icon: const Icon(Icons.clear_rounded, size: 18),
-                          label: const Text('Limpar busca'),
                         ),
                       ],
                     ],
@@ -276,7 +284,6 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius.xl)),
-        border: Border.all(color: colors.border),
       ),
       child: SafeArea(
         top: false,
@@ -348,7 +355,7 @@ class _SwapOptionRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: colors.textTertiary),
+            LiftrIcon(LiftrIconName.chevron, color: colors.textTertiary),
           ],
         ),
       ),

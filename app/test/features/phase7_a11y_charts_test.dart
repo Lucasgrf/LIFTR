@@ -16,10 +16,10 @@ import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dar
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/charts/chart_models.dart';
 import 'package:personal_fitness_os/core/widgets/charts/exercise_load_progression_chart.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
 import 'package:personal_fitness_os/features/body/domain/entities/weight_stats.dart';
@@ -33,7 +33,6 @@ import 'package:personal_fitness_os/features/history/presentation/providers/hist
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_consistency_view.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_segmented_control.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_weight_view.dart';
-import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:personal_fitness_os/features/profile/presentation/screens/profile_screen.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
@@ -43,6 +42,7 @@ import 'package:personal_fitness_os/features/training/domain/entities/set_templa
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout_exercise.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/widgets/weekly_muscle_volume_card.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -885,7 +885,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        final skipBtn = find.text('Pular e fazer depois');
+        final skipBtn = find.text('Ir para o app');
         await tester.ensureVisible(skipBtn);
         await tester.tap(skipBtn);
         await tester.pumpAndSettle();
@@ -945,7 +945,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        final skipBtn = find.text('Pular e fazer depois');
+        final skipBtn = find.text('Ir para o app');
         await tester.ensureVisible(skipBtn);
         await tester.tap(skipBtn);
         await tester.pumpAndSettle();

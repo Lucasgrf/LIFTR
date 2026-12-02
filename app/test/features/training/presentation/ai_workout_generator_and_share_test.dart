@@ -412,18 +412,18 @@ void main() {
       await tester.tap(find.text('Gerar treino com IA'));
       await tester.pump();
 
-      expect(find.byKey(const Key('ai_generating_percent_text')), findsOneWidget);
-      expect(find.text('6%'), findsOneWidget);
+      expect(find.byKey(const Key('ai_generating_state')), findsOneWidget);
+      expect(find.text('Montando programa'), findsOneWidget);
       expect(
-        find.text('Analisando seu perfil, nível e divisão ideal...'),
+        find.text('Perfil e divisão semanal'),
         findsOneWidget,
       );
-
-      // Advance timers to verify percentage climbs smoothly across stages
-      await tester.pump(const Duration(milliseconds: 1500));
-      expect(find.textContaining('%'), findsWidgets);
       expect(
-        find.text('Selecionando exercícios do catálogo LIFTR...'),
+        find.text('Seleção do catálogo liftr'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Séries, descanso e cardio'),
         findsOneWidget,
       );
 
@@ -435,12 +435,12 @@ void main() {
   });
 
   group('ExportPlanSheet, ImportPlanSheet & SwitchProgramSheet', () {
-    final tSamplePlan = TrainingPlan(
+    const tSamplePlan = TrainingPlan(
       id: 'p-share',
       userId: 'u-1',
       name: 'Treino ABC Irmãos',
       isActive: true,
-      workouts: const [
+      workouts: [
         Workout(
           id: 'w-a',
           trainingPlanId: 'p-share',
@@ -495,7 +495,7 @@ void main() {
               ),
               child: child!,
             ),
-            home: Scaffold(
+            home: const Scaffold(
               body: ExportPlanSheet(plan: tSamplePlan),
             ),
           ),
@@ -560,7 +560,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.dark(),
-            home: Scaffold(
+            home: const Scaffold(
               body: SwitchProgramSheet(plans: [tSamplePlan]),
             ),
           ),

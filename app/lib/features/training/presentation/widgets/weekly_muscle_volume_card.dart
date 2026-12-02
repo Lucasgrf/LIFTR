@@ -27,9 +27,7 @@ class WeeklyMuscleVolumeCard extends StatelessWidget {
         final group = exercise.exercise?.primaryMuscleGroup ?? '';
         final label = _labelFor(group);
         if (label != null) {
-          counts[label] =
-              counts[label]! +
-              (exercise.workingSetsCount > 0 ? exercise.workingSetsCount : 3);
+          counts[label] = counts[label]! + exercise.workingSetsCount;
         }
       }
     }
@@ -105,26 +103,41 @@ class WeeklyMuscleVolumeCard extends StatelessWidget {
   String? _labelFor(String group) {
     final raw = group.toLowerCase().trim();
     if (raw.contains('chest') || raw.contains('peito')) return 'Peito';
-    if (raw.contains('back') || raw.contains('costa') || raw.contains('dorsal'))
+    if (raw.contains('back') ||
+        raw.contains('costa') ||
+        raw.contains('dorsal') ||
+        raw.contains('lombar') ||
+        raw.contains('trap')) {
       return 'Costas';
+    }
     if (raw.contains('leg') ||
         raw.contains('quad') ||
         raw.contains('ham') ||
         raw.contains('glute') ||
+        raw.contains('glúte') ||
         raw.contains('calf') ||
-        raw.contains('perna'))
+        raw.contains('posterior') ||
+        raw.contains('panturrilha') ||
+        raw.contains('perna')) {
       return 'Pernas';
+    }
     if (raw.contains('shoulder') ||
         raw.contains('ombro') ||
-        raw.contains('delt'))
+        raw.contains('delt')) {
       return 'Ombros';
+    }
     if (raw.contains('arm') ||
         raw.contains('bicep') ||
+        raw.contains('bícep') ||
         raw.contains('tricep') ||
-        raw.contains('braço'))
+        raw.contains('trícep') ||
+        raw.contains('antebraç') ||
+        raw.contains('braço')) {
       return 'Braços';
-    if (raw.contains('core') || raw.contains('abs') || raw.contains('abdom'))
+    }
+    if (raw.contains('core') || raw.contains('abs') || raw.contains('abdom')) {
       return 'Core';
+    }
     return null;
   }
 }

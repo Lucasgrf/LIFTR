@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
@@ -6,11 +7,18 @@ import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
+import 'package:personal_fitness_os/core/theme/app_typography.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
+import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
+import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/set_template.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/rest_duration_resolver.dart';
@@ -25,13 +33,28 @@ class ConfigureSetsScreen extends ConsumerStatefulWidget {
 
   static const List<int> restOptions = [0, 60, 90, 120, 150, 180, 240];
 
-  /// Builds the rest duration options for the dropdown, preserving any
-  /// custom [currentSeconds] value outside [restOptions] without mutating it.
+  static const Map<SetType, String> setTypeLabels = <SetType, String>{
+    SetType.warmup: 'Aquecimento',
+    SetType.rampUp: 'Reconhecimento',
+    SetType.working: 'Válida (trabalho)',
+    SetType.dropSet: 'Drop-set',
+    SetType.myoRep: 'Myo-reps',
+    SetType.mobility: 'Mobilidade',
+  };
+
+  /// Builds the rest duration options, preserving any custom [currentSeconds]
+  /// value outside [restOptions] without mutating it.
   static List<int> restDropdownValuesFor(int currentSeconds) {
     if (restOptions.contains(currentSeconds)) {
       return restOptions;
     }
     return [...restOptions, currentSeconds]..sort();
+  }
+
+  static String formatRest(int seconds) {
+    if (seconds == 0) return 'Sem descanso';
+    if (restOptions.contains(seconds)) return '${seconds}s';
+    return '${seconds}s (personalizado)';
   }
 
   final String planId;
@@ -45,27 +68,47 @@ class ConfigureSetsScreen extends ConsumerStatefulWidget {
 
 class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
   final List<SetTemplate> _sets = [];
+  final List<TextEditingController> _weightControllers = [];
   bool _initialized = false;
   bool _isLoading = false;
 
-  void _initSets(List<SetTemplate> initial) {
-    if (!_initialized) {
-      _sets.addAll(initial);
-      if (_sets.isEmpty) {
-        _sets.add(
-          const SetTemplate(
-            id: '',
-            workoutExerciseId: '',
-            setNumber: 1,
-            setType: SetType.working,
-            targetRepsMin: 8,
-            targetRepsMax: 12,
-            restSeconds: AppConstants.defaultRestSeconds,
-          ),
-        );
-      }
-      _initialized = true;
+  @override
+  void dispose() {
+    for (final c in _weightControllers) {
+      c.dispose();
     }
+    super.dispose();
+  }
+
+  TextEditingController _createWeightController(double? weight) {
+    final text = weight == null
+        ? ''
+        : weight == weight.roundToDouble()
+        ? weight.toInt().toString()
+        : formatPtBrDecimal(weight, decimalDigits: 1, trimTrailingZero: true);
+    return TextEditingController(text: text);
+  }
+
+  void _initSets(List<SetTemplate> initial) {
+    if (_initialized) return;
+    _sets.addAll(initial);
+    if (_sets.isEmpty) {
+      _sets.add(
+        const SetTemplate(
+          id: '',
+          workoutExerciseId: '',
+          setNumber: 1,
+          setType: SetType.working,
+          targetRepsMin: 8,
+          targetRepsMax: 12,
+          restSeconds: AppConstants.defaultRestSeconds,
+        ),
+      );
+    }
+    for (final set in _sets) {
+      _weightControllers.add(_createWeightController(set.targetWeight));
+    }
+    _initialized = true;
   }
 
   void _addSet(
@@ -87,6 +130,7 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
             equipment: equipment,
             setType: type,
           );
+    final lastWorkingWeight = _sets.lastOrNull?.targetWeight;
     setState(() {
       _sets.add(
         SetTemplate(
@@ -96,6 +140,7 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
           setType: isCardio ? SetType.working : type,
           targetRepsMin: repsMin,
           targetRepsMax: repsMax,
+          targetWeight: type == SetType.working ? lastWorkingWeight : null,
           targetRirMin:
               !isCardio && (type == SetType.working || type == SetType.dropSet)
               ? 1
@@ -107,13 +152,20 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
           restSeconds: rest,
         ),
       );
+      _weightControllers.add(
+        _createWeightController(
+          type == SetType.working ? lastWorkingWeight : null,
+        ),
+      );
     });
   }
 
   void _removeSet(int index) {
     final removed = _sets[index];
+    final removedWeightText = _weightControllers[index].text;
     setState(() {
       _sets.removeAt(index);
+      _weightControllers.removeAt(index).dispose();
     });
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
@@ -125,7 +177,12 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
           onPressed: () {
             if (!mounted) return;
             setState(() {
-              _sets.insert(index.clamp(0, _sets.length), removed);
+              final targetIndex = index.clamp(0, _sets.length);
+              _sets.insert(targetIndex, removed);
+              _weightControllers.insert(
+                targetIndex,
+                TextEditingController(text: removedWeightText),
+              );
             });
           },
         ),
@@ -133,7 +190,79 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
     );
   }
 
+  Future<void> _pickSetType(int index) async {
+    final colors = context.appColors;
+    final current = _sets[index].setType;
+    await showLiftrSheet<void>(
+      context: context,
+      title: 'Tipo da série ${index + 1}',
+      builder: (ctx) => LiftrListGroup(
+        children: [
+          for (final entry in ConfigureSetsScreen.setTypeLabels.entries)
+            Semantics(
+              selected: entry.key == current,
+              child: LiftrListRow(
+                label: entry.value,
+                showChevron: false,
+                trailing: entry.key == current
+                    ? LiftrIcon(
+                        LiftrIconName.check,
+                        size: 20,
+                        color: colors.textPrimary,
+                      )
+                    : null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _sets[index] = _sets[index].copyWith(setType: entry.key);
+                  });
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickRestSeconds(int index) async {
+    final colors = context.appColors;
+    final current = _sets[index].restSeconds;
+    final restValues = ConfigureSetsScreen.restDropdownValuesFor(current);
+    await showLiftrSheet<void>(
+      context: context,
+      title: 'Descanso da série ${index + 1}',
+      builder: (ctx) => LiftrListGroup(
+        children: [
+          for (final v in restValues)
+            Semantics(
+              selected: v == current,
+              child: LiftrListRow(
+                label: ConfigureSetsScreen.formatRest(v),
+                showChevron: false,
+                trailing: v == current
+                    ? LiftrIcon(
+                        LiftrIconName.check,
+                        size: 20,
+                        color: colors.textPrimary,
+                      )
+                    : null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _sets[index] = _sets[index].copyWith(restSeconds: v);
+                  });
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _save() async {
+    if (_isLoading) return;
     if (_sets.isEmpty) {
       context.showSnackBar('Adicione ao menos uma série.', isError: true);
       return;
@@ -141,13 +270,21 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
 
     setState(() => _isLoading = true);
 
-    final normalizedSets = [
-      for (var i = 0; i < _sets.length; i++)
+    final normalizedSets = <SetTemplate>[];
+    for (var i = 0; i < _sets.length; i++) {
+      final rawWeight = _weightControllers[i].text.trim();
+      final parsedWeight = rawWeight.isEmpty ? null : parsePtBrDouble(rawWeight);
+      final targetWeight = (parsedWeight != null && parsedWeight > 0)
+          ? parsedWeight
+          : null;
+      normalizedSets.add(
         _sets[i].copyWith(
           setNumber: i + 1,
           workoutExerciseId: widget.workoutExerciseId,
+          targetWeight: targetWeight,
         ),
-    ];
+      );
+    }
 
     final useCase = ref.read(configureSetTemplatesUseCaseProvider);
     final result = await useCase.execute(
@@ -160,8 +297,16 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
 
     result.fold(
       (_) {
+        ref.invalidate(
+          workoutDetailProvider((
+            planId: widget.planId,
+            workoutId: widget.workoutId,
+          )),
+        );
         ref.invalidate(trainingPlanDetailProvider(widget.planId));
-        context.showSnackBar('Séries atualizadas com sucesso!');
+        ref.invalidate(trainingPlansStateProvider);
+        ref.invalidate(dashboardDataProvider);
+        context.showSnackBar('Séries atualizadas.');
         context.pop();
       },
       (failure) {
@@ -201,6 +346,7 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final workoutAsync = ref.watch(
       workoutDetailProvider((
         planId: widget.planId,
@@ -209,23 +355,37 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
     );
 
     return Scaffold(
-      backgroundColor: context.appColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: workoutAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, st) => ErrorStateWidget(
-            message: userFacingMessage(
-              err,
-              stackTrace: st,
-              context: 'ConfigureSetsScreen.build',
-            ),
-            safetyNote: offlineSafetyNoteFor(err),
-            onRetry: () => ref.invalidate(
-              workoutDetailProvider((
-                planId: widget.planId,
-                workoutId: widget.workoutId,
-              )),
-            ),
+          loading: () => const LiftrScreenSkeleton(showHero: false),
+          error: (err, st) => Column(
+            children: [
+              ResponsiveContainer(
+                heightFactor: 1,
+                child: LiftrEditorialPageHeader(
+                  onBack: () => context.canPop()
+                      ? context.pop()
+                      : context.go('/training'),
+                ),
+              ),
+              Expanded(
+                child: ErrorStateWidget(
+                  message: userFacingMessage(
+                    err,
+                    stackTrace: st,
+                    context: 'ConfigureSetsScreen.build',
+                  ),
+                  safetyNote: offlineSafetyNoteFor(err),
+                  onRetry: () => ref.invalidate(
+                    workoutDetailProvider((
+                      planId: widget.planId,
+                      workoutId: widget.workoutId,
+                    )),
+                  ),
+                ),
+              ),
+            ],
           ),
           data: (workout) {
             final exercise = workout.exercises
@@ -233,7 +393,22 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                 .firstOrNull;
 
             if (exercise == null) {
-              return const Center(child: Text('Exercício não encontrado.'));
+              return Column(
+                children: [
+                  ResponsiveContainer(
+                    heightFactor: 1,
+                    child: LiftrEditorialPageHeader(
+                      title: 'Configurar séries',
+                      onBack: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/training'),
+                    ),
+                  ),
+                  const Expanded(
+                    child: Center(child: Text('Exercício não encontrado.')),
+                  ),
+                ],
+              );
             }
 
             _initSets(exercise.setTemplates);
@@ -246,159 +421,117 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          tooltip: 'Voltar',
-                          onPressed: context.pop,
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          padding: EdgeInsets.zero,
-                          icon: LiftrIcon(
-                            LiftrIconName.back,
-                            color: context.appColors.textPrimary,
-                          ),
-                        ),
+                      LiftrEditorialPageHeader(
+                        title: 'Configurar séries',
+                        onBack: () => context.canPop()
+                            ? context.pop()
+                            : context.go('/training'),
                       ),
-                      Text(
-                        'Configurar séries',
-                        style: context.textTheme.displayMedium,
-                      ),
-                      const SizedBox(height: 20),
                       Text(
                         exercise.exercise?.name ?? 'Exercício',
-                        style: context.textTheme.headlineSmall?.copyWith(
-                          color: context.appColors.textPrimary,
+                        style: context.textTheme.titleLarge?.copyWith(
+                          color: colors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 16),
-
-                      // Sets list
                       ..._sets.asMap().entries.map((entry) {
                         final idx = entry.key;
                         final template = entry.value;
+                        final typeLabel =
+                            ConfigureSetsScreen.setTypeLabels[template.setType] ??
+                            'Válida';
 
                         return Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           decoration: BoxDecoration(
                             border: Border(
-                              top: BorderSide(color: context.appColors.divider),
+                              top: BorderSide(
+                                color: idx == 0
+                                    ? colors.textPrimary
+                                    : colors.divider,
+                                width: idx == 0 ? 2 : 1,
+                              ),
                             ),
                           ),
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final badge = Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                    ),
-                                    child: Text(
-                                      'Série ${idx + 1}',
-                                      style: context.textTheme.labelLarge
-                                          ?.copyWith(
-                                            color:
-                                                context.appColors.textPrimary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  );
-                                  final isCompact = constraints.maxWidth < 300;
-                                  const setTypeLabels = <SetType, String>{
-                                    SetType.warmup: 'Aquecimento',
-                                    SetType.rampUp: 'Reconhecimento',
-                                    SetType.working: 'Válida (Trabalho)',
-                                    SetType.dropSet: 'Drop-set',
-                                    SetType.mobility: 'Mobilidade',
-                                  };
-                                  final typeDropdown = DropdownButton<SetType>(
-                                    value: template.setType,
-                                    isExpanded: true,
-                                    alignment: isCompact
-                                        ? AlignmentDirectional.centerStart
-                                        : AlignmentDirectional.centerEnd,
-                                    dropdownColor:
-                                        context.appColors.surfaceElevated,
-                                    underline: const SizedBox(),
-                                    selectedItemBuilder: (context) => [
-                                      for (final label in setTypeLabels.values)
-                                        Align(
-                                          alignment: isCompact
-                                              ? AlignmentDirectional.centerStart
-                                              : AlignmentDirectional.centerEnd,
-                                          child: Text(
-                                            label,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      children: [
+                                        Text(
+                                          'Série ${idx + 1}',
+                                          style: context.textTheme.titleMedium
+                                              ?.copyWith(
+                                                color: colors.textPrimary,
+                                                fontFeatures: AppTypography
+                                                    .tabularFeatures,
+                                              ),
+                                        ),
+                                        InkWell(
+                                          onTap: () => _pickSetType(idx),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 10,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    typeLabel,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: context
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                          color: colors.primary,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                LiftrIcon(
+                                                  LiftrIconName.chevronDown,
+                                                  size: 16,
+                                                  color: colors.textSecondary,
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                    ],
-                                    items: [
-                                      for (final entry in setTypeLabels.entries)
-                                        DropdownMenuItem(
-                                          value: entry.key,
-                                          child: Text(
-                                            entry.value,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                    ],
-                                    onChanged: (newType) {
-                                      if (newType != null) {
-                                        setState(() {
-                                          final cur = _sets[idx];
-                                          _sets[idx] = cur.copyWith(
-                                            setType: newType,
-                                          );
-                                        });
-                                      }
-                                    },
-                                  );
-                                  final deleteButton = IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: LiftrIcon(
+                                      LiftrIconName.trash,
                                       size: 20,
+                                      color: colors.danger,
                                     ),
-                                    color: context.appColors.danger,
-                                    tooltip: 'Remover série',
+                                    tooltip: 'Remover série ${idx + 1}',
                                     constraints: const BoxConstraints(
                                       minWidth: 48,
                                       minHeight: 48,
                                     ),
                                     onPressed: () => _removeSet(idx),
-                                  );
-
-                                  if (isCompact) {
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Flexible(child: badge),
-                                            deleteButton,
-                                          ],
-                                        ),
-                                        typeDropdown,
-                                      ],
-                                    );
-                                  }
-
-                                  return Row(
-                                    children: [
-                                      badge,
-                                      AppSpacing.horizontalGap8,
-                                      Expanded(child: typeDropdown),
-                                      deleteButton,
-                                    ],
-                                  );
-                                },
+                                  ),
+                                ],
                               ),
-                              AppSpacing.verticalGap12,
+                              AppSpacing.verticalGap8,
                               if (isCardio)
                                 _buildInputPair(
                                   context,
@@ -498,6 +631,22 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                                   ),
                                 ),
                                 AppSpacing.verticalGap8,
+                                AppInput(
+                                  label: 'Carga alvo (kg)',
+                                  hint: 'livre',
+                                  controller: _weightControllers[idx],
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  suffixText: 'kg',
+                                  style: context.textTheme.bodyLarge?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
+                                ),
+                                AppSpacing.verticalGap8,
                                 _buildInputPair(
                                   context,
                                   first: AppNumericInput(
@@ -547,126 +696,80 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                                 ),
                               ],
                               AppSpacing.verticalGap8,
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final isCompact = constraints.maxWidth < 300;
-                                  final restValues =
-                                      ConfigureSetsScreen.restDropdownValuesFor(
-                                        template.restSeconds,
-                                      );
-                                  String formatRest(int v) => v == 0
-                                      ? 'Sem descanso'
-                                      : ConfigureSetsScreen.restOptions
-                                            .contains(v)
-                                      ? '${v}s'
-                                      : '${v}s (personalizado)';
-                                  final labelWidget = Text(
-                                    'Descanso',
-                                    style: context.textTheme.bodyMedium
-                                        ?.copyWith(
-                                          color:
-                                              context.appColors.textSecondary,
-                                        ),
-                                  );
-                                  final restDropdown = DropdownButton<int>(
-                                    value: template.restSeconds,
-                                    isExpanded: true,
-                                    alignment: isCompact
-                                        ? AlignmentDirectional.centerStart
-                                        : AlignmentDirectional.centerEnd,
-                                    dropdownColor:
-                                        context.appColors.surfaceElevated,
-                                    isDense: true,
-                                    underline: const SizedBox(),
-                                    selectedItemBuilder: (context) => [
-                                      for (final v in restValues)
-                                        Align(
-                                          alignment: isCompact
-                                              ? AlignmentDirectional.centerStart
-                                              : AlignmentDirectional.centerEnd,
-                                          child: Text(
-                                            formatRest(v),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                    ],
-                                    items: restValues
-                                        .map(
-                                          (v) => DropdownMenuItem<int>(
-                                            value: v,
-                                            child: Text(
-                                              formatRest(v),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (v) {
-                                      if (v != null) {
-                                        setState(() {
-                                          final cur = _sets[idx];
-                                          _sets[idx] = cur.copyWith(
-                                            restSeconds: v,
-                                          );
-                                        });
-                                      }
-                                    },
-                                  );
-
-                                  if (isCompact) {
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
+                              Semantics(
+                                button: true,
+                                label:
+                                    'Descanso da série ${idx + 1}: ${ConfigureSetsScreen.formatRest(template.restSeconds)}',
+                                child: InkWell(
+                                  onTap: () => _pickRestSeconds(idx),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 48,
+                                    ),
+                                    child: Row(
                                       children: [
-                                        labelWidget,
-                                        AppSpacing.verticalGap4,
-                                        restDropdown,
+                                        Text(
+                                          'Descanso',
+                                          style: context.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                color: colors.textSecondary,
+                                              ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            ConfigureSetsScreen.formatRest(
+                                              template.restSeconds,
+                                            ),
+                                            textAlign: TextAlign.end,
+                                            style: context.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: colors.primary,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontFeatures: AppTypography
+                                                      .tabularFeatures,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        LiftrIcon(
+                                          LiftrIconName.chevron,
+                                          size: 18,
+                                          color: colors.textTertiary,
+                                        ),
                                       ],
-                                    );
-                                  }
-
-                                  return Row(
-                                    children: [
-                                      labelWidget,
-                                      AppSpacing.horizontalGap8,
-                                      Expanded(child: restDropdown),
-                                    ],
-                                  );
-                                },
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
                         );
                       }),
                       const SizedBox(height: 16),
-
-                      // Add set actions
                       if (isCardio)
-                        OutlinedButton.icon(
+                        AppButton.secondary(
+                          label: 'Bloco de cardio',
+                          liftrIcon: LiftrIconName.plus,
+                          compact: true,
                           onPressed: () =>
                               _addSet(SetType.working, isCardio: true),
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text(
-                            '+ Bloco de cardio',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
                         )
                       else
                         _buildInputPair(
                           context,
                           horizontalGap: 10,
-                          first: OutlinedButton.icon(
+                          first: AppButton.secondary(
+                            label: 'Aquecimento',
+                            liftrIcon: LiftrIconName.plus,
+                            compact: true,
                             onPressed: () => _addSet(SetType.warmup),
-                            icon: const Icon(Icons.add_rounded, size: 16),
-                            label: const Text(
-                              '+ Aquecimento',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
                           ),
-                          second: OutlinedButton.icon(
+                          second: AppButton.secondary(
+                            label: 'Série válida',
+                            liftrIcon: LiftrIconName.plus,
+                            compact: true,
                             onPressed: () => _addSet(
                               SetType.working,
                               movementPattern:
@@ -675,19 +778,12 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                                   exercise.exercise?.primaryMuscleGroup,
                               equipment: exercise.exercise?.equipment,
                             ),
-                            icon: const Icon(Icons.add_rounded, size: 16),
-                            label: const Text(
-                              'Série válida',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
                           ),
                         ),
                       const SizedBox(height: 32),
-
                       AppButton.primary(
-                        label: 'Salvar Configuração de Séries',
-                        icon: Icons.check_rounded,
+                        label: 'Salvar séries',
+                        liftrIcon: LiftrIconName.check,
                         isLoading: _isLoading,
                         onPressed: _save,
                       ),

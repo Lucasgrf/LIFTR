@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:personal_fitness_os/core/theme/app_motion.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 
 /// Colored prescription card. Text is designed for the card surface even in
@@ -19,15 +20,25 @@ class LiftrWorkoutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(context.appRadius.xs + 2);
-    return Material(
-      color: color,
-      borderRadius: radius,
+    final radius = BorderRadius.circular(context.appRadius.small);
+    final motion = context.appMotion;
+    final duration = motion.resolve(
+      context,
+      const Duration(milliseconds: 360),
+    );
+
+    return AnimatedContainer(
+      duration: duration,
+      curve: motion.curveStandard,
+      decoration: BoxDecoration(color: color, borderRadius: radius),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Padding(padding: padding, child: child),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }

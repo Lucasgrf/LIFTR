@@ -55,6 +55,8 @@ class ExerciseCard extends StatelessWidget {
         return 'Core';
       case 'lower_back':
         return 'Lombar';
+      case 'traps':
+        return 'Trapézio';
       default:
         return raw;
     }
@@ -89,7 +91,12 @@ class ExerciseCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: spacing.space12),
                   child: Row(
                     children: [
-                      ExerciseDiagram(exercise: exercise, size: 40),
+                      ExerciseDiagram(
+                        exercise: exercise,
+                        size: 40,
+                        showFrame: false,
+                        excludeSemantics: true,
+                      ),
                       SizedBox(width: spacing.space12),
                       Expanded(
                         child: Column(

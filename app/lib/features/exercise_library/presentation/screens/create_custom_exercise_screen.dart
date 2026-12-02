@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
-import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
-import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_card.dart';
 
 class CreateCustomExerciseScreen extends ConsumerStatefulWidget {
   const CreateCustomExerciseScreen({super.key});
@@ -31,6 +32,7 @@ class _CreateCustomExerciseScreenState
   late final TextEditingController _notesController;
 
   String? _selectedPrimaryMuscle;
+  bool _primaryMuscleMissing = false;
   final List<String> _selectedSecondaryMuscles = [];
   String? _selectedEquipment;
   String? _selectedMovementPattern;
@@ -99,16 +101,71 @@ class _CreateCustomExerciseScreenState
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+  String? _labelFor(List<Map<String, String>> options, String? key) {
+    if (key == null) return null;
+    for (final option in options) {
+      if (option['key'] == key) return option['label'];
+    }
+    return key;
+  }
 
+  void _showOptionPicker({
+    required String title,
+    required List<Map<String, String>> options,
+    required String? currentKey,
+    required ValueChanged<String?> onSelect,
+    bool allowClear = false,
+  }) {
+    showLiftrSheet<void>(
+      context: context,
+      title: title,
+      builder: (ctx) {
+        final colors = ctx.appColors;
+        return LiftrListGroup(
+          children: [
+            if (allowClear && currentKey != null)
+              LiftrListRow(
+                label: 'Nenhum',
+                showChevron: false,
+                onTap: () {
+                  onSelect(null);
+                  Navigator.pop(ctx);
+                },
+              ),
+            for (final option in options)
+              Semantics(
+                selected: option['key'] == currentKey,
+                button: true,
+                child: LiftrListRow(
+                  label: option['label']!,
+                  showChevron: false,
+                  trailing: option['key'] == currentKey
+                      ? LiftrIcon(LiftrIconName.check, color: colors.primary)
+                      : null,
+                  onTap: () {
+                    onSelect(option['key']);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_isLoading) return;
+    final formValid = _formKey.currentState!.validate();
     if (_selectedPrimaryMuscle == null) {
+      setState(() => _primaryMuscleMissing = true);
       context.showSnackBar(
         'Por favor, selecione o grupo muscular principal.',
         isError: true,
       );
       return;
     }
+    if (!formValid) return;
 
     setState(() => _isLoading = true);
 
@@ -157,8 +214,13 @@ class _CreateCustomExerciseScreenState
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final primaryLabel = _labelFor(primaryMuscles, _selectedPrimaryMuscle);
+    final equipmentLabel = _labelFor(equipments, _selectedEquipment);
+    final patternLabel = _labelFor(movementPatterns, _selectedMovementPattern);
+
     return Scaffold(
-      backgroundColor: context.appColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -166,17 +228,16 @@ class _CreateCustomExerciseScreenState
             padding: const EdgeInsets.fromLTRB(0, 12, 0, 40),
             child: ResponsiveContainer(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   LiftrEditorialPageHeader(
                     title: 'Novo exercício',
                     onBack: () => context.pop(),
                   ),
-                  // Section: Basic Info
                   Text(
                     'Informações Principais',
                     style: context.textTheme.titleMedium?.copyWith(
-                      color: context.appColors.textPrimary,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -193,240 +254,156 @@ class _CreateCustomExerciseScreenState
                       return null;
                     },
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
 
-                  // Primary Muscle Group Picker
-                  Text(
-                    'Grupo Muscular Principal *',
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: context.appColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+                  _RuledPickerField(
+                    label: 'Grupo Muscular Principal *',
+                    value: primaryLabel,
+                    placeholder: 'Selecione o músculo principal...',
+                    hasError: _primaryMuscleMissing,
+                    onTap: () => _showOptionPicker(
+                      title: 'Grupo muscular principal',
+                      options: primaryMuscles,
+                      currentKey: _selectedPrimaryMuscle,
+                      onSelect: (val) {
+                        setState(() {
+                          _selectedPrimaryMuscle = val;
+                          _primaryMuscleMissing = false;
+                          _selectedSecondaryMuscles.remove(val);
+                        });
+                      },
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: context.appColors.border),
+                  if (_primaryMuscleMissing) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Selecione o grupo muscular principal.',
+                      style: context.textTheme.labelSmall?.copyWith(
+                        color: colors.danger,
                       ),
                     ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        value: _selectedPrimaryMuscle,
-                        hint: Text(
-                          'Selecione o músculo principal...',
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.appColors.textTertiary,
-                          ),
-                        ),
-                        dropdownColor: context.appColors.surfaceElevated,
-                        items: primaryMuscles.map((m) {
-                          return DropdownMenuItem<String>(
-                            value: m['key'],
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: BoxDecoration(
-                                    color: ExerciseCard.getMuscleColor(
-                                      context,
-                                      m['key']!,
-                                    ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                AppSpacing.horizontalGap12,
-                                Text(
-                                  m['label']!,
-                                  style: context.textTheme.bodyMedium?.copyWith(
-                                    color: context.appColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          setState(() => _selectedPrimaryMuscle = val);
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  ],
+                  const SizedBox(height: 18),
 
-                  // Secondary Muscles
                   Text(
                     'Músculos Secundários (Opcional)',
                     style: context.textTheme.bodyMedium?.copyWith(
-                      color: context.appColors.textSecondary,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: primaryMuscles
                         .where((m) => m['key'] != _selectedPrimaryMuscle)
                         .map((m) {
+                          final key = m['key']!;
+                          final label = m['label']!;
                           final isSelected = _selectedSecondaryMuscles.contains(
-                            m['key'],
+                            key,
                           );
-                          return FilterChip(
-                            label: Text(m['label']!),
+                          return Semantics(
+                            label: label,
                             selected: isSelected,
-                            showCheckmark: false,
-                            labelStyle: context.textTheme.labelSmall?.copyWith(
+                            button: true,
+                            child: Material(
                               color: isSelected
-                                  ? context.appColors.onPrimary
-                                  : context.appColors.textSecondary,
-                            ),
-                            backgroundColor: context.appColors.surfaceVariant,
-                            selectedColor: context.appColors.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                context.appRadius.small,
+                                  ? colors.textPrimary
+                                  : colors.surfaceSubtle,
+                              shape: const StadiumBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                customBorder: const StadiumBorder(),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    if (isSelected) {
+                                      _selectedSecondaryMuscles.remove(key);
+                                    } else {
+                                      _selectedSecondaryMuscles.add(key);
+                                    }
+                                  });
+                                },
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                    minWidth: 48,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  child: Text(
+                                    label,
+                                    style: context.textTheme.labelSmall
+                                        ?.copyWith(
+                                      color: isSelected
+                                          ? colors.background
+                                          : colors.textPrimary,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
                               ),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? context.appColors.primary
-                                    : context.appColors.border,
-                              ),
                             ),
-                            onSelected: (selected) {
-                              setState(() {
-                                if (selected) {
-                                  _selectedSecondaryMuscles.add(m['key']!);
-                                } else {
-                                  _selectedSecondaryMuscles.remove(m['key']);
-                                }
-                              });
-                            },
                           );
                         })
                         .toList(),
                   ),
                   const SizedBox(height: 24),
+                  Divider(height: 1, color: colors.divider),
+                  const SizedBox(height: 20),
 
-                  // Section: Biomechanics
                   Text(
                     'Biomecânica & Equipamento',
                     style: context.textTheme.titleMedium?.copyWith(
-                      color: context.appColors.textPrimary,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 12),
 
-                  // Equipment Picker
-                  Text(
-                    'Equipamento',
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: context.appColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: context.appColors.border),
-                      ),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        value: _selectedEquipment,
-                        hint: Text(
-                          'Selecione o equipamento (opcional)...',
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.appColors.textTertiary,
-                          ),
-                        ),
-                        dropdownColor: context.appColors.surfaceElevated,
-                        items: equipments.map((e) {
-                          return DropdownMenuItem<String>(
-                            value: e['key'],
-                            child: Text(
-                              e['label']!,
-                              style: context.textTheme.bodyMedium?.copyWith(
-                                color: context.appColors.textPrimary,
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          setState(() => _selectedEquipment = val);
-                        },
-                      ),
+                  _RuledPickerField(
+                    label: 'Equipamento',
+                    value: equipmentLabel,
+                    placeholder: 'Selecione o equipamento (opcional)...',
+                    onTap: () => _showOptionPicker(
+                      title: 'Equipamento',
+                      options: equipments,
+                      currentKey: _selectedEquipment,
+                      allowClear: true,
+                      onSelect: (val) =>
+                          setState(() => _selectedEquipment = val),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Movement Pattern Picker
-                  Text(
-                    'Padrão de Movimento',
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: context.appColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: context.appColors.border),
-                      ),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        value: _selectedMovementPattern,
-                        hint: Text(
-                          'Selecione o padrão de movimento (opcional)...',
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.appColors.textTertiary,
-                          ),
-                        ),
-                        dropdownColor: context.appColors.surfaceElevated,
-                        items: movementPatterns.map((p) {
-                          return DropdownMenuItem<String>(
-                            value: p['key'],
-                            child: Text(
-                              p['label']!,
-                              style: context.textTheme.bodyMedium?.copyWith(
-                                color: context.appColors.textPrimary,
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          setState(() => _selectedMovementPattern = val);
-                        },
-                      ),
+                  _RuledPickerField(
+                    label: 'Padrão de Movimento',
+                    value: patternLabel,
+                    placeholder:
+                        'Selecione o padrão de movimento (opcional)...',
+                    onTap: () => _showOptionPicker(
+                      title: 'Padrão de movimento',
+                      options: movementPatterns,
+                      currentKey: _selectedMovementPattern,
+                      allowClear: true,
+                      onSelect: (val) =>
+                          setState(() => _selectedMovementPattern = val),
                     ),
                   ),
                   const SizedBox(height: 24),
+                  Divider(height: 1, color: colors.divider),
+                  const SizedBox(height: 20),
 
-                  // Section: Instructions & Notes
                   Text(
                     'Instruções & Vídeo',
                     style: context.textTheme.titleMedium?.copyWith(
-                      color: context.appColors.textPrimary,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -456,10 +433,6 @@ class _CreateCustomExerciseScreenState
                     hint: 'https://youtube.com/watch?v=...',
                     controller: _videoUrlController,
                     keyboardType: TextInputType.url,
-                    prefix: Icon(
-                      Icons.link_rounded,
-                      color: context.appColors.textTertiary,
-                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -472,10 +445,9 @@ class _CreateCustomExerciseScreenState
                   ),
                   const SizedBox(height: 32),
 
-                  // Submit Button
                   AppButton.primary(
                     label: 'Salvar Exercício',
-                    icon: Icons.check_rounded,
+                    liftrIcon: LiftrIconName.check,
                     isLoading: _isLoading,
                     onPressed: _submit,
                   ),
@@ -485,6 +457,79 @@ class _CreateCustomExerciseScreenState
           ),
         ),
       ),
+    );
+  }
+}
+
+class _RuledPickerField extends StatelessWidget {
+  const _RuledPickerField({
+    required this.label,
+    required this.value,
+    required this.placeholder,
+    required this.onTap,
+    this.hasError = false,
+  });
+
+  final String label;
+  final String? value;
+  final String placeholder;
+  final VoidCallback onTap;
+  final bool hasError;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: context.textTheme.bodyMedium?.copyWith(
+            color: colors.textSecondary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          label: '$label: ${value ?? placeholder}',
+          button: true,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: hasError ? colors.danger : colors.divider,
+                    width: hasError ? 1.5 : 1,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      value ?? placeholder,
+                      style: context.textTheme.bodyLarge?.copyWith(
+                        color: value != null
+                            ? colors.textPrimary
+                            : colors.textTertiary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  LiftrIcon(
+                    LiftrIconName.chevronDown,
+                    size: 18,
+                    color: colors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

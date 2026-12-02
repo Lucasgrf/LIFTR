@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
+import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -96,8 +97,8 @@ final weeklyComparisonProvider =
     FutureProvider.autoDispose<WeeklyComparisonData>((ref) async {
   ref.watch(activeUserIdProvider);
   final offset = ref.watch(weeklyComparisonOffsetProvider);
-  final referenceDate =
-      DateTime.now().add(Duration(days: offset * 7));
+  final now = ref.watch(appClockProvider)();
+  final referenceDate = now.add(Duration(days: offset * 7));
   final repo = ref.watch(weeklyComparisonRepositoryProvider);
   final result = await repo.getWeeklyComparison(referenceDate: referenceDate);
 
@@ -112,7 +113,7 @@ final weeklyComparisonProvider =
 final currentWeekSummaryProvider =
     FutureProvider.autoDispose<WeeklyComparisonData>((ref) async {
   ref.watch(activeUserIdProvider);
-  final now = DateTime.now();
+  final now = ref.watch(appClockProvider)();
   final weekStart = isoWeekStart(now);
   try {
     final repo = ref.watch(weeklyComparisonRepositoryProvider);

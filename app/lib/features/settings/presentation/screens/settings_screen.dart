@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'package:personal_fitness_os/core/update/app_update_service.dart';
 import 'package:personal_fitness_os/core/update/app_update_widgets.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
@@ -34,6 +36,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _isSyncing = false;
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +115,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _triggerManualSync(BuildContext context) async {
+    if (_isSyncing) return;
+    setState(() => _isSyncing = true);
+    try {
+      final repo = ref.read(sessionRepositoryProvider);
+      if (repo is SessionRepositoryImpl) {
+        final synced = await repo.syncPendingOperations();
+        if (context.mounted) {
+          context.showSnackBar(
+            synced
+                ? 'Sincronização concluída!'
+                : 'Não foi possível sincronizar agora.',
+            isError: !synced,
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -130,46 +155,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Grouped Sections
+            ResponsiveContainer(
+              heightFactor: 1,
+              child: LiftrEditorialPageHeader(
+                title: 'Configurações',
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+              ),
+            ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.only(top: 8, bottom: 36),
+                padding: const EdgeInsets.only(top: 12, bottom: 36),
                 children: [
                   ResponsiveContainer(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Semantics(
-                            label: 'Voltar',
-                            button: true,
-                            child: IconButton(
-                              tooltip: 'Voltar',
-                              onPressed: () {
-                                if (context.canPop()) {
-                                  context.pop();
-                                } else {
-                                  context.go('/');
-                                }
-                              },
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              padding: EdgeInsets.zero,
-                              icon: LiftrIcon(
-                                LiftrIconName.back,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          'Configurações',
-                          style: context.textTheme.displayMedium,
-                        ),
-                        const SizedBox(height: 24),
                         LiftrListGroup(
                           header: 'Treino e equipamentos',
                           children: [
@@ -234,7 +240,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               LiftrListRow.toggle(
                                 label: 'Simular modo offline',
                                 value: simulatedOffline,
-                                activeColor: colors.warning,
                                 onChanged: (val) =>
                                     ref
                                             .read(
@@ -245,7 +250,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             LiftrListRow(
                               label: 'Status local',
-                              value: isOfflineState
+                              value: _isSyncing
+                                  ? 'Sincronizando...'
+                                  : isOfflineState
                                   ? (pendingCount > 0
                                         ? 'Offline · $pendingCount ${pendingCount == 1 ? 'pendência' : 'pendências'}'
                                         : 'Offline · Salvo localmente')
@@ -253,25 +260,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         ? 'Online · $pendingCount para sincronizar'
                                         : 'Online · Tudo sincronizado'),
                               valueColor: colors.textSecondary,
-                              showChevron: !isOfflineState && pendingCount > 0,
-                              onTap: (!isOfflineState && pendingCount > 0)
-                                  ? () async {
-                                      final repo = ref.read(
-                                        sessionRepositoryProvider,
-                                      );
-                                      if (repo is SessionRepositoryImpl) {
-                                        final synced = await repo
-                                            .syncPendingOperations();
-                                        if (context.mounted) {
-                                          context.showSnackBar(
-                                            synced
-                                                ? 'Sincronização concluída!'
-                                                : 'Não foi possível sincronizar agora.',
-                                            isError: !synced,
-                                          );
-                                        }
-                                      }
-                                    }
+                              showChevron:
+                                  !_isSyncing &&
+                                  !isOfflineState &&
+                                  pendingCount > 0,
+                              onTap:
+                                  (!_isSyncing &&
+                                      !isOfflineState &&
+                                      pendingCount > 0)
+                                  ? () => _triggerManualSync(context)
                                   : null,
                             ),
                             LiftrListRow(
@@ -320,7 +317,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         const SizedBox(height: 20),
                         Text(
-                          'O acompanhamento diário de dieta e peso acontece pelo WhatsApp.',
+                          'liftr · Seus treinos ficam salvos offline no celular.',
                           style: context.textTheme.bodySmall?.copyWith(
                             color: colors.textTertiary,
                           ),
@@ -359,17 +356,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       title: 'Descanso padrão entre séries',
       builder: (ctx) {
-        final colors = ctx.appColors;
         return Wrap(
           spacing: 10,
           runSpacing: 10,
           children: options.map((val) {
             final selected = currentSeconds == val;
-            return ChoiceChip(
-              label: Text(_formatRestDuration(val)),
+            return _PickerPill(
+              label: _formatRestDuration(val),
               selected: selected,
-              selectedColor: colors.textPrimary,
-              onSelected: (_) {
+              onTap: () {
                 ref
                     .read(userSettingsProvider.notifier)
                     .setDefaultRestSeconds(val);
@@ -393,19 +388,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       title: title,
       builder: (ctx) {
-        final colors = ctx.appColors;
         return Wrap(
           spacing: 10,
           runSpacing: 10,
           children: options.map((val) {
             final selected = (current - val).abs() < 0.01;
-            return ChoiceChip(
-              label: Text(
-                '+${val.toStringAsFixed(val % 1 == 0 ? 1 : 2).replaceAll('.', ',')} kg',
-              ),
+            return _PickerPill(
+              label:
+                  '+${val.toStringAsFixed(val % 1 == 0 ? 1 : 2).replaceAll('.', ',')} kg',
               selected: selected,
-              selectedColor: colors.textPrimary,
-              onSelected: (_) {
+              onTap: () {
                 onSelect(val);
                 Navigator.pop(ctx);
               },
@@ -426,25 +418,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       title: 'Aparência do app',
       builder: (ctx) {
         final colors = ctx.appColors;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return LiftrListGroup(
           children: [
             for (final mode in [
               ThemeMode.light,
               ThemeMode.dark,
               ThemeMode.system,
             ])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_themeLabel(mode)),
-                trailing: currentMode == mode
-                    ? Icon(Icons.check_rounded, color: colors.textPrimary)
-                    : null,
-                onTap: () {
-                  ref.read(themeModeProvider.notifier).setThemeMode(mode);
-                  Navigator.pop(ctx);
-                },
+              Semantics(
+                selected: currentMode == mode,
+                button: true,
+                child: LiftrListRow(
+                  label: _themeLabel(mode),
+                  showChevron: false,
+                  trailing: currentMode == mode
+                      ? LiftrIcon(LiftrIconName.check, color: colors.primary)
+                      : null,
+                  onTap: () {
+                    ref.read(themeModeProvider.notifier).setThemeMode(mode);
+                    Navigator.pop(ctx);
+                  },
+                ),
               ),
           ],
         );
@@ -454,7 +448,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _showExportModal(BuildContext context, UserSettingsState settings) {
     final payload = const JsonEncoder.withIndent('  ').convert({
-      'app': 'LIFTR',
+      'app': 'liftr',
       'exported_at': DateTime.now().toIso8601String(),
       'profile': {
         'name': settings.displayName,
@@ -487,8 +481,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(radius.medium),
-                border: Border.all(color: colors.border),
+                borderRadius: BorderRadius.circular(radius.xl),
               ),
               child: SelectableText(
                 payload,
@@ -501,7 +494,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 16),
             AppButton.primary(
               label: 'Copiar JSON',
-              icon: Icons.copy_rounded,
+              liftrIcon: LiftrIconName.copy,
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: payload));
                 Navigator.pop(ctx);
@@ -522,7 +515,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       title: 'Sair da conta?',
       message: 'Seus treinos locais continuam salvos no aparelho.',
       confirmLabel: 'Sair',
-      icon: Icons.logout_rounded,
+      liftrIcon: LiftrIconName.logout,
     );
 
     if (confirmed) {
@@ -537,5 +530,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.go('/login');
       }
     }
+  }
+}
+
+class _PickerPill extends StatelessWidget {
+  const _PickerPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.textPrimary : colors.surfaceSubtle,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 72),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Text(
+              label,
+              style: context.textTheme.labelMedium?.copyWith(
+                color: selected ? colors.background : colors.textPrimary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                fontFeatures: AppTypography.tabularFeatures,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

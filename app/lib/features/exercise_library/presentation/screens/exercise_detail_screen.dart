@@ -9,8 +9,9 @@ import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/charts/exercise_load_progression_chart.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
@@ -200,7 +201,7 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                               return const SizedBox.shrink();
                             },
                             loading: () => const SizedBox.shrink(),
-                            error: (_, __) => const SizedBox.shrink(),
+                            error: (_, _) => const SizedBox.shrink(),
                           ),
 
                           // Secondary Muscles
@@ -219,12 +220,12 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                               children: exercise.secondaryMuscles.map((muscle) {
                                 return Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
+                                    horizontal: 12,
+                                    vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: context.appColors.surfaceVariant,
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: context.appColors.surfaceSubtle,
+                                    borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
                                     ExerciseCard.getMuscleLabel(muscle),
@@ -254,7 +255,6 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const SizedBox(height: 8),
                             Text(
                               exercise.instructions!,
                               style: context.textTheme.bodyLarge,
@@ -283,7 +283,7 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                               exercise.videoUrl!.isNotEmpty) ...[
                             AppButton.secondary(
                               label: 'Assistir Vídeo Demonstrativo',
-                              icon: Icons.play_circle_outline_rounded,
+                              liftrIcon: LiftrIconName.play,
                               onPressed: () => _openVideo(exercise.videoUrl!),
                             ),
                             const SizedBox(height: 24),
@@ -313,18 +313,12 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                             maxLines: 4,
                             keyboardType: TextInputType.multiline,
                           ),
-                          const SizedBox(height: 12),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: SizedBox(
-                              width: 160,
-                              child: AppButton.primary(
-                                label: 'Salvar Notas',
-                                icon: Icons.save_rounded,
-                                isLoading: _isSavingNotes,
-                                onPressed: () => _saveNotes(exercise),
-                              ),
-                            ),
+                          const SizedBox(height: 16),
+                          AppButton.primary(
+                            label: 'Salvar Notas',
+                            liftrIcon: LiftrIconName.check,
+                            isLoading: _isSavingNotes,
+                            onPressed: () => _saveNotes(exercise),
                           ),
                         ],
                       ),

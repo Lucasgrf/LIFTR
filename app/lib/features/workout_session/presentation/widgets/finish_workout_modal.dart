@@ -13,6 +13,7 @@ import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
@@ -146,25 +147,19 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: context.appSpacing.space12,
+                    horizontal: context.appSpacing.space16,
+                    vertical: context.appSpacing.space12,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      WorkoutMoodIcon(mood: mood, size: 20, color: foreground),
-                      SizedBox(width: context.appSpacing.space8),
-                      Flexible(
-                        child: Text(
-                          meta.label,
-                          style: context.textTheme.labelMedium?.copyWith(
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: foreground,
-                          ),
-                        ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      meta.label,
+                      style: context.textTheme.labelMedium?.copyWith(
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: foreground,
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -319,7 +314,7 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
         const SizedBox(height: 22),
         AppButton.primary(
           label: 'Salvar e concluir treino',
-          icon: Icons.check_circle_rounded,
+          liftrIcon: LiftrIconName.check,
           isLoading: _isLoading,
           onPressed: () => _submit(perf),
         ),
@@ -334,7 +329,6 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius.xl)),
-        border: Border.all(color: colors.border),
       ),
       padding: EdgeInsets.fromLTRB(
         20,

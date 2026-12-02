@@ -6,7 +6,7 @@ import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_motion.dart';
-import 'package:personal_fitness_os/core/theme/app_spacing.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/widgets/charts/chart_models.dart';
 
@@ -109,6 +109,8 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
     final primarySeries = nonEmptySeries.first;
     final primaryPoints = primarySeries.points;
     final unit = primarySeries.unit;
+    final maxLabel = '${maxY.toStringAsFixed(0)} $unit';
+    final leftReservedSize = math.max(48.0, maxLabel.length * 8.5 + 8.0);
 
     // Render dashed secondary series beneath solid primary series when both exist.
     final orderedForPaint = [
@@ -127,121 +129,115 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
           children: [
             _buildHeader(context, nonEmptySeries),
             const SizedBox(height: 16),
-            SizedBox(
-              height: height,
-              child: LineChart(
-                duration: context.appMotion.resolve(
-                  context,
-                  context.appMotion.fast,
-                ),
-                LineChartData(
-                  minY: minY,
-                  maxY: maxY,
-                  extraLinesData: referenceValue != null
-                      ? ExtraLinesData(
-                          horizontalLines: [
-                            HorizontalLine(
-                              y: referenceValue!,
-                              color: colors.textSecondary.withValues(
-                                alpha: 0.6,
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: SizedBox(
+                height: height,
+                child: LineChart(
+                  duration: context.appMotion.resolve(
+                    context,
+                    context.appMotion.fast,
+                  ),
+                  LineChartData(
+                    minY: minY,
+                    maxY: maxY,
+                    extraLinesData: referenceValue != null
+                        ? ExtraLinesData(
+                            horizontalLines: [
+                              HorizontalLine(
+                                y: referenceValue!,
+                                color: colors.textSecondary.withValues(
+                                  alpha: 0.6,
+                                ),
+                                strokeWidth: 1,
+                                dashArray: const [6, 4],
+                                label: referenceLabel != null
+                                    ? HorizontalLineLabel(
+                                        show: true,
+                                        alignment: Alignment.topRight,
+                                        style: context.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: colors.textSecondary,
+                                              fontFeatures:
+                                                  AppTypography.tabularFeatures,
+                                            ),
+                                        labelResolver: (_) => referenceLabel!,
+                                      )
+                                    : null,
                               ),
-                              strokeWidth: 1,
-                              dashArray: const [6, 4],
-                              label: referenceLabel != null
-                                  ? HorizontalLineLabel(
-                                      show: true,
-                                      alignment: Alignment.topRight,
-                                      style: context.textTheme.labelSmall
-                                          ?.copyWith(
-                                            color: colors.textSecondary,
-                                            fontFeatures:
-                                                AppTypography.tabularFeatures,
-                                          ),
-                                      labelResolver: (_) => referenceLabel!,
-                                    )
-                                  : null,
-                            ),
-                          ],
-                        )
-                      : const ExtraLinesData(),
-                  gridData: FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                    getDrawingHorizontalLine: (value) => FlLine(
-                      color: colors.border.withValues(alpha: 0.5),
-                      strokeWidth: 1,
-                      dashArray: [4, 4],
+                            ],
+                          )
+                        : const ExtraLinesData(),
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      getDrawingHorizontalLine: (value) => FlLine(
+                        color: colors.divider,
+                        strokeWidth: 1,
+                      ),
                     ),
-                  ),
-                  lineTouchData: LineTouchData(
-                    handleBuiltInTouches: true,
-                    touchTooltipData: LineTouchTooltipData(
-                      getTooltipColor: (_) => colors.surfaceElevated,
-                      getTooltipItems: (touchedSpots) {
-                        return touchedSpots.map((spot) {
-                          final s = orderedForPaint[spot.barIndex];
-                          final idx = spot.x.toInt().clamp(
-                            0,
-                            s.points.length - 1,
-                          );
-                          final pt = s.points[idx];
-                          final header = spot == touchedSpots.first
-                              ? '${pt.date.formatShort()}\n'
-                              : '';
-                          return LineTooltipItem(
-                            '$header${s.label}: ${_formatValue(pt.value)} ${s.unit}',
-                            context.textTheme.labelSmall!.copyWith(
-                              color: colors.textPrimary,
-                              fontFeatures: AppTypography.tabularFeatures,
-                            ),
-                          );
-                        }).toList();
-                      },
-                    ),
-                  ),
-                  titlesData: FlTitlesData(
-                    show: true,
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 48,
-                        getTitlesWidget: (value, meta) {
-                          return Text(
-                            '${value.toStringAsFixed(0)} $unit',
-                            style: context.textTheme.labelSmall?.copyWith(
-                              color: colors.textTertiary,
-                              fontFeatures: AppTypography.tabularFeatures,
-                            ),
-                          );
+                    lineTouchData: LineTouchData(
+                      handleBuiltInTouches: true,
+                      touchTooltipData: LineTouchTooltipData(
+                        getTooltipColor: (_) => colors.surfaceElevated,
+                        getTooltipItems: (touchedSpots) {
+                          return touchedSpots.map((spot) {
+                            final s = orderedForPaint[spot.barIndex];
+                            final idx = spot.x.toInt().clamp(
+                              0,
+                              s.points.length - 1,
+                            );
+                            final pt = s.points[idx];
+                            final header = spot == touchedSpots.first
+                                ? '${pt.date.formatShort()}\n'
+                                : '';
+                            return LineTooltipItem(
+                              '$header${s.label}: ${_formatValue(pt.value)} ${s.unit}',
+                              context.textTheme.labelSmall!.copyWith(
+                                color: colors.textPrimary,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
+                            );
+                          }).toList();
                         },
                       ),
                     ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 24,
-                        interval: math.max(
-                          1.0,
-                          (primaryPoints.length / 4).floorToDouble(),
+                    titlesData: FlTitlesData(
+                      show: true,
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: leftReservedSize,
+                          getTitlesWidget: (value, meta) {
+                            return Text(
+                              '${value.toStringAsFixed(0)} $unit',
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: colors.textTertiary,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
+                            );
+                          },
                         ),
-                        getTitlesWidget: (value, meta) {
-                          final idx = value.toInt();
-                          if (idx >= 0 && idx < primaryPoints.length) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Transform.translate(
-                                offset: Offset(
-                                  idx == primaryPoints.length - 1
-                                      ? -context.appSpacing.space16
-                                      : 0,
-                                  0,
-                                ),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 24,
+                          interval: math.max(
+                            1.0,
+                            (primaryPoints.length / 4).floorToDouble(),
+                          ),
+                          getTitlesWidget: (value, meta) {
+                            final idx = value.toInt();
+                            if (idx >= 0 && idx < primaryPoints.length) {
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 6),
                                 child: Text(
                                   primaryPoints[idx].date.formatShort(),
                                   style: context.textTheme.labelSmall?.copyWith(
@@ -249,41 +245,40 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
                                     fontFeatures: AppTypography.tabularFeatures,
                                   ),
                                 ),
-                              ),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  lineBarsData: orderedForPaint
-                      .map(
-                        (s) => LineChartBarData(
-                          spots: [
-                            for (int i = 0; i < s.points.length; i++)
-                              FlSpot(i.toDouble(), s.points[i].value),
-                          ],
-                          isCurved: true,
-                          curveSmoothness: 0.35,
-                          color: s.color,
-                          barWidth: s.isDashed ? 2 : 2.5,
-                          dashArray: s.isDashed ? const [5, 4] : null,
-                          isStrokeCapRound: true,
-                          dotData: FlDotData(
-                            show: s.points.length <= 15,
-                            getDotPainter: (spot, percent, barData, index) =>
-                                FlDotCirclePainter(
-                                  radius: s.isDashed ? 3 : 3.5,
-                                  color: s.color,
-                                  strokeWidth: 1.5,
-                                  strokeColor: colors.surface,
-                                ),
+                    borderData: FlBorderData(show: false),
+                    lineBarsData: orderedForPaint
+                        .map(
+                          (s) => LineChartBarData(
+                            spots: [
+                              for (int i = 0; i < s.points.length; i++)
+                                FlSpot(i.toDouble(), s.points[i].value),
+                            ],
+                            isCurved: false,
+                            color: s.color,
+                            barWidth: s.isDashed ? 2 : 2.5,
+                            dashArray: s.isDashed ? const [5, 4] : null,
+                            isStrokeCapRound: true,
+                            dotData: FlDotData(
+                              show: s.points.length <= 15,
+                              getDotPainter: (spot, percent, barData, index) =>
+                                  FlDotCirclePainter(
+                                    radius: s.isDashed ? 3 : 3.5,
+                                    color: s.color,
+                                    strokeWidth: 1.5,
+                                    strokeColor: colors.surfaceSubtle,
+                                  ),
+                            ),
                           ),
-                        ),
-                      )
-                      .toList(growable: false),
+                        )
+                        .toList(growable: false),
+                  ),
                 ),
               ),
             ),
@@ -295,10 +290,12 @@ class ExerciseLoadProgressionChart extends StatelessWidget {
 
   Widget _buildChartSurface(BuildContext context, Widget child) {
     final colors = context.appColors;
+    final radius = context.appRadius;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        border: Border.symmetric(horizontal: BorderSide(color: colors.divider)),
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(radius.xl),
       ),
       child: child,
     );

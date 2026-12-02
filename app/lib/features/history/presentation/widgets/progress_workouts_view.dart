@@ -1,18 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/widgets/workout_mood_icon.dart';
 
 class ProgressWorkoutsView extends ConsumerWidget {
   const ProgressWorkoutsView({super.key});
@@ -22,6 +30,11 @@ class ProgressWorkoutsView extends ConsumerWidget {
     final colors = context.appColors;
     final historyAsync = ref.watch(historyListProvider);
     final activePlan = ref.watch(activeTrainingPlanProvider);
+    final plans = SupabaseConfig.isConfigured
+        ? (ref.watch(trainingPlansStateProvider).asData?.value ??
+            const <TrainingPlan>[])
+        : <TrainingPlan>[?activePlan];
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
 
     return historyAsync.when(
       skipLoadingOnRefresh: historyAsync.hasValue,
@@ -53,16 +66,9 @@ class ProgressWorkoutsView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              TextButton(
+              AppButton.text(
+                label: 'Ir para Hoje',
                 onPressed: () => context.go('/'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.textPrimary,
-                  textStyle: context.textTheme.bodyMedium?.copyWith(
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-                child: const Text('Ir para Hoje'),
               ),
             ],
           );
@@ -84,23 +90,12 @@ class ProgressWorkoutsView extends ConsumerWidget {
                 Divider(height: 1, thickness: 1, color: colors.divider),
               _WorkoutRecordRow(
                 session: sessions[index],
-                fichaColor:
-                    activePlan?.workouts
-                            .where(
-                              (workout) =>
-                                  workout.id == sessions[index].workoutId,
-                            )
-                            .firstOrNull ==
-                        null
-                    ? null
-                    : WorkoutCardPalette.forIndex(
-                        activePlan!.workouts
-                            .firstWhere(
-                              (workout) =>
-                                  workout.id == sessions[index].workoutId,
-                            )
-                            .sortOrder,
-                      ),
+                fichaColor: resolveWorkoutCardColorById(
+                  workoutId: sessions[index].workoutId,
+                  workoutName: sessions[index].workoutName,
+                  plans: plans,
+                  overrides: colorOverrides,
+                ),
                 onTap: () =>
                     context.push('/session/${sessions[index].id}/summary'),
               ),
@@ -116,19 +111,18 @@ class _WorkoutRecordRow extends StatelessWidget {
   const _WorkoutRecordRow({
     required this.session,
     required this.onTap,
-    this.fichaColor,
+    required this.fichaColor,
   });
 
   final WorkoutSession session;
   final VoidCallback onTap;
-  final Color? fichaColor;
+  final Color fichaColor;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final date = session.completedAt ?? session.startedAt;
-    final stampColor =
-        fichaColor ?? WorkoutCardPalette.forWorkout(session.workoutName);
+    final minutes = math.max(1, session.durationSeconds ~/ 60);
     final stampLabel = ptBrDateFormat("d 'de' MMM").format(date);
     final volume = NumberFormat(
       '#,##0',
@@ -138,20 +132,19 @@ class _WorkoutRecordRow extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${session.workoutName}, ${ptBrDateFormat("d 'de' MMMM, HH:mm").format(date)}, ${session.totalWorkingSetsCount} séries em ${session.durationSeconds ~/ 60} minutos, $volume quilos',
+          '${session.workoutName}, ${ptBrDateFormat("d 'de' MMMM, HH:mm").format(date)}, ${session.totalWorkingSetsCount} séries em $minutes minutos, $volume quilos',
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 width: 16,
                 height: 20,
-                margin: const EdgeInsets.only(top: 4),
                 decoration: BoxDecoration(
-                  color: stampColor,
+                  color: fichaColor,
                   borderRadius: BorderRadius.circular(3),
                   border: Border.all(
                     color: WorkoutCardPalette.ink.withValues(alpha: .15),
@@ -173,10 +166,12 @@ class _WorkoutRecordRow extends StatelessWidget {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           stampLabel,
                           style: context.textTheme.bodySmall?.copyWith(
                             color: colors.textSecondary,
+                            fontFeatures: AppTypography.tabularFeatures,
                           ),
                         ),
                       ],
@@ -191,12 +186,12 @@ class _WorkoutRecordRow extends StatelessWidget {
                         children: [
                           TextSpan(
                             text:
-                                '${session.totalWorkingSetsCount} séries em ${session.durationSeconds ~/ 60} min, ',
+                                '${session.totalWorkingSetsCount} séries em $minutes min, ',
                           ),
                           TextSpan(
                             text: '$volume kg',
-                            style: const TextStyle(
-                              color: WorkoutCardPalette.penInk,
+                            style: TextStyle(
+                              color: colors.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -212,7 +207,10 @@ class _WorkoutRecordRow extends StatelessWidget {
                           if (session.perceivedExertion != null)
                             'RPE ${session.perceivedExertion!.toStringAsFixed(1).replaceAll('.', ',')}',
                           if (session.mood != null)
-                            _moodLabel(session.mood!.name),
+                            WorkoutMoodMeta.resolve(
+                              context,
+                              session.mood!,
+                            ).label,
                         ].join(' · '),
                         style: context.textTheme.bodySmall?.copyWith(
                           color: colors.textSecondary,
@@ -222,19 +220,16 @@ class _WorkoutRecordRow extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
+              LiftrIcon(
+                LiftrIconName.chevron,
+                size: 18,
+                color: colors.textTertiary,
+              ),
             ],
           ),
         ),
       ),
     );
   }
-
-  String _moodLabel(String mood) => switch (mood) {
-    'awful' => 'Muito difícil',
-    'bad' => 'Difícil',
-    'neutral' => 'Neutro',
-    'good' => 'Bom',
-    'excellent' => 'Ótimo',
-    _ => mood,
-  };
 }

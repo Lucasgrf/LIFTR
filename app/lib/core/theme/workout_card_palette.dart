@@ -16,6 +16,17 @@ abstract final class WorkoutCardPalette {
     Color(0xFFF5A992),
   ];
 
+  static const colorNames = <String>[
+    'Amarelo',
+    'Lilás',
+    'Azul',
+    'Água',
+    'Salmão',
+  ];
+
+  static String nameForIndex(int index) =>
+      colorNames[index.abs() % colorNames.length];
+
   static Color forKey(String key) {
     if (key.isEmpty) return colors.first;
     final stableIndex = key.codeUnits.fold<int>(0, (sum, unit) => sum + unit);
@@ -26,16 +37,5 @@ abstract final class WorkoutCardPalette {
   /// rotates or is rearranged.
   static Color forIndex(int index) => colors[index.abs() % colors.length];
 
-  static Color forWorkout(String name) {
-    final canonical = name.trim().toLowerCase();
-    final index = switch (canonical) {
-      'lower b' => 0,
-      'especialização' => 1,
-      'upper a' => 2,
-      'lower a' => 3,
-      'upper b' => 4,
-      _ => null,
-    };
-    return index == null ? forKey(name) : colors[index];
-  }
+  static Color forWorkout(String name) => forKey(name.trim().toLowerCase());
 }

@@ -6,12 +6,13 @@ import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_brand_mark.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
+import 'package:personal_fitness_os/features/auth/presentation/screens/login_screen.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -73,6 +74,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
   bool _isLoading = false;
+  bool _isResending = false;
   String? _pendingConfirmationEmail;
 
   @override
@@ -87,6 +89,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -132,9 +135,33 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  Future<void> _resendConfirmation() async {
+    final email = _pendingConfirmationEmail;
+    if (email == null || _isResending) return;
+    setState(() => _isResending = true);
+    try {
+      await ref.read(confirmationResenderProvider)(email);
+      if (!mounted) return;
+      context.showSnackBar('Reenviamos o link de confirmação para $email.');
+    } catch (e, st) {
+      if (!mounted) return;
+      context.showSnackBar(
+        userFacingMessage(
+          e,
+          stackTrace: st,
+          context: 'RegisterScreen._resendConfirmation',
+        ),
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isResending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final radius = context.appRadius;
     final spacing = context.appSpacing;
 
     return Scaffold(
@@ -153,14 +180,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           child: LiftrWordmark(),
                         ),
                         AppSpacing.verticalGap24,
-                        AppCard(
+                        Container(
                           padding: EdgeInsets.all(spacing.space20),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(radius.xl),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
                                 'Confirme seu e-mail',
-                                style: context.textTheme.titleLarge,
+                                style: context.textTheme.displaySmall,
                               ),
                               AppSpacing.verticalGap8,
                               Text(
@@ -173,6 +204,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               AppButton.primary(
                                 label: 'Ir para o login',
                                 onPressed: () => context.go('/login'),
+                              ),
+                              AppSpacing.verticalGap8,
+                              Center(
+                                child: AppButton.text(
+                                  label: _isResending
+                                      ? 'Reenviando...'
+                                      : 'Reenviar confirmação',
+                                  onPressed: _isResending
+                                      ? null
+                                      : _resendConfirmation,
+                                ),
                               ),
                             ],
                           ),
@@ -188,14 +230,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             alignment: Alignment.centerLeft,
                             child: LiftrWordmark(),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 18),
+                          Text(
+                            'Criar conta',
+                            style: context.textTheme.displaySmall,
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             'Configure seu perfil em menos de 2 minutos.',
                             style: context.textTheme.bodyLarge?.copyWith(
                               color: colors.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 28),
                           AutofillGroup(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,29 +313,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             isLoading: _isLoading,
                             onPressed: _submit,
                           ),
-                          const SizedBox(height: 16),
-                          Center(
-                            child: TextButton(
-                              onPressed: () => context.go('/login'),
-                              child: Text.rich(
-                                TextSpan(
-                                  text: 'Já tem conta? ',
-                                  style: context.textTheme.bodyMedium?.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text: 'Entrar',
-                                      style: context.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: colors.textPrimary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
+                          const SizedBox(height: 12),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                'Já tem conta?',
+                                style: context.textTheme.bodyMedium?.copyWith(
+                                  color: colors.textSecondary,
                                 ),
                               ),
-                            ),
+                              AppButton.text(
+                                label: 'Entrar',
+                                onPressed: _isLoading
+                                    ? null
+                                    : () => context.go('/login'),
+                              ),
+                            ],
                           ),
                         ],
                       ),

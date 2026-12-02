@@ -13,9 +13,10 @@ import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/empty_state_widget.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
@@ -74,7 +75,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
           'Corrija os valores antes de continuar ou descarte as alterações não salvas.',
       confirmLabel: 'Descartar',
       cancelLabel: 'Corrigir',
-      icon: Icons.warning_amber_rounded,
+      liftrIcon: LiftrIconName.info,
     );
 
     if (!mounted) return false;
@@ -295,7 +296,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
       message: 'As séries registradas nesta sessão serão perdidas.',
       confirmLabel: 'Descartar treino',
       cancelLabel: 'Continuar treinando',
-      icon: Icons.close_rounded,
+      liftrIcon: LiftrIconName.close,
     );
 
     if (confirmed) {
@@ -459,8 +460,8 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                         minWidth: 48,
                                         minHeight: 48,
                                       ),
-                                      icon: Icon(
-                                        Icons.close_rounded,
+                                      icon: LiftrIcon(
+                                        LiftrIconName.close,
                                         color: colors.textSecondary,
                                       ),
                                     ),
@@ -533,8 +534,8 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                               child: Center(
                                                 widthFactor: 1,
                                                 child: compactHeaderAction
-                                                    ? Icon(
-                                                        Icons.check_rounded,
+                                                    ? LiftrIcon(
+                                                        LiftrIconName.check,
                                                         color: allCompleted
                                                             ? colors.background
                                                             : colors
@@ -570,7 +571,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                 progress: sessionProgress,
                                 height: 2,
                                 color: colors.primary,
-                                trackColor: colors.border,
+                                trackColor: colors.divider,
                                 borderRadius: 0,
                               ),
                             ],
@@ -583,24 +584,42 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                               ? Column(
                                   children: [
                                     Expanded(
-                                      child: EmptyStateWidget(
-                                        icon: Icons.fitness_center_rounded,
-                                        title: 'Nenhum exercício na sessão',
-                                        subtitle:
-                                            'Adicione exercícios para começar seu treino.',
-                                        actionLabel: 'Adicionar Exercício',
-                                        onAction: () => SwapExerciseSheet.show(
-                                          context,
-                                          currentExercise: null,
-                                          title: 'Adicionar exercício',
-                                          subtitle: 'Catálogo de exercícios',
-                                          closeSemanticLabel:
-                                              'Fechar seleção de exercício',
-                                          onSelect: (chosen) =>
-                                              _handleAddExercise(
-                                                session,
-                                                chosen,
+                                      child: SingleChildScrollView(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 28,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            const LiftrBlankFiche(
+                                              title:
+                                                  'Nenhum exercício na sessão',
+                                              description:
+                                                  'Adicione exercícios para começar seu treino.',
+                                            ),
+                                            const SizedBox(height: 16),
+                                            AppButton.primary(
+                                              label: 'Adicionar Exercício',
+                                              liftrIcon: LiftrIconName.plus,
+                                              onPressed: () =>
+                                                  SwapExerciseSheet.show(
+                                                context,
+                                                currentExercise: null,
+                                                title: 'Adicionar exercício',
+                                                subtitle:
+                                                    'Catálogo de exercícios',
+                                                closeSemanticLabel:
+                                                    'Fechar seleção de exercício',
+                                                onSelect: (chosen) =>
+                                                    _handleAddExercise(
+                                                      session,
+                                                      chosen,
+                                                    ),
                                               ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -673,12 +692,8 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                 );
 
                                             return ResponsiveContainer(
-                                              child: Padding(
-                                                padding: const EdgeInsets.only(
-                                                  bottom: 10,
-                                                ),
-                                                child: SessionExerciseCard(
-                                                  sessionExercise: se,
+                                              child: SessionExerciseCard(
+                                                sessionExercise: se,
                                                   isExpanded:
                                                       _expandedIndex == index,
                                                   exerciseIndex: index,
@@ -796,7 +811,6 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                     );
                                                   },
                                                 ),
-                                              ),
                                             );
                                           },
                                         ),
@@ -819,14 +833,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                           ),
                                           if (allCompleted)
                                             Material(
-                                              color: colors.surface,
+                                              color: colors.background,
                                               child: SafeArea(
                                                 top: false,
                                                 child: Container(
                                                   decoration: BoxDecoration(
                                                     border: Border(
                                                       top: BorderSide(
-                                                        color: colors.border,
+                                                        color: colors.divider,
                                                       ),
                                                     ),
                                                   ),
@@ -837,14 +851,13 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                   child: ResponsiveContainer(
                                                     child: AppButton.primary(
                                                       label: 'Finalizar treino',
-                                                      icon:
+                                                      liftrIcon:
                                                           MediaQuery.textScalerOf(
                                                                 context,
                                                               ).scale(16) >=
                                                               24
                                                           ? null
-                                                          : Icons
-                                                                .check_circle_rounded,
+                                                          : LiftrIconName.check,
                                                       onPressed: () {
                                                         HapticFeedback.lightImpact();
                                                         _openFinishModal(

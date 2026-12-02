@@ -181,16 +181,15 @@ void main() {
           greaterThanOrEqualTo(48),
         );
 
-        final selectedChip = tester.widget<FilterChip>(
-          find.ancestor(
-            of: find.text('Todos'),
-            matching: find.byType(FilterChip),
-          ),
+        final selectedChip = tester.widget<Material>(
+          find
+              .ancestor(of: find.text('Todos'), matching: find.byType(Material))
+              .first,
         );
+        final selectedLabel = tester.widget<Text>(find.text('Todos'));
         final appColors = theme.extension<AppColors>()!;
-        expect(selectedChip.selected, isTrue);
-        expect(selectedChip.selectedColor, appColors.textPrimary);
-        expect(selectedChip.labelStyle?.color, appColors.background);
+        expect(selectedChip.color, appColors.textPrimary);
+        expect(selectedLabel.style?.color, appColors.background);
       },
     );
 

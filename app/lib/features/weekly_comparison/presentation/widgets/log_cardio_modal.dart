@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
+import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -33,6 +35,9 @@ class LogCardioModal extends ConsumerStatefulWidget {
 class _LogCardioModalState extends ConsumerState<LogCardioModal> {
   String _modality = CardioLog.modalities.first;
   int _minutes = 20;
+  DateTime? _selectedDate;
+  bool _isEditingMinutes = false;
+  final TextEditingController _minutesController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
   bool _isSaving = false;
 
@@ -40,6 +45,7 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
 
   @override
   void dispose() {
+    _minutesController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -48,52 +54,68 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
     HapticFeedback.selectionClick();
     setState(() {
       _minutes = (_minutes + delta).clamp(1, 300);
+      _isEditingMinutes = false;
     });
   }
 
-  Future<void> _editMinutesDialog() async {
-    final controller = TextEditingController(text: '$_minutes');
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tempo de cardio (min)'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(suffixText: 'min'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Aplicar'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (result != null) {
-      final parsed = int.tryParse(result.trim());
-      if (parsed != null && parsed > 0) {
-        setState(() => _minutes = parsed.clamp(1, 300));
+  void _toggleInlineMinutesEdit() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_isEditingMinutes) {
+        _applyInlineMinutes();
+      } else {
+        _minutesController.text = '$_minutes';
+        _isEditingMinutes = true;
       }
-    }
+    });
   }
+
+  void _applyInlineMinutes() {
+    final parsed = int.tryParse(_minutesController.text.trim());
+    setState(() {
+      if (parsed != null && parsed > 0) {
+        _minutes = parsed.clamp(1, 300);
+      }
+      _isEditingMinutes = false;
+    });
+  }
+
+  Future<void> _pickCustomDate(DateTime now) async {
+    final base = _selectedDate ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: base.isAfter(now) ? now : base,
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now,
+    );
+    if (picked == null || !mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedDate = DateTime(picked.year, picked.month, picked.day, 12);
+    });
+  }
+
+  DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<void> _submit() async {
     if (_isSaving || _minutes <= 0) return;
+    if (_isEditingMinutes) {
+      _applyInlineMinutes();
+    }
     HapticFeedback.mediumImpact();
     setState(() => _isSaving = true);
+
+    final now = ref.read(appClockProvider)();
+    final performedAt = _selectedDate ?? now;
 
     final repo = ref.read(weeklyComparisonRepositoryProvider);
     final result = await repo.logStandaloneCardio(
       modality: _modality,
       durationSeconds: _minutes * 60,
-      performedAt: DateTime.now(),
+      performedAt: performedAt,
       notes: _notesController.text.trim().isNotEmpty
           ? _notesController.text.trim()
           : null,
@@ -125,6 +147,17 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final radius = context.appRadius;
+    final now = ref.watch(appClockProvider)();
+    final today = _dateOnly(now);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final activeDate = _selectedDate ?? now;
+    final isToday = _isSameDay(activeDate, today);
+    final isYesterday = _isSameDay(activeDate, yesterday);
+    final isCustomDate = !isToday && !isYesterday;
+
+    final customLabel = isCustomDate
+        ? '${activeDate.day.toString().padLeft(2, '0')}/${activeDate.month.toString().padLeft(2, '0')}'
+        : 'Outro dia';
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -132,6 +165,49 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
       children: [
         const LiftrSheetHeader(title: 'Registrar cardio'),
         const SizedBox(height: 16),
+        Text(
+          'Data',
+          style: context.textTheme.labelMedium?.copyWith(
+            color: colors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _DatePill(
+              label: 'Hoje',
+              selected: isToday,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedDate = null);
+              },
+            ),
+            _DatePill(
+              label: 'Ontem',
+              selected: isYesterday,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(
+                  () => _selectedDate = DateTime(
+                    yesterday.year,
+                    yesterday.month,
+                    yesterday.day,
+                    12,
+                  ),
+                );
+              },
+            ),
+            _DatePill(
+              label: customLabel,
+              selected: isCustomDate,
+              leadingIcon: LiftrIconName.calendar,
+              onTap: () => _pickCustomDate(now),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
         Text(
           'Modalidade',
           style: context.textTheme.labelMedium?.copyWith(
@@ -150,11 +226,7 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
               selected: selected,
               child: Material(
                 color: selected ? colors.textPrimary : colors.surfaceSubtle,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: selected ? colors.textPrimary : colors.border,
-                  ),
-                ),
+                shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   customBorder: const StadiumBorder(),
@@ -214,34 +286,62 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                     child: SizedBox(
                       width: 48,
                       height: 48,
-                      child: Icon(
-                        Icons.remove_rounded,
-                        color: colors.textPrimary,
+                      child: Center(
+                        child: LiftrIcon(
+                          LiftrIconName.minus,
+                          color: colors.textPrimary,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
               Expanded(
-                child: Semantics(
-                  label: 'Editar duração de cardio',
-                  button: true,
-                  child: InkWell(
-                    onTap: _editMinutesDialog,
-                    borderRadius: BorderRadius.circular(radius.small),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        formatCardioSeconds(_minutes * 60),
-                        textAlign: TextAlign.center,
-                        style: context.textTheme.displaySmall?.copyWith(
-                          color: colors.primaryLight,
-                          fontFeatures: AppTypography.tabularFeatures,
+                child: _isEditingMinutes
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: AppInput(
+                              label: 'Minutos',
+                              hint: 'Ex: 25',
+                              controller: _minutesController,
+                              usePenInk: true,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _applyInlineMinutes(),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AppButton.text(
+                            label: 'Aplicar',
+                            onPressed: _applyInlineMinutes,
+                          ),
+                        ],
+                      )
+                    : Semantics(
+                        label: 'Editar duração de cardio',
+                        button: true,
+                        child: InkWell(
+                          onTap: _toggleInlineMinutesEdit,
+                          borderRadius: BorderRadius.circular(radius.small),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                formatCardioSeconds(_minutes * 60),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: context.textTheme.displaySmall?.copyWith(
+                                  color: colors.primary,
+                                  fontFeatures: AppTypography.tabularFeatures,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
               ),
               Semantics(
                 label: 'Aumentar 5 minutos',
@@ -254,7 +354,12 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                     child: SizedBox(
                       width: 48,
                       height: 48,
-                      child: Icon(Icons.add_rounded, color: colors.textPrimary),
+                      child: Center(
+                        child: LiftrIcon(
+                          LiftrIconName.plus,
+                          color: colors.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -279,7 +384,10 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                 child: InkWell(
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    setState(() => _minutes = preset);
+                    setState(() {
+                      _minutes = preset;
+                      _isEditingMinutes = false;
+                    });
                   },
                   child: Container(
                     constraints: const BoxConstraints(
@@ -316,7 +424,7 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
         const SizedBox(height: 20),
         AppButton.primary(
           label: 'Salvar cardio',
-          icon: Icons.check_rounded,
+          liftrIcon: LiftrIconName.check,
           isLoading: _isSaving,
           onPressed: _submit,
         ),
@@ -331,7 +439,6 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius.xl)),
-        border: Border.all(color: colors.border),
       ),
       padding: EdgeInsets.fromLTRB(
         20,
@@ -340,6 +447,66 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
         MediaQuery.viewInsetsOf(context).bottom + 24,
       ),
       child: SingleChildScrollView(child: content),
+    );
+  }
+}
+
+class _DatePill extends StatelessWidget {
+  const _DatePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.leadingIcon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final LiftrIconName? leadingIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      label: label,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.textPrimary : colors.surfaceSubtle,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (leadingIcon != null) ...[
+                  LiftrIcon(
+                    leadingIcon!,
+                    size: 16,
+                    color: selected ? colors.background : colors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: context.textTheme.labelMedium?.copyWith(
+                      color: selected ? colors.background : colors.textPrimary,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

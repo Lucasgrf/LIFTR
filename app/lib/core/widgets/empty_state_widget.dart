@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   const EmptyStateWidget({
     super.key,
-    required this.icon,
+    this.icon,
+    this.liftrIcon,
     required this.title,
     required this.subtitle,
     this.actionLabel,
     this.onAction,
   });
 
-  final IconData icon;
+  final IconData? icon;
+  final LiftrIconName? liftrIcon;
   final String title;
   final String subtitle;
   final String? actionLabel;
@@ -22,7 +24,6 @@ class EmptyStateWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
     return Center(
       child: Padding(
@@ -31,21 +32,13 @@ class EmptyStateWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(radius.medium),
-                border: Border.all(color: colors.border),
-              ),
-              child: Icon(
-                icon,
-                size: 26,
-                color: colors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
+            if (liftrIcon != null) ...[
+              LiftrIcon(liftrIcon!, size: 28, color: colors.textSecondary),
+              const SizedBox(height: 12),
+            ] else if (icon != null) ...[
+              Icon(icon, size: 28, color: colors.textSecondary),
+              const SizedBox(height: 12),
+            ],
             Text(
               title,
               style: Theme.of(context).textTheme.titleLarge,
@@ -54,9 +47,9 @@ class EmptyStateWidget extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
               textAlign: TextAlign.center,
             ),
             if (actionLabel != null && onAction != null) ...[

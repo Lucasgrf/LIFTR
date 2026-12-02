@@ -72,7 +72,21 @@ class AppColors extends ThemeExtension<AppColors> {
     return Color.lerp(surface, stamp, opacity) ?? stamp;
   }
 
-  Color get stampInk => stampInkOn(background);
+  Color get stampInk =>
+      stampInkOn(background, multiply: background.computeLuminance() >= 0.2);
+
+  /// Completion stamps on colored workout fichas always use the light-ink
+  /// carimbo multiplied onto the pastel paper surface, even in dark mode.
+  Color stampInkOnCard(Color cardSurface, {double opacity = 0.9}) {
+    const cardStamp = Color(0xFFB8281F);
+    final multiplied = Color.fromARGB(
+      255,
+      (cardStamp.r * cardSurface.r * 255).round().clamp(0, 255),
+      (cardStamp.g * cardSurface.g * 255).round().clamp(0, 255),
+      (cardStamp.b * cardSurface.b * 255).round().clamp(0, 255),
+    );
+    return Color.lerp(cardSurface, multiplied, opacity) ?? multiplied;
+  }
 
   @override
   AppColors copyWith({
@@ -188,7 +202,7 @@ class AppColors extends ThemeExtension<AppColors> {
     borderFocus: Color(0xFF8FA8FF),
     divider: Color(0x24F4F5F0),
     danger: Color(0xFFFF8A7A),
-    warning: Color(0xFFF3D55B),
+    warning: Color(0xFFD8A85A),
     info: Color(0xFF8FA8FF),
   );
 
