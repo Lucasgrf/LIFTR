@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/empty_state_widget.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
+import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
+import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_card.dart';
@@ -32,8 +35,8 @@ class AddExerciseToWorkoutScreen extends ConsumerStatefulWidget {
 
   static const List<int> restOptions = [60, 90, 120, 150, 180, 240];
 
-  /// Builds the rest duration options for the dropdown, preserving any
-  /// custom [currentSeconds] value outside [restOptions] without mutating it.
+  /// Builds the rest duration options, preserving any custom [currentSeconds]
+  /// value outside [restOptions] without mutating it.
   static List<int> restDropdownValuesFor(int currentSeconds) {
     if (restOptions.contains(currentSeconds)) {
       return restOptions;
@@ -65,7 +68,7 @@ class _AddExerciseToWorkoutScreenState
   String? _selectedMuscle;
   Exercise? _selectedExercise;
 
-  // Set parameters
+  // Strength parameters
   int _warmupSetsCount = 0;
   int _workingSetsCount = 3;
   int _repsMin = 8;
@@ -73,6 +76,11 @@ class _AddExerciseToWorkoutScreenState
   int _rirMin = 1;
   int _rirMax = 2;
   int _restSeconds = AppConstants.defaultRestSeconds;
+
+  // Cardio parameters
+  int _cardioMinMinutes = 15;
+  int _cardioMaxMinutes = 25;
+
   bool _isLoading = false;
 
   @override
@@ -96,43 +104,55 @@ class _AddExerciseToWorkoutScreenState
   }
 
   Future<void> _submit() async {
-    if (_selectedExercise == null) return;
+    if (_selectedExercise == null || _isLoading) return;
 
     setState(() => _isLoading = true);
 
     final initialSets = <SetTemplate>[];
     var currentSetNumber = 1;
 
-    // Warmup sets
-    for (var i = 0; i < _warmupSetsCount; i++) {
+    if (_selectedExercise!.isCardio) {
       initialSets.add(
         SetTemplate(
           id: '',
           workoutExerciseId: '',
-          setNumber: currentSetNumber++,
-          setType: SetType.warmup,
-          targetRepsMin: 12,
-          targetRepsMax: 15,
-          restSeconds: 60,
-        ),
-      );
-    }
-
-    // Working sets
-    for (var i = 0; i < _workingSetsCount; i++) {
-      initialSets.add(
-        SetTemplate(
-          id: '',
-          workoutExerciseId: '',
-          setNumber: currentSetNumber++,
+          setNumber: 1,
           setType: SetType.working,
-          targetRepsMin: _repsMin,
-          targetRepsMax: _repsMax,
-          targetRirMin: _rirMin,
-          targetRirMax: _rirMax,
-          restSeconds: _restSeconds,
+          targetRepsMin: _cardioMinMinutes,
+          targetRepsMax: _cardioMaxMinutes,
+          restSeconds: 0,
         ),
       );
+    } else {
+      for (var i = 0; i < _warmupSetsCount; i++) {
+        initialSets.add(
+          SetTemplate(
+            id: '',
+            workoutExerciseId: '',
+            setNumber: currentSetNumber++,
+            setType: SetType.warmup,
+            targetRepsMin: 12,
+            targetRepsMax: 15,
+            restSeconds: 60,
+          ),
+        );
+      }
+
+      for (var i = 0; i < _workingSetsCount; i++) {
+        initialSets.add(
+          SetTemplate(
+            id: '',
+            workoutExerciseId: '',
+            setNumber: currentSetNumber++,
+            setType: SetType.working,
+            targetRepsMin: _repsMin,
+            targetRepsMax: _repsMax,
+            targetRirMin: _rirMin,
+            targetRirMax: _rirMax,
+            restSeconds: _restSeconds,
+          ),
+        );
+      }
     }
 
     final useCase = ref.read(addExerciseToWorkoutUseCaseProvider);
@@ -146,11 +166,17 @@ class _AddExerciseToWorkoutScreenState
     setState(() => _isLoading = false);
 
     result.fold(
-      (created) {
-        ref.invalidate(trainingPlanDetailProvider(widget.planId));
-        context.showSnackBar(
-          '"${_selectedExercise!.name}" adicionado com sucesso!',
+      (_) {
+        ref.invalidate(
+          workoutDetailProvider((
+            planId: widget.planId,
+            workoutId: widget.workoutId,
+          )),
         );
+        ref.invalidate(trainingPlanDetailProvider(widget.planId));
+        ref.invalidate(trainingPlansStateProvider);
+        ref.invalidate(dashboardDataProvider);
+        context.showSnackBar('"${_selectedExercise!.name}" adicionado.');
         context.pop();
       },
       (failure) {
@@ -165,8 +191,86 @@ class _AddExerciseToWorkoutScreenState
     );
   }
 
+  Future<void> _pickNumber({
+    required String title,
+    required int current,
+    required int min,
+    required int max,
+    required ValueChanged<int> onPicked,
+    String suffix = '',
+  }) async {
+    final colors = context.appColors;
+    await showLiftrSheet<void>(
+      context: context,
+      title: title,
+      maxHeightFactor: 0.65,
+      builder: (ctx) => LiftrListGroup(
+        children: [
+          for (var value = min; value <= max; value++)
+            Semantics(
+              selected: value == current,
+              child: LiftrListRow(
+                label: suffix.isEmpty ? '$value' : '$value $suffix',
+                showChevron: false,
+                trailing: value == current
+                    ? LiftrIcon(
+                        LiftrIconName.check,
+                        size: 20,
+                        color: colors.textPrimary,
+                      )
+                    : null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onPicked(value);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickRestSeconds() async {
+    final colors = context.appColors;
+    final options = AddExerciseToWorkoutScreen.restDropdownValuesFor(
+      _restSeconds,
+    );
+    await showLiftrSheet<void>(
+      context: context,
+      title: 'Tempo de descanso',
+      builder: (ctx) => LiftrListGroup(
+        children: [
+          for (final seconds in options)
+            Semantics(
+              selected: seconds == _restSeconds,
+              child: LiftrListRow(
+                label: AddExerciseToWorkoutScreen.formatRestOptionLabel(
+                  seconds,
+                ),
+                showChevron: false,
+                trailing: seconds == _restSeconds
+                    ? LiftrIcon(
+                        LiftrIconName.check,
+                        size: 20,
+                        color: colors.textPrimary,
+                      )
+                    : null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _restSeconds = seconds);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     if (_selectedExercise != null) {
       return _buildPrescribeSetsView();
     }
@@ -182,7 +286,7 @@ class _AddExerciseToWorkoutScreenState
     final hasActiveFilter = _searchQuery.isNotEmpty || _selectedMuscle != null;
 
     return Scaffold(
-      backgroundColor: context.appColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -193,20 +297,34 @@ class _AddExerciseToWorkoutScreenState
                 children: [
                   LiftrEditorialPageHeader(
                     title: 'Exercícios',
-                    onBack: () => context.pop(),
+                    onBack: () => context.canPop()
+                        ? context.pop()
+                        : context.go('/training'),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: AppInput(
                       hint: 'Buscar exercício por nome...',
                       controller: _searchController,
-                      prefix: Icon(
-                        Icons.search_rounded,
-                        color: context.appColors.textTertiary,
+                      prefix: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: LiftrIcon(
+                          LiftrIconName.search,
+                          size: 20,
+                          color: colors.textTertiary,
+                        ),
                       ),
                       suffix: _searchQuery.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              icon: LiftrIcon(
+                                LiftrIconName.close,
+                                size: 18,
+                                color: colors.textSecondary,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
                               tooltip: 'Limpar busca',
                               onPressed: () {
                                 _searchController.clear();
@@ -229,11 +347,10 @@ class _AddExerciseToWorkoutScreenState
                 ],
               ),
             ),
-
             Expanded(
               child: ResponsiveContainer(
                 child: filteredExercisesAsync.when(
-                  loading: () => const LoadingWidget(),
+                  loading: () => const LiftrScreenSkeleton(showHero: false),
                   error: (err, st) => ErrorStateWidget(
                     message: userFacingMessage(
                       err,
@@ -246,18 +363,28 @@ class _AddExerciseToWorkoutScreenState
                   ),
                   data: (exercises) {
                     if (exercises.isEmpty) {
-                      return EmptyStateWidget(
-                        icon: Icons.search_off_rounded,
-                        title: 'Nenhum exercício encontrado',
-                        subtitle: hasActiveFilter
-                            ? 'Tente alterar os termos de busca ou limpar os filtros.'
-                            : 'Nenhum exercício disponível no catálogo.',
-                        actionLabel: hasActiveFilter
-                            ? (_searchQuery.isNotEmpty
-                                  ? 'Limpar busca'
-                                  : 'Limpar filtros')
-                            : null,
-                        onAction: hasActiveFilter ? _clearFilters : null,
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            LiftrBlankFiche(
+                              title: 'Nenhum exercício encontrado',
+                              description: hasActiveFilter
+                                  ? 'Tente outro nome ou limpe os filtros.'
+                                  : 'Nenhum exercício disponível no catálogo.',
+                            ),
+                            if (hasActiveFilter) ...[
+                              const SizedBox(height: 16),
+                              AppButton.secondary(
+                                label: _searchQuery.isNotEmpty
+                                    ? 'Limpar busca'
+                                    : 'Limpar filtros',
+                                onPressed: _clearFilters,
+                              ),
+                            ],
+                          ],
+                        ),
                       );
                     }
 
@@ -268,10 +395,10 @@ class _AddExerciseToWorkoutScreenState
                         final exercise = exercises[index];
                         return ExerciseCard(
                           exercise: exercise,
-                          margin: const EdgeInsets.symmetric(vertical: 8),
+                          margin: EdgeInsets.zero,
                           onTap: () {
                             final recommendedRest = exercise.isCardio
-                                ? 60
+                                ? 0
                                 : RestDurationResolver.resolve(
                                     targetRepsMin: _repsMin,
                                     targetRepsMax: _repsMax,
@@ -299,7 +426,9 @@ class _AddExerciseToWorkoutScreenState
   }
 
   Widget _buildPrescribeSetsView() {
+    final colors = context.appColors;
     final exercise = _selectedExercise!;
+    final isCardio = exercise.isCardio;
 
     return PopScope(
       canPop: false,
@@ -309,7 +438,7 @@ class _AddExerciseToWorkoutScreenState
         }
       },
       child: Scaffold(
-        backgroundColor: context.appColors.background,
+        backgroundColor: colors.background,
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 40),
@@ -322,32 +451,52 @@ class _AddExerciseToWorkoutScreenState
                       title: 'Prescrever séries',
                       onBack: () => setState(() => _selectedExercise = null),
                     ),
-                    // Selected Exercise Card
                     ExerciseCard(
                       exercise: exercise,
-                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      margin: EdgeInsets.zero,
                     ),
-                    const SizedBox(height: 16),
-
-                    // Working Sets count
-                    AppCard(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 20),
+                    if (isCardio)
+                      LiftrListGroup(
+                        header: 'Duração do bloco',
                         children: [
-                          Text(
-                            'Configuração de Séries',
-                            style: context.textTheme.titleMedium?.copyWith(
-                              color: context.appColors.textPrimary,
-                              fontWeight: FontWeight.bold,
+                          LiftrListRow(
+                            label: 'Duração mínima',
+                            value: '$_cardioMinMinutes min',
+                            valueColor: colors.primary,
+                            onTap: () => _pickNumber(
+                              title: 'Duração mínima',
+                              current: _cardioMinMinutes,
+                              min: 5,
+                              max: _cardioMaxMinutes,
+                              suffix: 'min',
+                              onPicked: (v) =>
+                                  setState(() => _cardioMinMinutes = v),
                             ),
                           ),
-                          const SizedBox(height: 14),
-
-                          // Warmup sets counter
-                          _buildCounterRow(
-                            title: 'Séries de Aquecimento',
-                            subtitle: 'Não computam no volume semanal efetivo',
+                          LiftrListRow(
+                            label: 'Duração máxima',
+                            value: '$_cardioMaxMinutes min',
+                            valueColor: colors.primary,
+                            onTap: () => _pickNumber(
+                              title: 'Duração máxima',
+                              current: _cardioMaxMinutes,
+                              min: _cardioMinMinutes,
+                              max: 120,
+                              suffix: 'min',
+                              onPicked: (v) =>
+                                  setState(() => _cardioMaxMinutes = v),
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      LiftrListGroup(
+                        header: 'Configuração de séries',
+                        children: [
+                          _CounterRow(
+                            title: 'Aquecimento',
+                            subtitle: 'Não entra no volume semanal',
                             value: _warmupSetsCount,
                             onDecrement: _warmupSetsCount > 0
                                 ? () => setState(() => _warmupSetsCount--)
@@ -355,13 +504,9 @@ class _AddExerciseToWorkoutScreenState
                             onIncrement: () =>
                                 setState(() => _warmupSetsCount++),
                           ),
-                          const Divider(height: 24),
-
-                          // Working sets counter
-                          _buildCounterRow(
-                            title: 'Séries Válidas (Trabalho)',
-                            subtitle:
-                                'Séries levadas próximas até a falha (RIR 0-3)',
+                          _CounterRow(
+                            title: 'Séries válidas',
+                            subtitle: 'Séries principais de trabalho (RIR 1–2)',
                             value: _workingSetsCount,
                             onDecrement: _workingSetsCount > 1
                                 ? () => setState(() => _workingSetsCount--)
@@ -369,108 +514,46 @@ class _AddExerciseToWorkoutScreenState
                             onIncrement: () =>
                                 setState(() => _workingSetsCount++),
                           ),
-                          const Divider(height: 24),
-
-                          // Rep Range
-                          SizedBox(
-                            width: double.infinity,
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                Text(
-                                  'Faixa de Repetições',
-                                  style: context.textTheme.bodyMedium?.copyWith(
-                                    color: context.appColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _buildSmallNumberSelector(
-                                      value: _repsMin,
-                                      onChanged: (v) =>
-                                          setState(() => _repsMin = v),
-                                      min: 1,
-                                      max: _repsMax,
-                                    ),
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
-                                      child: Text('a'),
-                                    ),
-                                    _buildSmallNumberSelector(
-                                      value: _repsMax,
-                                      onChanged: (v) =>
-                                          setState(() => _repsMax = v),
-                                      min: _repsMin,
-                                      max: 50,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    const Text('reps'),
-                                  ],
-                                ),
-                              ],
+                          LiftrListRow(
+                            label: 'Repetições mínimas',
+                            value: '$_repsMin reps',
+                            valueColor: colors.primary,
+                            onTap: () => _pickNumber(
+                              title: 'Repetições mínimas',
+                              current: _repsMin,
+                              min: 1,
+                              max: _repsMax,
+                              suffix: 'reps',
+                              onPicked: (v) => setState(() => _repsMin = v),
                             ),
                           ),
-                          const Divider(height: 24),
-
-                          // Rest seconds
-                          SizedBox(
-                            width: double.infinity,
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                Text(
-                                  'Tempo de Descanso',
-                                  style: context.textTheme.bodyMedium?.copyWith(
-                                    color: context.appColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                DropdownButton<int>(
-                                  value: _restSeconds,
-                                  dropdownColor:
-                                      context.appColors.surfaceElevated,
-                                  items:
-                                      AddExerciseToWorkoutScreen.restDropdownValuesFor(
-                                            _restSeconds,
-                                          )
-                                          .map(
-                                            (v) => DropdownMenuItem<int>(
-                                              value: v,
-                                              child: Text(
-                                                AddExerciseToWorkoutScreen.formatRestOptionLabel(
-                                                  v,
-                                                ),
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                  onChanged: (v) {
-                                    if (v != null) {
-                                      setState(() => _restSeconds = v);
-                                    }
-                                  },
-                                ),
-                              ],
+                          LiftrListRow(
+                            label: 'Repetições máximas',
+                            value: '$_repsMax reps',
+                            valueColor: colors.primary,
+                            onTap: () => _pickNumber(
+                              title: 'Repetições máximas',
+                              current: _repsMax,
+                              min: _repsMin,
+                              max: 50,
+                              suffix: 'reps',
+                              onPicked: (v) => setState(() => _repsMax = v),
                             ),
+                          ),
+                          LiftrListRow(
+                            label: 'Tempo de descanso',
+                            value: AddExerciseToWorkoutScreen
+                                .formatRestOptionLabel(_restSeconds),
+                            valueColor: colors.primary,
+                            onTap: _pickRestSeconds,
                           ),
                         ],
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 32),
-
                     AppButton.primary(
-                      label: 'Confirmar e Adicionar ao Treino',
-                      icon: Icons.check_rounded,
+                      label: 'Adicionar à ficha',
+                      liftrIcon: LiftrIconName.check,
                       isLoading: _isLoading,
                       onPressed: _submit,
                     ),
@@ -483,98 +566,91 @@ class _AddExerciseToWorkoutScreenState
       ),
     );
   }
+}
 
-  Widget _buildCounterRow({
-    required String title,
-    required String subtitle,
-    required int value,
-    required VoidCallback? onDecrement,
-    required VoidCallback onIncrement,
-  }) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+class _CounterRow extends StatelessWidget {
+  const _CounterRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onDecrement,
+    required this.onIncrement,
+  });
+
+  final String title;
+  final String subtitle;
+  final int value;
+  final VoidCallback? onDecrement;
+  final VoidCallback onIncrement;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: context.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                title,
-                style: context.textTheme.bodyMedium?.copyWith(
-                  color: context.appColors.textPrimary,
-                  fontWeight: FontWeight.w600,
+              IconButton(
+                icon: LiftrIcon(
+                  LiftrIconName.minus,
+                  size: 20,
+                  color: onDecrement != null
+                      ? colors.textPrimary
+                      : colors.textDisabled,
+                ),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: 'Diminuir $title',
+                onPressed: onDecrement,
+              ),
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '$value',
+                  textAlign: TextAlign.center,
+                  style: context.textTheme.titleMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
                 ),
               ),
-              Text(
-                subtitle,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: context.appColors.textTertiary,
-                  fontSize: 11,
+              IconButton(
+                icon: LiftrIcon(
+                  LiftrIconName.plus,
+                  size: 20,
+                  color: colors.textPrimary,
                 ),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: 'Aumentar $title',
+                onPressed: onIncrement,
               ),
             ],
           ),
-        ),
-        Row(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.remove_circle_outline_rounded),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              tooltip: 'Diminuir $title',
-              onPressed: onDecrement,
-              color: context.appColors.primary,
-            ),
-            SizedBox(
-              width: 28,
-              child: Text(
-                '$value',
-                textAlign: TextAlign.center,
-                style: context.textTheme.titleMedium?.copyWith(
-                  color: context.appColors.textPrimary,
-                  fontWeight: FontWeight.bold,
-                  fontFeatures: AppTypography.tabularFeatures,
-                ),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline_rounded),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              tooltip: 'Aumentar $title',
-              onPressed: onIncrement,
-              color: context.appColors.primary,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSmallNumberSelector({
-    required int value,
-    required ValueChanged<int> onChanged,
-    required int min,
-    required int max,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: context.appColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(context.appRadius.small),
-        border: Border.all(color: context.appColors.border),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
-          value: value,
-          dropdownColor: context.appColors.surfaceElevated,
-          isDense: true,
-          items: List.generate(
-            max - min + 1,
-            (idx) =>
-                DropdownMenuItem(value: min + idx, child: Text('${min + idx}')),
-          ),
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
-        ),
+        ],
       ),
     );
   }

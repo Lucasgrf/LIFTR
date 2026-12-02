@@ -6,9 +6,11 @@ import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
+import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -109,7 +111,7 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
         ref.read(exerciseListStateProvider.notifier).refresh();
         ref.invalidate(dashboardDataProvider);
         context.showSnackBar(
-          'Programa "${savedPlan.name}" importado e ativado!',
+          'Programa "${savedPlan.name}" importado e ativado.',
         );
         Navigator.of(context).pop();
       },
@@ -133,23 +135,10 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LiftrSheetHeader(
-          title: 'Importar treino por código',
-          trailing: Semantics(
-            label: 'Fechar importação de treino',
-            button: true,
-            child: IconButton(
-              tooltip: 'Fechar importação de treino',
-              onPressed: () => Navigator.of(context).pop(),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: Icon(Icons.close_rounded, color: colors.textSecondary),
-            ),
-          ),
-        ),
+        const LiftrSheetHeader(title: 'Colar código de programa'),
         const SizedBox(height: 6),
         Text(
-          'Cole o código LIFTR-PLAN-V1:... (ou a mensagem inteira do WhatsApp) '
-          'para clonar as sessões e séries na sua conta.',
+          'Cole o código LIFTR-PLAN-V1:... ou a mensagem recebida para importar as fichas e séries na sua conta liftr.',
           style: context.textTheme.bodySmall?.copyWith(
             color: colors.textSecondary,
           ),
@@ -163,21 +152,17 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
           maxLines: 4,
           hint: 'LIFTR-PLAN-V1:...',
           style: context.textTheme.bodySmall?.copyWith(
-            color: colors.textPrimary,
+            color: colors.primary,
             fontFeatures: AppTypography.tabularFeatures,
           ),
         ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: AppButton.text(
+            label: 'Colar da área de transferência',
+            liftrIcon: LiftrIconName.copy,
             onPressed: _pasteFromClipboard,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              foregroundColor: colors.primaryLight,
-            ),
-            icon: const Icon(Icons.content_paste_rounded, size: 18),
-            label: const Text('Colar da área de transferência'),
           ),
         ),
         if (_decodeError != null) ...[
@@ -203,14 +188,13 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
                   'Prévia do programa',
                   style: context.textTheme.labelMedium?.copyWith(
                     color: colors.textSecondary,
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(preview.planName, style: context.textTheme.headlineSmall),
                 const SizedBox(height: 4),
                 Text(
-                  '${pluralize(preview.totalWorkoutsCount, 'sessão', 'sessões')} · '
+                  '${pluralize(preview.totalWorkoutsCount, 'ficha', 'fichas')} · '
                   '${pluralize(preview.totalExercisesCount, 'exercício', 'exercícios')} · '
                   '${pluralize(preview.totalWorkingSetsCount, 'série', 'séries')}',
                   style: context.textTheme.bodySmall?.copyWith(
@@ -219,25 +203,42 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (final workout in preview.workouts)
+                for (var i = 0; i < preview.workouts.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: colors.divider),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(
                       children: [
+                        Container(
+                          width: 14,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: WorkoutCardPalette.forIndex(i),
+                            borderRadius: BorderRadius.circular(3),
+                            border: Border.all(
+                              color: WorkoutCardPalette.ink.withValues(
+                                alpha: 0.15,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            workout.name,
-                            style: context.textTheme.bodyMedium,
+                            preview.workouts[i].name,
+                            style: context.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Text(
                           pluralize(
-                            workout.exercises.length,
+                            preview.workouts[i].exercises.length,
                             'exercício',
                             'exercícios',
                           ),
-                          style: context.textTheme.labelSmall?.copyWith(
+                          style: context.textTheme.bodySmall?.copyWith(
                             color: colors.textSecondary,
                             fontFeatures: AppTypography.tabularFeatures,
                           ),
@@ -245,10 +246,11 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
                       ],
                     ),
                   ),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   'Exercícios personalizados que não existirem na sua conta serão criados automaticamente.',
-                  style: context.textTheme.labelSmall?.copyWith(
+                  style: context.textTheme.bodySmall?.copyWith(
                     color: colors.textSecondary,
                   ),
                 ),
@@ -259,7 +261,7 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
         const SizedBox(height: 18),
         AppButton.primary(
           label: 'Importar e ativar treino',
-          icon: Icons.download_done_rounded,
+          liftrIcon: LiftrIconName.check,
           isLoading: _isSaving,
           onPressed: preview != null && !_isSaving ? _importAndActivate : null,
         ),
@@ -279,7 +281,6 @@ class _ImportPlanSheetState extends ConsumerState<ImportPlanSheet> {
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(radius.xl)),
-          border: Border.all(color: colors.border),
         ),
         child: SafeArea(
           top: false,

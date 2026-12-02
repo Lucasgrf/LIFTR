@@ -96,12 +96,11 @@ class TrainingPlanShareCodec {
     return '$prefix${base64UrlEncode(compressed)}';
   }
 
-  /// Builds a WhatsApp-friendly PT-BR message containing the share code.
+  /// Builds a user-voice PT-BR message containing the share code.
   static String buildShareMessage(TrainingPlan plan) {
     final code = encode(plan);
-    final sessionsCount = plan.workouts.length;
-    return 'Treino "${plan.name}" ($sessionsCount sessões) no LIFTR.\n'
-        'Abra o app → Treino → Trocar programa → Importar treino por código e cole:\n\n'
+    return 'Montei meu programa no liftr, se quiser usar: ${plan.name}.\n\n'
+        'Abra o liftr, toque em “Colar código de programa” e cole isto:\n\n'
         '$code';
   }
 
@@ -207,9 +206,9 @@ class TrainingPlanShareCodec {
 
     return GeneratedTrainingPlan(
       planName: planName,
-      splitType: '${workouts.length} sessões',
+      splitType: '${workouts.length} ${workouts.length == 1 ? 'ficha' : 'fichas'}',
       description: decodedMap['d'] as String?,
-      rationale: 'Programa importado via código de compartilhamento LIFTR.',
+      rationale: 'Programa importado via código de compartilhamento liftr.',
       workouts: workouts,
     );
   }

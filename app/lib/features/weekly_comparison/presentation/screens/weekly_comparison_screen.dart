@@ -14,12 +14,11 @@ import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
-import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/cardio_log.dart';
@@ -125,103 +124,42 @@ class WeeklyComparisonScreen extends ConsumerWidget {
                     onRefresh: refreshComparison,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(0, 10, 0, 36),
+                      padding: const EdgeInsets.fromLTRB(0, 4, 0, 36),
                       children: [
                         ResponsiveContainer(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              // 1. Week Navigator Strip
-                              AppCard(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 6,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Semantics(
-                                      label: 'Semana anterior',
-                                      button: true,
-                                      child: IconButton(
-                                        tooltip: 'Semana anterior',
-                                        onPressed: () {
-                                          HapticFeedback.selectionClick();
-                                          ref
-                                                  .read(
-                                                    weeklyComparisonOffsetProvider
-                                                        .notifier,
-                                                  )
-                                                  .state =
-                                              offset - 1;
-                                        },
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        icon: Icon(
-                                          Icons.chevron_left_rounded,
-                                          color: colors.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            _offsetTitle(offset),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: context.textTheme.titleSmall,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            formatWeekRange(current.weekStart),
-                                            style: context.textTheme.labelSmall
-                                                ?.copyWith(
-                                                  color: colors.textSecondary,
-                                                  fontFeatures: AppTypography
-                                                      .tabularFeatures,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Semantics(
-                                      label: 'Próxima semana',
-                                      button: true,
-                                      child: IconButton(
-                                        tooltip: 'Próxima semana',
-                                        onPressed: offset < 0
-                                            ? () {
-                                                HapticFeedback.selectionClick();
-                                                ref
-                                                        .read(
-                                                          weeklyComparisonOffsetProvider
-                                                              .notifier,
-                                                        )
-                                                        .state =
-                                                    offset + 1;
-                                              }
-                                            : null,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        icon: Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: offset < 0
-                                              ? colors.textPrimary
-                                              : colors.textDisabled,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              _WeekNavigatorBar(
+                                title: _offsetTitle(offset),
+                                rangeLabel: formatWeekRange(current.weekStart),
+                                canGoNext: offset < 0,
+                                onPrevious: () {
+                                  HapticFeedback.selectionClick();
+                                  ref
+                                          .read(
+                                            weeklyComparisonOffsetProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      offset - 1;
+                                },
+                                onNext: offset < 0
+                                    ? () {
+                                        HapticFeedback.selectionClick();
+                                        ref
+                                                .read(
+                                                  weeklyComparisonOffsetProvider
+                                                      .notifier,
+                                                )
+                                                .state =
+                                            offset + 1;
+                                      }
+                                    : null,
                               ),
                               const SizedBox(height: 16),
 
-                              // 2. Hero Cardio Weekly Card + 7-day Breakdown
-                              _HeroCardioCard(
+                              _HeroCardioSection(
                                 data: data,
                                 onDeleteStandalone: (log) async {
                                   final confirmed = await showLiftrConfirmDialog(
@@ -230,7 +168,7 @@ class WeeklyComparisonScreen extends ConsumerWidget {
                                     message:
                                         'Deseja remover "${log.modality}" (${formatCardioSeconds(log.durationSeconds)}) desta semana?',
                                     confirmLabel: 'Remover',
-                                    icon: Icons.delete_outline_rounded,
+                                    liftrIcon: LiftrIconName.trash,
                                     isDestructive: true,
                                   );
                                   if (!confirmed || !context.mounted) return;
@@ -262,179 +200,141 @@ class WeeklyComparisonScreen extends ConsumerWidget {
                                   );
                                 },
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 28),
 
-                              // 3. Weekly Comparison Matrix
-                              AppCard(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: Text(
-                                            'Comparação semanal',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style:
-                                                context.textTheme.titleMedium,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          flex: 2,
-                                          child: Text(
-                                            previous != null
-                                                ? 'Atual vs anterior'
-                                                : 'Baseline inicial',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.end,
-                                            style: context.textTheme.labelSmall
-                                                ?.copyWith(
-                                                  color: colors.textTertiary,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Métricas da semana',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.textTheme.titleMedium,
                                     ),
-                                    if (previous == null) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Primeira semana registrada neste período. Conforme você treinar nas próximas semanas, a comparação aparecerá aqui.',
-                                        style: context.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: colors.textSecondary,
-                                            ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 14),
-                                    _ComparisonRow(
-                                      label: 'Treinos concluídos',
-                                      currentValue:
-                                          '${current.workoutsCompleted}',
-                                      previousValue: previous != null
-                                          ? '${previous.workoutsCompleted}'
-                                          : '—',
-                                      deltaBadge: _intDeltaBadge(
-                                        data.workoutsDelta,
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 18,
-                                      color: colors.borderSubtle,
-                                    ),
-                                    _ComparisonRow(
-                                      label: 'Cardio total',
-                                      currentValue: formatCardioSeconds(
-                                        current.cardioDurationSeconds,
-                                      ),
-                                      previousValue: previous != null
-                                          ? formatCardioSeconds(
-                                              previous.cardioDurationSeconds,
-                                            )
-                                          : '—',
-                                      deltaBadge: _durationDeltaBadge(
-                                        data.cardioDeltaSeconds,
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 18,
-                                      color: colors.borderSubtle,
-                                    ),
-                                    _ComparisonRow(
-                                      label: 'Tempo de treino',
-                                      currentValue: formatCardioSeconds(
-                                        current.trainingDurationSeconds,
-                                      ),
-                                      previousValue: previous != null
-                                          ? formatCardioSeconds(
-                                              previous.trainingDurationSeconds,
-                                            )
-                                          : '—',
-                                      deltaBadge: _durationDeltaBadge(
-                                        data.trainingDurationDeltaSeconds,
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 18,
-                                      color: colors.borderSubtle,
-                                    ),
-                                    _ComparisonRow(
-                                      label: 'Séries válidas',
-                                      currentValue:
-                                          '${current.workingSetsCount}',
-                                      previousValue: previous != null
-                                          ? '${previous.workingSetsCount}'
-                                          : '—',
-                                      deltaBadge: _intDeltaBadge(
-                                        data.workingSetsDelta,
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 18,
-                                      color: colors.borderSubtle,
-                                    ),
-                                    _ComparisonRow(
-                                      label: 'Volume total',
-                                      currentValue:
-                                          '${volumeFormat.format(current.totalVolumeKg.round())} kg',
-                                      previousValue: previous != null
-                                          ? '${volumeFormat.format(previous.totalVolumeKg.round())} kg'
-                                          : '—',
-                                      deltaBadge: _volumeDeltaBadge(
-                                        data.volumeDeltaKg,
-                                        volumeFormat,
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 18,
-                                      color: colors.borderSubtle,
-                                    ),
-                                    _ComparisonRow(
-                                      label: 'RPE médio (auto)',
-                                      currentValue: current.avgRpe != null
-                                          ? current.avgRpe!
-                                                .toStringAsFixed(1)
-                                                .replaceAll('.', ',')
-                                          : '—',
-                                      previousValue: previous?.avgRpe != null
-                                          ? previous!.avgRpe!
-                                                .toStringAsFixed(1)
-                                                .replaceAll('.', ',')
-                                          : '—',
-                                      deltaBadge: _doubleDeltaBadge(
-                                        data.avgRpeDelta,
-                                        neutralOnly: true,
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 18,
-                                      color: colors.borderSubtle,
-                                    ),
-                                    _ComparisonRow(
-                                      label: 'Score de execução',
-                                      currentValue:
-                                          current.avgExecutionScore != null
-                                          ? '${current.avgExecutionScore!.round()}%'
-                                          : '—',
-                                      previousValue:
-                                          previous?.avgExecutionScore != null
-                                          ? '${previous!.avgExecutionScore!.round()}%'
-                                          : '—',
-                                      deltaBadge: _doubleDeltaBadge(
-                                        data.avgExecutionScoreDelta,
-                                        suffix: '%',
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    previous != null
+                                        ? 'Atual vs anterior'
+                                        : 'Baseline inicial',
+                                    style: context.textTheme.labelSmall
+                                        ?.copyWith(color: colors.textTertiary),
+                                  ),
+                                ],
+                              ),
+                              if (previous == null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Primeira semana registrada neste período. Conforme você treinar nas próximas semanas, a comparação aparecerá aqui.',
+                                  style: context.textTheme.bodySmall?.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'Treinos concluídos',
+                                currentValue: '${current.workoutsCompleted}',
+                                previousValue: previous != null
+                                    ? '${previous.workoutsCompleted}'
+                                    : '—',
+                                delta: _intDelta(data.workoutsDelta, colors),
+                              ),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'Cardio total',
+                                currentValue: formatCardioSeconds(
+                                  current.cardioDurationSeconds,
+                                ),
+                                previousValue: previous != null
+                                    ? formatCardioSeconds(
+                                        previous.cardioDurationSeconds,
+                                      )
+                                    : '—',
+                                delta: _durationDelta(
+                                  data.cardioDeltaSeconds,
+                                  colors,
                                 ),
                               ),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'Tempo de treino',
+                                currentValue: formatCardioSeconds(
+                                  current.trainingDurationSeconds,
+                                ),
+                                previousValue: previous != null
+                                    ? formatCardioSeconds(
+                                        previous.trainingDurationSeconds,
+                                      )
+                                    : '—',
+                                delta: _durationDelta(
+                                  data.trainingDurationDeltaSeconds,
+                                  colors,
+                                ),
+                              ),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'Séries válidas',
+                                currentValue: '${current.workingSetsCount}',
+                                previousValue: previous != null
+                                    ? '${previous.workingSetsCount}'
+                                    : '—',
+                                delta: _intDelta(data.workingSetsDelta, colors),
+                              ),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'Volume total',
+                                currentValue:
+                                    '${volumeFormat.format(current.totalVolumeKg.round())} kg',
+                                previousValue: previous != null
+                                    ? '${volumeFormat.format(previous.totalVolumeKg.round())} kg'
+                                    : '—',
+                                delta: _volumeDelta(
+                                  data.volumeDeltaKg,
+                                  volumeFormat,
+                                  colors,
+                                ),
+                              ),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'RPE médio (auto)',
+                                currentValue: current.avgRpe != null
+                                    ? current.avgRpe!
+                                          .toStringAsFixed(1)
+                                          .replaceAll('.', ',')
+                                    : '—',
+                                previousValue: previous?.avgRpe != null
+                                    ? previous!.avgRpe!
+                                          .toStringAsFixed(1)
+                                          .replaceAll('.', ',')
+                                    : '—',
+                                delta: _doubleDelta(
+                                  data.avgRpeDelta,
+                                  colors,
+                                  neutralOnly: true,
+                                ),
+                              ),
+                              Divider(height: 1, color: colors.divider),
+                              _ComparisonRow(
+                                label: 'Score de execução',
+                                currentValue: current.avgExecutionScore != null
+                                    ? '${current.avgExecutionScore!.round()}%'
+                                    : '—',
+                                previousValue:
+                                    previous?.avgExecutionScore != null
+                                    ? '${previous!.avgExecutionScore!.round()}%'
+                                    : '—',
+                                delta: _doubleDelta(
+                                  data.avgExecutionScoreDelta,
+                                  colors,
+                                  suffix: '%',
+                                ),
+                              ),
+                              Divider(height: 1, color: colors.divider),
 
                               if (data.recentWeeksHistory.isNotEmpty) ...[
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 28),
                                 _WeeklyHistorySection(
                                   snapshots: data.recentWeeksHistory,
                                 ),
@@ -456,9 +356,7 @@ class WeeklyComparisonScreen extends ConsumerWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: colors.background,
-            border: Border(
-              top: BorderSide(color: colors.borderSubtle, width: 1),
-            ),
+            border: Border(top: BorderSide(color: colors.divider, width: 1)),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -466,7 +364,7 @@ class WeeklyComparisonScreen extends ConsumerWidget {
               heightFactor: 1.0,
               child: AppButton.primary(
                 label: 'Registrar cardio',
-                icon: Icons.add_rounded,
+                liftrIcon: LiftrIconName.plus,
                 onPressed: () => LogCardioModal.show(context),
               ),
             ),
@@ -476,73 +374,174 @@ class WeeklyComparisonScreen extends ConsumerWidget {
     );
   }
 
-  static LiftrBadge? _intDeltaBadge(int? delta) {
+  static _DeltaText? _intDelta(int? delta, AppColors colors) {
     if (delta == null) return null;
-    if (delta > 0) {
-      return LiftrBadge(label: '+$delta', tone: LiftrBadgeTone.success);
-    }
-    if (delta < 0) {
-      return LiftrBadge(label: '$delta', tone: LiftrBadgeTone.warning);
-    }
-    return const LiftrBadge(label: 'Igual', tone: LiftrBadgeTone.neutral);
+    if (delta > 0) return _DeltaText('+$delta', colors.primary);
+    if (delta < 0) return _DeltaText('$delta', colors.stampInk);
+    return _DeltaText('Igual', colors.textTertiary);
   }
 
-  static LiftrBadge? _durationDeltaBadge(int? deltaSeconds) {
+  static _DeltaText? _durationDelta(int? deltaSeconds, AppColors colors) {
     if (deltaSeconds == null) return null;
     final mins = (deltaSeconds / 60).round();
     if (mins > 0) {
-      return LiftrBadge(
-        label: formatCardioDeltaSeconds(deltaSeconds),
-        tone: LiftrBadgeTone.success,
-      );
+      return _DeltaText(formatCardioDeltaSeconds(deltaSeconds), colors.primary);
     }
     if (mins < 0) {
-      return LiftrBadge(
-        label: formatCardioDeltaSeconds(deltaSeconds),
-        tone: LiftrBadgeTone.warning,
+      return _DeltaText(
+        formatCardioDeltaSeconds(deltaSeconds),
+        colors.stampInk,
       );
     }
-    return const LiftrBadge(label: 'Igual', tone: LiftrBadgeTone.neutral);
+    return _DeltaText('Igual', colors.textTertiary);
   }
 
-  static LiftrBadge? _volumeDeltaBadge(double? deltaKg, NumberFormat fmt) {
+  static _DeltaText? _volumeDelta(
+    double? deltaKg,
+    NumberFormat fmt,
+    AppColors colors,
+  ) {
     if (deltaKg == null) return null;
     final rounded = deltaKg.round();
     if (rounded > 0) {
-      return LiftrBadge(
-        label: '+${fmt.format(rounded)} kg',
-        tone: LiftrBadgeTone.success,
-      );
+      return _DeltaText('+${fmt.format(rounded)} kg', colors.primary);
     }
     if (rounded < 0) {
-      return LiftrBadge(
-        label: '${fmt.format(rounded)} kg',
-        tone: LiftrBadgeTone.warning,
-      );
+      return _DeltaText('${fmt.format(rounded)} kg', colors.stampInk);
     }
-    return const LiftrBadge(label: 'Igual', tone: LiftrBadgeTone.neutral);
+    return _DeltaText('Igual', colors.textTertiary);
   }
 
-  static LiftrBadge? _doubleDeltaBadge(
-    double? delta, {
+  static _DeltaText? _doubleDelta(
+    double? delta,
+    AppColors colors, {
     String suffix = '',
     bool neutralOnly = false,
   }) {
     if (delta == null) return null;
-    if (delta == 0) {
-      return const LiftrBadge(label: 'Igual', tone: LiftrBadgeTone.neutral);
-    }
+    if (delta == 0) return _DeltaText('Igual', colors.textTertiary);
     final sign = delta > 0 ? '+' : '';
     final formatted = delta.toStringAsFixed(1).replaceAll('.', ',');
-    final tone = neutralOnly
-        ? LiftrBadgeTone.neutral
-        : (delta > 0 ? LiftrBadgeTone.success : LiftrBadgeTone.warning);
-    return LiftrBadge(label: '$sign$formatted$suffix', tone: tone);
+    final color = neutralOnly
+        ? colors.textSecondary
+        : (delta > 0 ? colors.primary : colors.stampInk);
+    return _DeltaText('$sign$formatted$suffix', color);
   }
 }
 
-class _HeroCardioCard extends StatelessWidget {
-  const _HeroCardioCard({required this.data, required this.onDeleteStandalone});
+class _DeltaText {
+  const _DeltaText(this.label, this.color);
+
+  final String label;
+  final Color color;
+}
+
+class _WeekNavigatorBar extends StatelessWidget {
+  const _WeekNavigatorBar({
+    required this.title,
+    required this.rangeLabel,
+    required this.canGoNext,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final String title;
+  final String rangeLabel;
+  final bool canGoNext;
+  final VoidCallback onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = context.appRadius;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: colors.divider),
+          bottom: BorderSide(color: colors.divider),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Semantics(
+              label: 'Semana anterior',
+              button: true,
+              child: InkResponse(
+                onTap: onPrevious,
+                radius: 24,
+                borderRadius: BorderRadius.circular(radius.full),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: LiftrIcon(
+                      LiftrIconName.back,
+                      size: 18,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    rangeLabel,
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.textSecondary,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Semantics(
+              label: 'Próxima semana',
+              button: true,
+              enabled: canGoNext,
+              child: InkResponse(
+                onTap: onNext,
+                radius: 24,
+                borderRadius: BorderRadius.circular(radius.full),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: LiftrIcon(
+                      LiftrIconName.chevron,
+                      size: 18,
+                      color: canGoNext
+                          ? colors.textPrimary
+                          : colors.textDisabled,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroCardioSection extends StatelessWidget {
+  const _HeroCardioSection({
+    required this.data,
+    required this.onDeleteStandalone,
+  });
 
   final WeeklyComparisonData data;
   final Future<void> Function(CardioLog log) onDeleteStandalone;
@@ -580,58 +579,59 @@ class _HeroCardioCard extends StatelessWidget {
       (m, d) => math.max(m, d.totalMinutes),
     );
 
-    final LiftrBadge deltaBadge;
+    final String deltaLabel;
+    final Color deltaColor;
     if (deltaSec == null) {
-      deltaBadge = const LiftrBadge(
-        label: 'Primeira semana',
-        tone: LiftrBadgeTone.neutral,
-      );
+      deltaLabel = 'Primeira semana';
+      deltaColor = colors.textSecondary;
     } else if ((deltaSec / 60).round() > 0) {
-      deltaBadge = LiftrBadge(
-        label: '${formatCardioDeltaSeconds(deltaSec)} vs ant.',
-        tone: LiftrBadgeTone.success,
-      );
+      deltaLabel = '${formatCardioDeltaSeconds(deltaSec)} vs anterior';
+      deltaColor = colors.primary;
     } else if ((deltaSec / 60).round() < 0) {
-      deltaBadge = LiftrBadge(
-        label: '${formatCardioDeltaSeconds(deltaSec)} vs ant.',
-        tone: LiftrBadgeTone.warning,
-      );
+      deltaLabel = '${formatCardioDeltaSeconds(deltaSec)} vs anterior';
+      deltaColor = colors.stampInk;
     } else {
-      deltaBadge = const LiftrBadge(
-        label: 'Igual à anterior',
-        tone: LiftrBadgeTone.neutral,
-      );
+      deltaLabel = 'Igual à anterior';
+      deltaColor = colors.textSecondary;
     }
 
-    return AppCard(
-      borderRadius: radius.xl,
-      borderColor: colors.primary.withValues(alpha: 0.38),
-      padding: const EdgeInsets.all(16),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(radius.xl),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
+          Row(
             children: [
-              Text(
-                'Cardio na semana',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.labelMedium?.copyWith(
-                  color: colors.textSecondary,
+              Expanded(
+                child: Text(
+                  'Cardio na semana',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.labelMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
-              deltaBadge,
+              const SizedBox(width: 8),
+              Text(
+                deltaLabel,
+                style: context.textTheme.labelSmall?.copyWith(
+                  color: deltaColor,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppTypography.tabularFeatures,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             formatCardioSeconds(current.cardioDurationSeconds),
             style: context.textTheme.displayMedium?.copyWith(
-              color: colors.primaryLight,
+              color: colors.primary,
               fontFeatures: AppTypography.tabularFeatures,
             ),
           ),
@@ -688,7 +688,7 @@ class _HeroCardioCard extends StatelessWidget {
                                   maxLines: 1,
                                   softWrap: false,
                                   style: context.textTheme.labelSmall?.copyWith(
-                                    color: colors.primaryLight,
+                                    color: colors.primary,
                                     fontFeatures: AppTypography.tabularFeatures,
                                   ),
                                 ),
@@ -699,7 +699,7 @@ class _HeroCardioCard extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: mins > 0
                                         ? colors.primary
-                                        : colors.surfaceElevated,
+                                        : colors.divider,
                                     borderRadius: BorderRadius.circular(
                                       radius.xs,
                                     ),
@@ -728,8 +728,8 @@ class _HeroCardioCard extends StatelessWidget {
             },
           ),
           if (data.currentWeekStandaloneCardio.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Divider(height: 1, color: colors.borderSubtle),
+            const SizedBox(height: 16),
+            Divider(height: 1, color: colors.divider),
             const SizedBox(height: 12),
             Text(
               'Cardios avulsos',
@@ -737,7 +737,7 @@ class _HeroCardioCard extends StatelessWidget {
                 color: colors.textSecondary,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             ...data.currentWeekStandaloneCardio.map((log) {
               final day = log.performedAt.day.toString().padLeft(2, '0');
               final month = log.performedAt.month.toString().padLeft(2, '0');
@@ -745,10 +745,10 @@ class _HeroCardioCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.directions_run_rounded,
+                    LiftrIcon(
+                      LiftrIconName.timer,
                       size: 16,
-                      color: colors.primaryLight,
+                      color: colors.primary,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -780,24 +780,26 @@ class _HeroCardioCard extends StatelessWidget {
                     Text(
                       formatCardioSeconds(log.durationSeconds),
                       style: context.textTheme.labelMedium?.copyWith(
-                        color: colors.primaryLight,
+                        color: colors.primary,
                         fontFeatures: AppTypography.tabularFeatures,
                       ),
                     ),
                     Semantics(
                       label: 'Remover cardio ${log.modality}',
                       button: true,
-                      child: IconButton(
-                        tooltip: 'Remover cardio ${log.modality}',
-                        onPressed: () => onDeleteStandalone(log),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        icon: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: colors.textTertiary,
+                      child: InkResponse(
+                        onTap: () => onDeleteStandalone(log),
+                        radius: 24,
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: LiftrIcon(
+                              LiftrIconName.trash,
+                              size: 18,
+                              color: colors.textTertiary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -817,69 +819,82 @@ class _ComparisonRow extends StatelessWidget {
     required this.label,
     required this.currentValue,
     required this.previousValue,
-    this.deltaBadge,
+    this.delta,
   });
 
   final String label;
   final String currentValue;
   final String previousValue;
-  final LiftrBadge? deltaBadge;
+  final _DeltaText? delta;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          flex: 5,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Ant.: $previousValue',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: colors.textTertiary,
-                  fontFeatures: AppTypography.tabularFeatures,
+                const SizedBox(height: 2),
+                Text(
+                  'Anterior: $previousValue',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.labelSmall?.copyWith(
+                    color: colors.textTertiary,
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          flex: 4,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                currentValue,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: context.textTheme.titleSmall?.copyWith(
-                  fontFeatures: AppTypography.tabularFeatures,
-                ),
-              ),
-              if (deltaBadge != null) ...[
-                const SizedBox(height: 4),
-                deltaBadge!,
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  currentValue,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: context.textTheme.titleSmall?.copyWith(
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
+                ),
+                if (delta != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    delta!.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: delta!.color,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -892,41 +907,34 @@ class _WeeklyHistorySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(radius.large),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Evolução semanal',
-                  style: context.textTheme.titleMedium,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Evolução semanal',
+                style: context.textTheme.titleMedium,
               ),
-              Text(
-                'Histórico',
-                style: context.textTheme.labelMedium?.copyWith(
-                  color: colors.textSecondary,
-                ),
+            ),
+            Text(
+              'Histórico',
+              style: context.textTheme.labelSmall?.copyWith(
+                color: colors.textTertiary,
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < snapshots.length; i++) ...[
-            if (i > 0) Divider(height: 16, color: colors.borderSubtle),
-            _HistoryWeekRow(snapshot: snapshots[i]),
+            ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Divider(height: 1, color: colors.divider),
+        for (var i = 0; i < snapshots.length; i++) ...[
+          if (i > 0) Divider(height: 1, color: colors.divider),
+          _HistoryWeekRow(snapshot: snapshots[i]),
         ],
-      ),
+        Divider(height: 1, color: colors.divider),
+      ],
     );
   }
 }
@@ -939,55 +947,54 @@ class _HistoryWeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                formatWeekRange(snapshot.weekStart),
-                style: context.textTheme.titleSmall?.copyWith(
-                  fontFeatures: AppTypography.tabularFeatures,
+    final parts = <String>[];
+    if (snapshot.avgExecutionScore != null) {
+      parts.add('${snapshot.avgExecutionScore!.round()}%');
+    }
+    if (snapshot.avgRpe != null) {
+      parts.add('RPE ${snapshot.avgRpe!.toStringAsFixed(1).replaceAll('.', ',')}');
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formatWeekRange(snapshot.weekStart),
+                  style: context.textTheme.titleSmall?.copyWith(
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${pluralize(snapshot.workoutsCompleted, 'treino', 'treinos')} · ${formatCardioSeconds(snapshot.cardioDurationSeconds)} cardio',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: colors.textSecondary,
-                  fontFeatures: AppTypography.tabularFeatures,
+                const SizedBox(height: 2),
+                Text(
+                  '${pluralize(snapshot.workoutsCompleted, 'treino', 'treinos')} · ${formatCardioSeconds(snapshot.cardioDurationSeconds)} cardio',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.labelSmall?.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            alignment: WrapAlignment.end,
-            children: [
-              if (snapshot.avgExecutionScore != null)
-                LiftrBadge(
-                  label: '${snapshot.avgExecutionScore!.round()}%',
-                  tone: snapshot.avgExecutionScore! >= 85
-                      ? LiftrBadgeTone.success
-                      : LiftrBadgeTone.neutral,
-                ),
-              if (snapshot.avgRpe != null)
-                LiftrBadge(
-                  label:
-                      'RPE ${snapshot.avgRpe!.toStringAsFixed(1).replaceAll('.', ',')}',
-                  tone: LiftrBadgeTone.brand,
-                ),
-            ],
-          ),
-        ),
-      ],
+          if (parts.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text(
+              parts.join(' · '),
+              style: context.textTheme.labelMedium?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppTypography.tabularFeatures,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

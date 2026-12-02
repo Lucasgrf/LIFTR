@@ -6,6 +6,7 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
@@ -53,22 +54,12 @@ class ExportPlanSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LiftrSheetHeader(
-          eyebrow: 'Compartilhar programa',
+          subtitle: 'Compartilhar programa',
           title: plan.name,
-          trailing: Semantics(
-            label: 'Fechar compartilhamento',
-            button: true,
-            child: IconButton(
-              tooltip: 'Fechar compartilhamento',
-              onPressed: () => Navigator.of(context).pop(),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: Icon(Icons.close_rounded, color: colors.textSecondary),
-            ),
-          ),
         ),
         const SizedBox(height: 10),
         Text(
-          '${pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões')} · '
+          '${pluralize(plan.totalWorkoutsCount, 'ficha', 'fichas')} · '
           '${pluralize(totalExercises, 'exercício', 'exercícios')} · '
           '${plan.totalWeeklySetsCount} ${plan.totalWeeklySetsCount == 1 ? 'série/semana' : 'séries/semana'}',
           style: context.textTheme.bodySmall?.copyWith(
@@ -78,9 +69,7 @@ class ExportPlanSheet extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          'Envie este código para outra conta LIFTR (ex: seu irmão ou amigo). '
-          'Todas as sessões, séries, faixas de repetições, descansos e exercícios '
-          'personalizados serão recriados automaticamente.',
+          'Envie este código para outra conta liftr. Todas as fichas, séries, faixas de repetições, descansos e exercícios personalizados serão recriados automaticamente.',
           style: context.textTheme.bodySmall?.copyWith(
             color: colors.textSecondary,
           ),
@@ -110,7 +99,7 @@ class ExportPlanSheet extends StatelessWidget {
                     shareCode,
                     key: const Key('export_plan_code_text'),
                     style: context.textTheme.bodySmall?.copyWith(
-                      color: colors.primaryLight,
+                      color: colors.primary,
                       fontFeatures: AppTypography.tabularFeatures,
                     ),
                   ),
@@ -122,21 +111,21 @@ class ExportPlanSheet extends StatelessWidget {
         const SizedBox(height: 18),
         AppButton.primary(
           label: 'Copiar mensagem para WhatsApp',
-          icon: Icons.chat_bubble_outline_rounded,
+          liftrIcon: LiftrIconName.message,
           onPressed: () => _copyToClipboard(
             context,
             text: shareMessage,
-            feedback: 'Mensagem com código copiada! Cole no WhatsApp.',
+            feedback: 'Mensagem com código copiada.',
           ),
         ),
         const SizedBox(height: 10),
         AppButton.secondary(
           label: 'Copiar apenas o código',
-          icon: Icons.copy_rounded,
+          liftrIcon: LiftrIconName.copy,
           onPressed: () => _copyToClipboard(
             context,
             text: shareCode,
-            feedback: 'Código do treino copiado!',
+            feedback: 'Código do treino copiado.',
           ),
         ),
       ],
@@ -153,7 +142,6 @@ class ExportPlanSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius.xl)),
-        border: Border.all(color: colors.border),
       ),
       child: SafeArea(
         top: false,

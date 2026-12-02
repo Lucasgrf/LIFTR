@@ -7,17 +7,17 @@ import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_motion.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
-import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
-import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
+import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
-import 'package:personal_fitness_os/core/widgets/app_card.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_badge.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_brand_mark.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
@@ -68,8 +68,6 @@ class _AiWorkoutGeneratorScreenState
   // Generation & persistence state
   bool _isGenerating = false;
   bool _isApplying = false;
-  int _generationPercent = 0;
-  Timer? _progressTimer;
   String? _errorMessage;
   GeneratedTrainingPlan? _generatedPlan;
 
@@ -93,7 +91,6 @@ class _AiWorkoutGeneratorScreenState
 
   @override
   void dispose() {
-    _progressTimer?.cancel();
     _restrictionsController.dispose();
     super.dispose();
   }
@@ -147,64 +144,29 @@ class _AiWorkoutGeneratorScreenState
     );
   }
 
-  void _startProgressTicker() {
-    _progressTimer?.cancel();
-    _progressTimer = Timer.periodic(context.appMotion.standard, (timer) {
-      if (!mounted || !_isGenerating) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        if (_generationPercent < 30) {
-          _generationPercent += 5;
-        } else if (_generationPercent < 70) {
-          _generationPercent += 4;
-        } else if (_generationPercent < 92) {
-          _generationPercent += 2;
-        }
-      });
-    });
-  }
-
   Future<void> _generatePlan() async {
     if (_isGenerating) return;
     HapticFeedback.mediumImpact();
     setState(() {
       _isGenerating = true;
-      _generationPercent = 6;
       _errorMessage = null;
     });
-    _startProgressTicker();
 
     try {
       final remote = ref.read(aiWorkoutRemoteDataSourceProvider);
       final plan = await remote.generatePlan(_buildRequest());
-      _progressTimer?.cancel();
       if (!mounted) return;
-      final completionDelay = context.appMotion.resolve(
-        context,
-        context.appMotion.fast,
-      );
-      setState(() {
-        _generationPercent = 100;
-      });
-      if (completionDelay > Duration.zero) {
-        await Future<void>.delayed(completionDelay);
-        if (!mounted) return;
-      }
       setState(() {
         _generatedPlan = plan;
         _isGenerating = false;
       });
     } on AiWorkoutException catch (e) {
-      _progressTimer?.cancel();
       if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
         _isGenerating = false;
       });
     } catch (e, st) {
-      _progressTimer?.cancel();
       if (!mounted) return;
       setState(() {
         _errorMessage = userFacingMessage(
@@ -236,7 +198,7 @@ class _AiWorkoutGeneratorScreenState
         ref.read(trainingPlansStateProvider.notifier).refresh();
         ref.read(exerciseListStateProvider.notifier).refresh();
         ref.invalidate(dashboardDataProvider);
-        context.showSnackBar('Programa "${saved.name}" criado e ativado!');
+        context.showSnackBar('Programa "${saved.name}" criado e ativado.');
         context.go('/training');
       },
       (failure) {
@@ -266,25 +228,20 @@ class _AiWorkoutGeneratorScreenState
       body: SafeArea(
         child: Column(
           children: [
-            // Top Chrome Bar
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
               child: Row(
                 children: [
-                  Semantics(
-                    label: 'Voltar',
-                    button: true,
-                    child: IconButton(
-                      tooltip: 'Voltar',
-                      onPressed: _handleBack,
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: Icon(
-                        Icons.arrow_back_rounded,
-                        color: colors.textPrimary,
-                      ),
+                  IconButton(
+                    tooltip: 'Voltar',
+                    onPressed: _handleBack,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: LiftrIcon(
+                      LiftrIconName.back,
+                      color: colors.textPrimary,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -293,9 +250,10 @@ class _AiWorkoutGeneratorScreenState
                         ? LiftrProgressBar(
                             progress: (_step + 1) / _totalSteps,
                             height: 4,
+                            color: colors.textPrimary,
                           )
                         : Text(
-                            'Treino personalizado com IA',
+                            'Montar programa com IA',
                             style: context.textTheme.labelMedium?.copyWith(
                               color: colors.textSecondary,
                             ),
@@ -321,8 +279,6 @@ class _AiWorkoutGeneratorScreenState
                 ],
               ),
             ),
-
-            // Body
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -331,19 +287,17 @@ class _AiWorkoutGeneratorScreenState
                 ),
               ),
             ),
-
-            // Sticky Bottom CTA
             if (showWizard)
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: ResponsiveContainer(
                   padding: EdgeInsets.zero,
                   child: AppButton.primary(
                     label: _step == _totalSteps - 1
                         ? 'Gerar treino com IA'
                         : 'Continuar',
-                    icon: _step == _totalSteps - 1
-                        ? Icons.auto_awesome_rounded
+                    liftrIcon: _step == _totalSteps - 1
+                        ? LiftrIconName.check
                         : null,
                     onPressed: _nextStep,
                   ),
@@ -351,10 +305,10 @@ class _AiWorkoutGeneratorScreenState
               )
             else if (_generatedPlan != null)
               Container(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 decoration: BoxDecoration(
-                  color: colors.surface,
-                  border: Border(top: BorderSide(color: colors.border)),
+                  color: colors.background,
+                  border: Border(top: BorderSide(color: colors.divider)),
                 ),
                 child: ResponsiveContainer(
                   padding: EdgeInsets.zero,
@@ -363,35 +317,27 @@ class _AiWorkoutGeneratorScreenState
                     children: [
                       AppButton.primary(
                         label: 'Aplicar este treino',
-                        icon: Icons.check_rounded,
+                        liftrIcon: LiftrIconName.check,
                         isLoading: _isApplying,
                         onPressed: _isApplying ? null : _applyGeneratedPlan,
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         alignment: WrapAlignment.center,
-                        spacing: 12,
+                        spacing: 16,
                         runSpacing: 4,
                         children: [
-                          TextButton.icon(
+                          AppButton.text(
+                            label: 'Gerar outra opção',
+                            liftrIcon: LiftrIconName.refresh,
                             onPressed: _isApplying ? null : _generatePlan,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 44),
-                              foregroundColor: colors.textPrimary,
-                            ),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('Gerar outra opção'),
                           ),
-                          TextButton.icon(
+                          AppButton.text(
+                            label: 'Ajustar respostas',
+                            liftrIcon: LiftrIconName.edit,
                             onPressed: _isApplying
                                 ? null
                                 : () => setState(() => _generatedPlan = null),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 44),
-                              foregroundColor: colors.textSecondary,
-                            ),
-                            icon: const Icon(Icons.tune_rounded, size: 18),
-                            label: const Text('Ajustar respostas'),
                           ),
                         ],
                       ),
@@ -439,23 +385,28 @@ class _AiWorkoutGeneratorScreenState
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.surfaceSubtle,
         borderRadius: BorderRadius.circular(radius.large),
-        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.wifi_off_rounded, size: 36, color: colors.warning),
+          Center(
+            child: LiftrIcon(
+              LiftrIconName.wifiOff,
+              size: 32,
+              color: colors.textSecondary,
+            ),
+          ),
           const SizedBox(height: 12),
           Text(
-            'Você está sem conexão com a internet',
-            style: context.textTheme.titleMedium,
+            'Sem internet no momento',
+            style: context.textTheme.titleLarge,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Text(
-            'A criação de treino com IA precisa de acesso à rede para montar e personalizar a sua ficha.',
+            'A criação de treino com IA precisa de conexão para montar e personalizar suas fichas.',
             style: context.textTheme.bodyMedium?.copyWith(
               color: colors.textSecondary,
             ),
@@ -477,8 +428,8 @@ class _AiWorkoutGeneratorScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: context.textTheme.headlineMedium),
-        const SizedBox(height: 6),
+        Text(title, style: context.textTheme.displaySmall),
+        const SizedBox(height: 8),
         Text(
           subtitle,
           style: context.textTheme.bodyMedium?.copyWith(
@@ -500,19 +451,19 @@ class _AiWorkoutGeneratorScreenState
           subtitle:
               'Calibramos volume de séries, faixas de repetições e intervalos para o seu objetivo.',
         ),
-        ...AiWorkoutGoal.values.map(
-          (g) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _StudyOptionCard(
-              title: g.label,
-              subtitle: g.subtitle,
-              selected: _goal == g,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _goal = g);
-              },
-            ),
-          ),
+        LiftrListGroup(
+          children: [
+            for (final g in AiWorkoutGoal.values)
+              _RuledOptionRow(
+                title: g.label,
+                subtitle: g.subtitle,
+                selected: _goal == g,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _goal = g);
+                },
+              ),
+          ],
         ),
       ],
     );
@@ -536,21 +487,21 @@ class _AiWorkoutGeneratorScreenState
           ),
         ),
         const SizedBox(height: 8),
-        ...AiWorkoutExperience.values.map(
-          (exp) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _StudyOptionCard(
-              title: exp.label,
-              subtitle: exp.subtitle,
-              selected: _experience == exp,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _experience = exp);
-              },
-            ),
-          ),
+        LiftrListGroup(
+          children: [
+            for (final exp in AiWorkoutExperience.values)
+              _RuledOptionRow(
+                title: exp.label,
+                subtitle: exp.subtitle,
+                selected: _experience == exp,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _experience = exp);
+                },
+              ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         Text(
           'Estrutura disponível',
           style: context.textTheme.labelMedium?.copyWith(
@@ -558,19 +509,19 @@ class _AiWorkoutGeneratorScreenState
           ),
         ),
         const SizedBox(height: 8),
-        ...AiEquipmentAccess.values.map(
-          (eq) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _StudyOptionCard(
-              title: eq.label,
-              subtitle: eq.subtitle,
-              selected: _equipmentAccess == eq,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _equipmentAccess = eq);
-              },
-            ),
-          ),
+        LiftrListGroup(
+          children: [
+            for (final eq in AiEquipmentAccess.values)
+              _RuledOptionRow(
+                title: eq.label,
+                subtitle: eq.subtitle,
+                selected: _equipmentAccess == eq,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _equipmentAccess = eq);
+                },
+              ),
+          ],
         ),
       ],
     );
@@ -578,7 +529,6 @@ class _AiWorkoutGeneratorScreenState
 
   Widget _buildScheduleAndSplitStep(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
     final splitsForDays = SplitPresets.forDays(_daysPerWeek);
 
     return Column(
@@ -588,7 +538,7 @@ class _AiWorkoutGeneratorScreenState
           context,
           title: 'Frequência, duração e divisão',
           subtitle:
-              'Escolha quantos dias você treina e se prefere alguma divisão específica (ABC, ABCD, Upper/Lower, etc.).',
+              'Escolha quantos dias você treina e se prefere alguma divisão específica.',
         ),
         Text(
           'Dias por semana',
@@ -597,56 +547,20 @@ class _AiWorkoutGeneratorScreenState
           ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [2, 3, 4, 5, 6].asMap().entries.map((entry) {
-            final idx = entry.key;
-            final days = entry.value;
-            final isSelected = _daysPerWeek == days;
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(left: idx == 0 ? 0 : 6),
-                child: Semantics(
-                  label: '$days dias por semana',
-                  selected: isSelected,
-                  button: true,
-                  child: Material(
-                    color: isSelected
-                        ? colors.textPrimary
-                        : colors.surfaceElevated,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.medium),
-                      side: BorderSide(
-                        color: isSelected ? colors.textPrimary : colors.border,
-                        width: 1.5,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() {
-                          _daysPerWeek = days;
-                          _preferredSplit = null;
-                        });
-                      },
-                      child: SizedBox(
-                        height: 48,
-                        child: Center(
-                          child: Text(
-                            '$days',
-                            style: context.textTheme.titleLarge?.copyWith(
-                              color: isSelected
-                                  ? colors.background
-                                  : colors.textPrimary,
-                              fontFeatures: AppTypography.tabularFeatures,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [2, 3, 4, 5, 6].map((days) {
+            return _V3PillChip(
+              label: '$days dias',
+              selected: _daysPerWeek == days,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _daysPerWeek = days;
+                  _preferredSplit = null;
+                });
+              },
             );
           }).toList(),
         ),
@@ -662,10 +576,9 @@ class _AiWorkoutGeneratorScreenState
           spacing: 8,
           runSpacing: 8,
           children: [40, 50, 60, 75, 90].map((mins) {
-            final selected = _sessionMinutes == mins;
-            return _SelectableChip(
+            return _V3PillChip(
               label: '$mins min',
-              selected: selected,
+              selected: _sessionMinutes == mins,
               onTap: () {
                 HapticFeedback.selectionClick();
                 setState(() => _sessionMinutes = mins);
@@ -681,31 +594,31 @@ class _AiWorkoutGeneratorScreenState
           ),
         ),
         const SizedBox(height: 10),
-        _StudyOptionCard(
-          title: 'Sugestão inteligente da IA',
-          subtitle:
-              'Escolher automaticamente a melhor divisão para $_daysPerWeek dias/semana',
-          selected: _preferredSplit == null,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            setState(() => _preferredSplit = null);
-          },
-        ),
-        const SizedBox(height: 10),
-        ...splitsForDays.map(
-          (preset) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _StudyOptionCard(
-              title: preset.name,
-              subtitle: preset.queueDescription,
-              badgeLabel: preset.focusTag,
-              selected: _preferredSplit == preset.name,
+        LiftrListGroup(
+          children: [
+            _RuledOptionRow(
+              title: 'Sugestão automática da IA',
+              subtitle:
+                  'Escolher a melhor divisão para $_daysPerWeek dias/semana',
+              selected: _preferredSplit == null,
               onTap: () {
                 HapticFeedback.selectionClick();
-                setState(() => _preferredSplit = preset.name);
+                setState(() => _preferredSplit = null);
               },
             ),
-          ),
+            for (final preset in splitsForDays)
+              _RuledOptionRow(
+                title: preset.name,
+                subtitle: preset.focusTag == null
+                    ? preset.queueDescription
+                    : '${preset.focusTag} · ${preset.queueDescription}',
+                selected: _preferredSplit == preset.name,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _preferredSplit = preset.name);
+                },
+              ),
+          ],
         ),
       ],
     );
@@ -713,7 +626,6 @@ class _AiWorkoutGeneratorScreenState
 
   Widget _buildFocusAndCardioStep(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -736,7 +648,7 @@ class _AiWorkoutGeneratorScreenState
           runSpacing: 8,
           children: _muscleFocusOptions.map((muscle) {
             final selected = _focusMuscles.contains(muscle);
-            return _SelectableChip(
+            return _V3PillChip(
               label: muscle,
               selected: selected,
               onTap: () {
@@ -754,96 +666,55 @@ class _AiWorkoutGeneratorScreenState
         ),
         const SizedBox(height: 24),
         Text(
-          'Cardio em tempo',
+          'Cardio',
           style: context.textTheme.labelMedium?.copyWith(
             color: colors.textSecondary,
           ),
         ),
         const SizedBox(height: 10),
-        AppCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MergeSemantics(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(radius.medium),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _includeCardio = !_includeCardio);
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Incluir cardio nas sessões',
-                                  style: context.textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Registrado em minutos para comparação semanal',
-                                  style: context.textTheme.bodySmall?.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch.adaptive(
-                            value: _includeCardio,
-                            activeTrackColor: colors.textPrimary,
-                            onChanged: (val) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _includeCardio = val);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_includeCardio) ...[
-                const SizedBox(height: 14),
-                Text(
-                  'Duração alvo por sessão',
-                  style: context.textTheme.labelMedium?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [10, 15, 20, 30, 40].map((mins) {
-                    return _SelectableChip(
-                      label: '$mins min',
-                      selected: _cardioMinutes == mins,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _cardioMinutes = mins);
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
+        LiftrListGroup(
+          children: [
+            LiftrListRow.toggle(
+              label: 'Incluir cardio nas sessões',
+              subtitle: 'Registrado em minutos para comparação semanal',
+              value: _includeCardio,
+              onChanged: (val) {
+                HapticFeedback.selectionClick();
+                setState(() => _includeCardio = val);
+              },
+            ),
+          ],
         ),
+        if (_includeCardio) ...[
+          const SizedBox(height: 14),
+          Text(
+            'Duração alvo por sessão',
+            style: context.textTheme.labelMedium?.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [10, 15, 20, 30, 40].map((mins) {
+              return _V3PillChip(
+                label: '$mins min',
+                selected: _cardioMinutes == mins,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _cardioMinutes = mins);
+                },
+              );
+            }).toList(),
+          ),
+        ],
       ],
     );
   }
 
   Widget _buildRestrictionsAndSummaryStep(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -861,157 +732,134 @@ class _AiWorkoutGeneratorScreenState
           maxLines: 4,
           hint:
               'Ex: desconforto no ombro, foco em glúteos e posterior, evitar agachamento livre...',
-          fillColor: colors.surface,
+          fillColor: colors.surfaceSubtle,
         ),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(radius.large),
-            border: Border.all(color: colors.divider),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Resumo do seu perfil',
-                style: context.textTheme.labelMedium?.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _SummaryRow(label: 'Objetivo', value: _goal.label),
-              _SummaryRow(label: 'Experiência', value: _experience.label),
-              _SummaryRow(label: 'Estrutura', value: _equipmentAccess.label),
-              _SummaryRow(
-                label: 'Rotina',
-                value: '$_daysPerWeek dias/sem · $_sessionMinutes min',
-              ),
-              _SummaryRow(
-                label: 'Divisão',
-                value: _preferredSplit ?? 'Sugestão da IA',
-              ),
-              _SummaryRow(
-                label: 'Ênfase',
-                value: _focusMuscles.isEmpty
-                    ? 'Equilibrado'
-                    : _focusMuscles.join(', '),
-              ),
-              _SummaryRow(
-                label: 'Cardio',
-                value: _includeCardio
-                    ? 'Sim ($_cardioMinutes min/sessão)'
-                    : 'Não incluir',
-              ),
-            ],
-          ),
+        LiftrListGroup(
+          header: 'Resumo do perfil',
+          children: [
+            LiftrListRow(
+              label: 'Objetivo',
+              value: _goal.label,
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Experiência',
+              value: _experience.label,
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Estrutura',
+              value: _equipmentAccess.label,
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Rotina',
+              value: '$_daysPerWeek dias/sem · $_sessionMinutes min',
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Divisão',
+              value: _preferredSplit ?? 'Sugestão da IA',
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Ênfase',
+              value: _focusMuscles.isEmpty
+                  ? 'Equilibrado'
+                  : _focusMuscles.join(', '),
+              showChevron: false,
+            ),
+            LiftrListRow(
+              label: 'Cardio',
+              value: _includeCardio
+                  ? '$_cardioMinutes min/sessão'
+                  : 'Não incluir',
+              showChevron: false,
+            ),
+          ],
         ),
       ],
     );
   }
 
-  String _generatingStageLabel(int percent) {
-    if (percent >= 100) return 'Treino pronto!';
-    if (percent > 70)
-      return 'Calibrando séries, repetições, descanso e cardio...';
-    if (percent > 30) return 'Selecionando exercícios do catálogo LIFTR...';
-    return 'Analisando seu perfil, nível e divisão ideal...';
-  }
-
   Widget _buildGeneratingState(BuildContext context) {
     final colors = context.appColors;
-    final fitnessColors = context.fitnessColors;
     final radius = context.appRadius;
-    final percent = _generationPercent.clamp(0, 100);
-    final stageLabel = _generatingStageLabel(percent);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    const stages = [
-      (threshold: 30, label: 'Perfil e divisão semanal'),
-      (threshold: 70, label: 'Seleção do catálogo LIFTR'),
-      (threshold: 95, label: 'Séries, descanso e cardio'),
+    const steps = [
+      'Perfil e divisão semanal',
+      'Seleção do catálogo liftr',
+      'Séries, descanso e cardio',
     ];
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 28),
       child: Container(
+        key: const Key('ai_generating_state'),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(radius.xl),
-          border: Border.all(color: colors.border),
+          color: colors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(radius.large),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
               children: [
+                const LiftrBrandMark(size: 32),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Montando programa com IA',
-                    style: context.textTheme.labelMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                Text(
-                  '$percent%',
-                  key: const Key('ai_generating_percent_text'),
-                  style: context.textTheme.displayMedium?.copyWith(
-                    color: colors.textPrimary,
-                    fontFeatures: AppTypography.tabularFeatures,
+                    'Montando programa',
+                    style: context.textTheme.titleLarge,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            LiftrProgressBar(
-              progress: percent / 100.0,
-              height: 6,
+            const SizedBox(height: 16),
+            LinearProgressIndicator(
+              value: disableAnimations ? 0.5 : null,
+              minHeight: 4,
+              backgroundColor: colors.divider,
               color: colors.textPrimary,
+              borderRadius: BorderRadius.circular(999),
             ),
             const SizedBox(height: 16),
-            Text(stageLabel, style: context.textTheme.titleMedium),
-            const SizedBox(height: 6),
             Text(
-              'A IA está estruturando $_daysPerWeek sessões (${_goal.label}) para o seu nível.',
-              style: context.textTheme.bodySmall?.copyWith(
+              'Estruturando ${pluralize(_daysPerWeek, 'ficha', 'fichas')} (${_goal.label}) para o seu nível.',
+              style: context.textTheme.bodyMedium?.copyWith(
                 color: colors.textSecondary,
               ),
             ),
-            const SizedBox(height: 18),
-            for (final stage in stages) ...[
+            const SizedBox(height: 16),
+            for (final step in steps)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
                   children: [
-                    Icon(
-                      percent >= stage.threshold
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      size: 16,
-                      color: percent >= stage.threshold
-                          ? fitnessColors.progressUp
-                          : colors.textTertiary,
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: colors.textSecondary,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        stage.label,
-                        style: context.textTheme.labelMedium?.copyWith(
-                          color: percent >= stage.threshold
-                              ? colors.textPrimary
-                              : colors.textTertiary,
+                        step,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: colors.textPrimary,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
           ],
         ),
       ),
@@ -1027,20 +875,15 @@ class _AiWorkoutGeneratorScreenState
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(radius.xl),
-          border: Border.all(color: colors.warning.withValues(alpha: 0.45)),
+          color: colors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(radius.large),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  color: colors.warning,
-                  size: 22,
-                ),
+                LiftrIcon(LiftrIconName.info, size: 22, color: colors.danger),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -1060,7 +903,7 @@ class _AiWorkoutGeneratorScreenState
             const SizedBox(height: 20),
             AppButton.primary(
               label: 'Tentar novamente',
-              icon: Icons.refresh_rounded,
+              liftrIcon: LiftrIconName.refresh,
               onPressed: _generatePlan,
             ),
             const SizedBox(height: 10),
@@ -1082,37 +925,22 @@ class _AiWorkoutGeneratorScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Programa recomendado',
+          'Programa sugerido',
           style: context.textTheme.labelMedium?.copyWith(
             color: colors.textSecondary,
           ),
         ),
         const SizedBox(height: 6),
-        Text(plan.planName, style: context.textTheme.headlineMedium),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            LiftrBadge(label: plan.splitType, tone: LiftrBadgeTone.neutral),
-            LiftrBadge(
-              label: pluralize(plan.totalWorkoutsCount, 'sessão', 'sessões'),
-              tone: LiftrBadgeTone.neutral,
-            ),
-            LiftrBadge(
-              label: pluralize(
-                plan.totalExercisesCount,
-                'exercício',
-                'exercícios',
-              ),
-              tone: LiftrBadgeTone.neutral,
-            ),
-            LiftrBadge(
-              label:
-                  '${plan.totalWorkingSetsCount} ${plan.totalWorkingSetsCount == 1 ? 'série/sem' : 'séries/sem'}',
-              tone: LiftrBadgeTone.neutral,
-            ),
-          ],
+        Text(plan.planName, style: context.textTheme.displaySmall),
+        const SizedBox(height: 8),
+        Text(
+          '${plan.splitType} · ${pluralize(plan.totalWorkoutsCount, 'ficha', 'fichas')} · '
+          '${pluralize(plan.totalExercisesCount, 'exercício', 'exercícios')} · '
+          '${pluralize(plan.totalWorkingSetsCount, 'série/sem', 'séries/sem')}',
+          style: context.textTheme.bodyMedium?.copyWith(
+            color: colors.textSecondary,
+            fontFeatures: AppTypography.tabularFeatures,
+          ),
         ),
         if (plan.rationale != null && plan.rationale!.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -1120,8 +948,7 @@ class _AiWorkoutGeneratorScreenState
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(radius.medium),
-              border: Border.all(color: colors.divider),
+              borderRadius: BorderRadius.circular(radius.large),
             ),
             child: Text(
               plan.rationale!,
@@ -1131,18 +958,17 @@ class _AiWorkoutGeneratorScreenState
             ),
           ),
         ],
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
         ...plan.workouts.asMap().entries.map((entry) {
           final index = entry.key;
           final workout = entry.value;
+          final cardColor = WorkoutCardPalette.forIndex(index);
+
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: AppCard(
-              variant: index == 0
-                  ? AppCardVariant.accented
-                  : AppCardVariant.raised,
-              accentColor: colors.divider,
-              padding: const EdgeInsets.all(16),
+            child: LiftrWorkoutCard(
+              color: cardColor,
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1150,58 +976,70 @@ class _AiWorkoutGeneratorScreenState
                     children: [
                       Expanded(
                         child: Text(
-                          workout.name,
-                          style: context.textTheme.titleMedium,
+                          'Ficha ${index + 1} de ${plan.workouts.length}',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: WorkoutCardPalette.ink,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         '~${workout.estimatedDurationMinutes} min',
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: colors.textSecondary,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: WorkoutCardPalette.ink,
+                          fontWeight: FontWeight.w600,
                           fontFeatures: AppTypography.tabularFeatures,
                         ),
                       ),
                     ],
                   ),
-                  AppSpacing.verticalGap12,
-                  ...workout.exercises.map((ex) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Icon(
-                            ex.isCardio
-                                ? Icons.timer_rounded
-                                : Icons.fitness_center_rounded,
-                            size: 16,
-                            color: ex.isCardio
-                                ? colors.textTertiary
-                                : colors.textTertiary,
+                  const SizedBox(height: 6),
+                  Text(
+                    workout.name,
+                    style: context.textTheme.headlineLarge?.copyWith(
+                      color: WorkoutCardPalette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < workout.exercises.length; i++)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: i == 0
+                                ? WorkoutCardPalette.ink
+                                : WorkoutCardPalette.ink.withValues(
+                                    alpha: 0.22,
+                                  ),
+                            width: i == 0 ? 2 : 1,
                           ),
-                          const SizedBox(width: 8),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
                           Expanded(
                             child: Text(
-                              ex.exerciseName,
+                              workout.exercises[i].exerciseName,
                               style: context.textTheme.bodyMedium?.copyWith(
-                                color: colors.textPrimary,
+                                color: WorkoutCardPalette.ink,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Flexible(
-                            child: LiftrBadge(
-                              label: ex.prescriptionSummary,
-                              tone: ex.isCardio
-                                  ? LiftrBadgeTone.neutral
-                                  : LiftrBadgeTone.neutral,
+                          Text(
+                            workout.exercises[i].prescriptionSummary,
+                            textAlign: TextAlign.right,
+                            style: context.textTheme.bodyMedium?.copyWith(
+                              color: WorkoutCardPalette.penInk,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: AppTypography.tabularFeatures,
                             ),
                           ),
                         ],
                       ),
-                    );
-                  }),
+                    ),
                 ],
               ),
             ),
@@ -1212,100 +1050,44 @@ class _AiWorkoutGeneratorScreenState
   }
 }
 
-class _StudyOptionCard extends StatelessWidget {
-  const _StudyOptionCard({
+class _RuledOptionRow extends StatelessWidget {
+  const _RuledOptionRow({
     required this.title,
     this.subtitle,
-    this.badgeLabel,
     required this.selected,
     required this.onTap,
   });
 
   final String title;
   final String? subtitle;
-  final String? badgeLabel;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-
     return Semantics(
       selected: selected,
       button: true,
-      child: AppCard(
+      child: LiftrListRow(
+        label: title,
+        subtitle: subtitle,
+        showChevron: false,
+        trailing: selected
+            ? LiftrIcon(
+                LiftrIconName.check,
+                size: 20,
+                color: colors.textPrimary,
+              )
+            : null,
         onTap: onTap,
-        backgroundColor: colors.surface,
-        borderColor: selected ? colors.textPrimary : colors.divider,
-        borderWidth: selected ? 1.5 : 1,
-        constraints: const BoxConstraints(minHeight: 58),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: context.textTheme.titleSmall?.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      if (badgeLabel != null)
-                        LiftrBadge(
-                          label: badgeLabel!,
-                          tone: LiftrBadgeTone.neutral,
-                        ),
-                    ],
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle!,
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? colors.textPrimary : Colors.transparent,
-                border: Border.all(
-                  color: selected ? colors.textPrimary : colors.border,
-                  width: 1.5,
-                ),
-              ),
-              child: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: colors.background,
-                    )
-                  : null,
-            ),
-          ],
-        ),
       ),
     );
   }
 }
 
-class _SelectableChip extends StatelessWidget {
-  const _SelectableChip({
+class _V3PillChip extends StatelessWidget {
+  const _V3PillChip({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -1318,76 +1100,29 @@ class _SelectableChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = context.appRadius;
 
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? colors.textPrimary : colors.surfaceElevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius.medium),
-          side: BorderSide(
-            color: selected ? colors.textPrimary : colors.border,
-          ),
-        ),
+        color: selected ? colors.textPrimary : colors.surfaceSubtle,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Text(
               label,
               style: context.textTheme.labelMedium?.copyWith(
                 color: selected ? colors.background : colors.textPrimary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 fontFeatures: AppTypography.tabularFeatures,
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              label,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 3,
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w600,
-                fontFeatures: AppTypography.tabularFeatures,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

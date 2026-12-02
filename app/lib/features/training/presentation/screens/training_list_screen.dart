@@ -229,23 +229,6 @@ class TrainingListScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 4,
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [
-                          AppButton.text(
-                            label: 'Colar código de programa',
-                            onPressed: () => ImportPlanSheet.show(context),
-                          ),
-                          AppButton.text(
-                            label: 'Montar com IA',
-                            onPressed: () =>
-                                context.push('/training/ai-generator'),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
