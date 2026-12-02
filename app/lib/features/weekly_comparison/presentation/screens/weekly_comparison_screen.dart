@@ -604,28 +604,30 @@ class _HeroCardioSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Text(
                   'Cardio na semana',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: context.textTheme.labelMedium?.copyWith(
                     color: colors.textSecondary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                deltaLabel,
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: deltaColor,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppTypography.tabularFeatures,
+                Text(
+                  deltaLabel,
+                  style: context.textTheme.labelSmall?.copyWith(
+                    color: deltaColor,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Text(

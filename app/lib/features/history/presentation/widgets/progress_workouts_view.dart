@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
@@ -15,6 +16,7 @@ import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -27,8 +29,11 @@ class ProgressWorkoutsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final historyAsync = ref.watch(historyListProvider);
-    final plans =
-        ref.watch(trainingPlansStateProvider).asData?.value ?? const [];
+    final activePlan = ref.watch(activeTrainingPlanProvider);
+    final plans = SupabaseConfig.isConfigured
+        ? (ref.watch(trainingPlansStateProvider).asData?.value ??
+            const <TrainingPlan>[])
+        : <TrainingPlan>[if (activePlan != null) activePlan];
     final colorOverrides = ref.watch(workoutCardColorsProvider);
 
     return historyAsync.when(

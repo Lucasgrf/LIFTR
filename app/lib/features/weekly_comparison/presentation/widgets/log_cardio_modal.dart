@@ -326,12 +326,17 @@ class _LogCardioModalState extends ConsumerState<LogCardioModal> {
                           borderRadius: BorderRadius.circular(radius.small),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              formatCardioSeconds(_minutes * 60),
-                              textAlign: TextAlign.center,
-                              style: context.textTheme.displaySmall?.copyWith(
-                                color: colors.primary,
-                                fontFeatures: AppTypography.tabularFeatures,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                formatCardioSeconds(_minutes * 60),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: context.textTheme.displaySmall?.copyWith(
+                                  color: colors.primary,
+                                  fontFeatures: AppTypography.tabularFeatures,
+                                ),
                               ),
                             ),
                           ),

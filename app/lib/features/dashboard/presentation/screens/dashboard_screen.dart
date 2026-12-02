@@ -1018,7 +1018,7 @@ class _QueueSheetCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final height = (74 + (textScale - 1) * 54).clamp(74.0, 96.0).toDouble();
+    final height = (74 + (textScale - 1) * 72).clamp(74.0, 128.0).toDouble();
     final step = height - 8;
     return SizedBox(
       height: height + step * (workouts.length - 1),

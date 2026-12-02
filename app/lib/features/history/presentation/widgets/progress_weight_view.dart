@@ -205,24 +205,29 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
                       if (minKg != null && maxKg != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Mín ${minKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textTertiary,
-                                  fontFeatures: AppTypography.tabularFeatures,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  'Mín ${minKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textTertiary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                'Máx ${maxKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textTertiary,
-                                  fontFeatures: AppTypography.tabularFeatures,
+                                Text(
+                                  'Máx ${maxKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textTertiary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       SizedBox(
@@ -249,42 +254,56 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            width: 14,
-                            height: 2.5,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Peso registrado',
-                            style: context.textTheme.labelSmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Container(
-                            width: 14,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: colors.textPrimary.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Faixa da meta',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.textTheme.labelSmall?.copyWith(
-                                color: colors.textSecondary,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  color: colors.primary,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Peso registrado',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: colors.textPrimary.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Faixa da meta',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

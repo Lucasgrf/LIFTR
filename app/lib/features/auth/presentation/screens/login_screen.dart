@@ -285,8 +285,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: _submit,
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
                         Text(
                           'Ainda não tem conta?',

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
@@ -16,6 +17,7 @@ import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -351,8 +353,11 @@ class _ProgressConsistencyViewState
     DateTime date,
     List<WorkoutSession> sessions,
   ) {
-    final plans =
-        ref.read(trainingPlansStateProvider).asData?.value ?? const [];
+    final activePlan = ref.read(activeTrainingPlanProvider);
+    final plans = SupabaseConfig.isConfigured
+        ? (ref.read(trainingPlansStateProvider).asData?.value ??
+            const <TrainingPlan>[])
+        : <TrainingPlan>[if (activePlan != null) activePlan];
     final overrides = ref.read(workoutCardColorsProvider);
     final rawTitle = ptBrDateFormat("EEEE, d 'de' MMMM").format(date);
     final title = _capitalize(rawTitle);

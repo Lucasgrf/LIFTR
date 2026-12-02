@@ -43,10 +43,12 @@ class LiftrEditorialPageHeader extends StatelessWidget {
                       height: 48,
                     ),
                     padding: EdgeInsets.zero,
-                    style: IconButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          context.appRadius.medium,
+                    style: ButtonStyle(
+                      shape: WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            context.appRadius.medium,
+                          ),
                         ),
                       ),
                     ),

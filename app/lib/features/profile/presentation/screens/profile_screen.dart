@@ -834,7 +834,7 @@ class _BodyDataSheetState extends ConsumerState<_BodyDataSheet> {
               ),
             ],
           ),
-          AppSpacing.verticalGap12,
+          AppSpacing.verticalGap8,
           AppInput(
             label: 'Peso (kg)',
             hint: 'Ex: 78,5',
@@ -850,39 +850,59 @@ class _BodyDataSheetState extends ConsumerState<_BodyDataSheet> {
               return null;
             },
           ),
-          AppSpacing.verticalGap12,
-          AppInput(
-            label: 'Altura (cm)',
-            hint: 'Ex: 178',
-            controller: _heightCtrl,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            textInputAction: TextInputAction.next,
-            validator: (v) {
-              final parsed = int.tryParse(v?.trim() ?? '');
-              if (parsed == null || parsed < 100 || parsed > 250) {
-                return 'Informe uma altura entre 100 e 250 cm';
+          AppSpacing.verticalGap8,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final heightField = AppInput(
+                label: 'Altura (cm)',
+                hint: 'Ex: 178',
+                controller: _heightCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                validator: (v) {
+                  final parsed = int.tryParse(v?.trim() ?? '');
+                  if (parsed == null || parsed < 100 || parsed > 250) {
+                    return 'Informe uma altura entre 100 e 250 cm';
+                  }
+                  return null;
+                },
+              );
+              final ageField = AppInput(
+                label: 'Idade (anos)',
+                hint: 'Ex: 27',
+                controller: _ageCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                validator: (v) {
+                  final parsed = int.tryParse(v?.trim() ?? '');
+                  if (parsed == null || parsed < 12 || parsed > 100) {
+                    return 'Informe uma idade entre 12 e 100 anos';
+                  }
+                  return null;
+                },
+              );
+              final stackVertically =
+                  constraints.maxWidth < 260 ||
+                  MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+              if (stackVertically) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [heightField, AppSpacing.verticalGap8, ageField],
+                );
               }
-              return null;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: heightField),
+                  const SizedBox(width: 12),
+                  Expanded(child: ageField),
+                ],
+              );
             },
           ),
-          AppSpacing.verticalGap12,
-          AppInput(
-            label: 'Idade (anos)',
-            hint: 'Ex: 27',
-            controller: _ageCtrl,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            textInputAction: TextInputAction.next,
-            validator: (v) {
-              final parsed = int.tryParse(v?.trim() ?? '');
-              if (parsed == null || parsed < 12 || parsed > 100) {
-                return 'Informe uma idade entre 12 e 100 anos';
-              }
-              return null;
-            },
-          ),
-          AppSpacing.verticalGap12,
+          AppSpacing.verticalGap8,
           AppInput(
             label: '% de gordura (opcional)',
             hint: 'Ex: 15,0',
@@ -901,7 +921,7 @@ class _BodyDataSheetState extends ConsumerState<_BodyDataSheet> {
               return null;
             },
           ),
-          AppSpacing.verticalGap20,
+          const SizedBox(height: 14),
           AppButton.primary(
             label: 'Salvar',
             isLoading: _isSaving,
