@@ -5,8 +5,8 @@ import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
-import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_exercise_preview_card.dart';
@@ -396,7 +396,7 @@ void main() {
           overrides: [
             sessionRepositoryProvider.overrideWithValue(repo),
             activeTrainingPlanProvider.overrideWithValue(null),
-            dashboardDataProvider.overrideWith((_) async => DashboardData()),
+            dashboardDataProvider.overrideWith((_) async => const DashboardData()),
             weeklyComparisonRepositoryProvider.overrideWithValue(
               _FakeWeeklyRepo(
                 WeeklyComparisonData(

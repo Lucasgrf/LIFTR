@@ -33,7 +33,7 @@ class ProgressWorkoutsView extends ConsumerWidget {
     final plans = SupabaseConfig.isConfigured
         ? (ref.watch(trainingPlansStateProvider).asData?.value ??
             const <TrainingPlan>[])
-        : <TrainingPlan>[if (activePlan != null) activePlan];
+        : <TrainingPlan>[?activePlan];
     final colorOverrides = ref.watch(workoutCardColorsProvider);
 
     return historyAsync.when(

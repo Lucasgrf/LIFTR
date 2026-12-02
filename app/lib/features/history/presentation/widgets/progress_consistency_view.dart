@@ -357,7 +357,7 @@ class _ProgressConsistencyViewState
     final plans = SupabaseConfig.isConfigured
         ? (ref.read(trainingPlansStateProvider).asData?.value ??
             const <TrainingPlan>[])
-        : <TrainingPlan>[if (activePlan != null) activePlan];
+        : <TrainingPlan>[?activePlan];
     final overrides = ref.read(workoutCardColorsProvider);
     final rawTitle = ptBrDateFormat("EEEE, d 'de' MMMM").format(date);
     final title = _capitalize(rawTitle);

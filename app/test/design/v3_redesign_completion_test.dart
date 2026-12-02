@@ -11,7 +11,6 @@ import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
-import 'package:personal_fitness_os/core/theme/theme_provider.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
@@ -530,13 +529,13 @@ void main() {
           startedAt: DateTime(2026, 11, 27, 10, 0),
           completedAt: DateTime(2026, 11, 27, 10, 50),
           status: SessionStatus.completed,
-          exercises: [
+          exercises: const [
             SessionExercise(
               id: 'se-h',
               sessionId: 'sess-honest',
               exerciseId: 'ex-squat',
               exercise: _exSquat,
-              sets: const [
+              sets: [
                 LoggedSet(
                   id: 'ls-h',
                   sessionExerciseId: 'se-h',
@@ -665,13 +664,13 @@ void main() {
           startedAt: DateTime(2026, 11, 27, 10, 0),
           completedAt: DateTime(2026, 11, 27, 10, 50),
           status: SessionStatus.completed,
-          exercises: [
+          exercises: const [
             SessionExercise(
               id: 'se-1',
               sessionId: 'sess-dark-320',
               exerciseId: 'ex-squat',
               exercise: _exSquat,
-              sets: const [
+              sets: [
                 LoggedSet(
                   id: 'ls-1',
                   sessionExerciseId: 'se-1',

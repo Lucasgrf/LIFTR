@@ -50,7 +50,6 @@ import 'package:personal_fitness_os/features/workout_session/presentation/screen
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/finish_workout_modal.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/logged_set_row.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/session_exercise_card.dart';
-import 'package:personal_fitness_os/features/workout_session/presentation/widgets/workout_mood_icon.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ToggleableTrainingRemote implements TrainingRemoteDataSource {

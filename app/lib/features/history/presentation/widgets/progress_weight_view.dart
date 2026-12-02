@@ -421,8 +421,8 @@ class _WeightGoalPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = line
       ..strokeWidth = 1;
-    canvas.drawLine(Offset(0, 40), Offset(size.width, 40), gridPaint);
-    canvas.drawLine(Offset(0, 80), Offset(size.width, 80), gridPaint);
+    canvas.drawLine(const Offset(0, 40), Offset(size.width, 40), gridPaint);
+    canvas.drawLine(const Offset(0, 80), Offset(size.width, 80), gridPaint);
 
     final Path target = switch (goal) {
       UserGoal.bulking =>

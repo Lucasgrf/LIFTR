@@ -58,13 +58,10 @@ class TrainingPlanShareCodec {
           'sc': we.setTemplates.isNotEmpty ? we.setTemplates.length : 3,
           if (firstWorking?.targetRepsMin != null)
             'rmin': firstWorking!.targetRepsMin,
-          if (firstWorking?.targetRepsMax != null)
-            'rmax': firstWorking!.targetRepsMax,
-          if (cardioDurationMin != null) 'dmin': cardioDurationMin,
-          if (firstWorking?.targetRirMin != null)
-            'imin': firstWorking!.targetRirMin,
-          if (firstWorking?.targetRirMax != null)
-            'imax': firstWorking!.targetRirMax,
+          'rmax': ?firstWorking?.targetRepsMax,
+          'dmin': ?cardioDurationMin,
+          'imin': ?firstWorking?.targetRirMin,
+          'imax': ?firstWorking?.targetRirMax,
           'rest': firstWorking?.restSeconds ??
               (isCardio ? 0 : AppConstants.defaultRestSeconds),
           if (we.notes != null && we.notes!.isNotEmpty) 'nt': we.notes,

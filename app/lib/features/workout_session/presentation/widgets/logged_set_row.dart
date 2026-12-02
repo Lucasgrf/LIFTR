@@ -961,7 +961,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
           width: 34,
           height: 34,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             color: Colors.transparent,
           ),
           child: LiftrIcon(

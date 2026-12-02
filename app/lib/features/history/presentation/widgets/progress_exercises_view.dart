@@ -474,7 +474,7 @@ class _RampPainter extends CustomPainter {
 
     // Horizontal ceiling baseline
     canvas.drawLine(
-      Offset(4, 8),
+      const Offset(4, 8),
       Offset(size.width - 8, 8),
       basePaint,
     );

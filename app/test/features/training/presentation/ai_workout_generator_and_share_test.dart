@@ -435,12 +435,12 @@ void main() {
   });
 
   group('ExportPlanSheet, ImportPlanSheet & SwitchProgramSheet', () {
-    final tSamplePlan = TrainingPlan(
+    const tSamplePlan = TrainingPlan(
       id: 'p-share',
       userId: 'u-1',
       name: 'Treino ABC Irmãos',
       isActive: true,
-      workouts: const [
+      workouts: [
         Workout(
           id: 'w-a',
           trainingPlanId: 'p-share',
@@ -495,7 +495,7 @@ void main() {
               ),
               child: child!,
             ),
-            home: Scaffold(
+            home: const Scaffold(
               body: ExportPlanSheet(plan: tSamplePlan),
             ),
           ),
@@ -560,7 +560,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.dark(),
-            home: Scaffold(
+            home: const Scaffold(
               body: SwitchProgramSheet(plans: [tSamplePlan]),
             ),
           ),

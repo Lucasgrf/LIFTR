@@ -10,7 +10,6 @@ import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
-import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
@@ -74,7 +73,7 @@ class _TestExerciseListNotifier extends ExerciseListNotifier {
 }
 
 class _TestTrainingPlansNotifier extends TrainingPlansNotifier {
-  _TestTrainingPlansNotifier(Ref ref, this.plans) : super(ref);
+  _TestTrainingPlansNotifier(super.ref, this.plans);
 
   final List<TrainingPlan> plans;
 

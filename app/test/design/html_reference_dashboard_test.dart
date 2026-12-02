@@ -11,16 +11,15 @@ import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
-import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_completion_stamp.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
+import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
+import 'package:personal_fitness_os/features/body/domain/entities/weight_stats.dart';
+import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/day_adherence.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/weekly_stats.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
-import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
-import 'package:personal_fitness_os/features/body/domain/entities/weight_stats.dart';
-import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
@@ -31,18 +30,18 @@ import 'package:personal_fitness_os/features/training/domain/entities/training_p
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout_exercise.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
-import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_comparison_data.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_snapshot.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'html_reference_comparator.dart';
 import '../goldens/golden_test_helpers.dart';
+import 'html_reference_comparator.dart';
 
 final _htmlNow = DateTime(2026, 11, 27, 12);
 
@@ -146,7 +145,7 @@ WorkoutSession _completedSession(String id, String name, DateTime date) =>
     );
 
 class _HtmlTrainingPlansNotifier extends TrainingPlansNotifier {
-  _HtmlTrainingPlansNotifier(Ref ref, List<TrainingPlan> plans) : super(ref) {
+  _HtmlTrainingPlansNotifier(super.ref, List<TrainingPlan> plans) {
     state = AsyncValue.data(plans);
   }
 

@@ -42,7 +42,7 @@ class _AppState extends ConsumerState<App> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (child != null) child,
+              ?child,
               if (_showSplash)
                 Positioned.fill(
                   child: _LiftrStartupSplash(

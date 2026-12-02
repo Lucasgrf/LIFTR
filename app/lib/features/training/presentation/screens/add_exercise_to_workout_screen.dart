@@ -73,8 +73,8 @@ class _AddExerciseToWorkoutScreenState
   int _workingSetsCount = 3;
   int _repsMin = 8;
   int _repsMax = 12;
-  int _rirMin = 1;
-  int _rirMax = 2;
+  static const int _rirMin = 1;
+  static const int _rirMax = 2;
   int _restSeconds = AppConstants.defaultRestSeconds;
 
   // Cardio parameters

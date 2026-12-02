@@ -538,7 +538,7 @@ void main() {
     testWidgets(
       'renders the current ficha, queue controls, and no legacy insight',
       (tester) async {
-        final dashboardData = DashboardData(
+        const dashboardData = DashboardData(
           activePlan: tPlan,
           todayWorkout: tLowerA,
         );
