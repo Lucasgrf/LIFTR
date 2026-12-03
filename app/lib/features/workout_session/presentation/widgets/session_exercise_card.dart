@@ -14,6 +14,7 @@ import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
 import 'package:personal_fitness_os/features/progression/domain/services/progression_engine.dart';
 import 'package:personal_fitness_os/features/progression/presentation/providers/progression_providers.dart';
@@ -485,6 +486,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      ExerciseMovementPreview(
+                        exerciseName: exerciseName,
+                        exercise: se.exercise,
+                        size: 40,
+                        animate: false,
+                        excludeSemantics: true,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -770,6 +779,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                   ],
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            ExerciseMovementPreview(
+              exerciseName: exerciseName,
+              exercise: se.exercise,
+              size: 64,
+              animate: true,
+              excludeSemantics: true,
             ),
             const SizedBox(height: 10),
             Text(

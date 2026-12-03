@@ -5,7 +5,7 @@ import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
-import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_diagram.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 
 class ExerciseCard extends StatelessWidget {
   const ExerciseCard({
@@ -91,10 +91,11 @@ class ExerciseCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: spacing.space12),
                   child: Row(
                     children: [
-                      ExerciseDiagram(
+                      ExerciseMovementPreview(
+                        exerciseName: exercise.name,
                         exercise: exercise,
                         size: 40,
-                        showFrame: false,
+                        animate: false,
                         excludeSemantics: true,
                       ),
                       SizedBox(width: spacing.space12),

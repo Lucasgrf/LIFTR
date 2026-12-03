@@ -11,6 +11,8 @@ import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
+import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/exercise_history_modal.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
@@ -33,6 +35,7 @@ class AggregatedExerciseProgress {
     this.remainingReps = 0,
     this.hasRepTarget = true,
     this.completionHistory = const [],
+    this.exercise,
   });
 
   final String id;
@@ -47,6 +50,7 @@ class AggregatedExerciseProgress {
   final int remainingReps;
   final bool hasRepTarget;
   final List<double> completionHistory;
+  final Exercise? exercise;
 }
 
 List<AggregatedExerciseProgress> aggregateExerciseProgress(
@@ -141,6 +145,7 @@ List<AggregatedExerciseProgress> aggregateExerciseProgress(
       AggregatedExerciseProgress(
         id: exerciseId,
         name: exercise.exercise?.name ?? 'Exercício',
+        exercise: exercise.exercise,
         latestWeightKg: topWeight,
         setsCount: exercise.targetSetsCount,
         repsMin: exercise.targetRepsMin,
@@ -373,11 +378,20 @@ class _ProgressExerciseRow extends StatelessWidget {
           context,
           exerciseId: item.id,
           exerciseName: item.name,
+          isCustom: item.exercise?.isCustom ?? false,
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 15.5),
           child: Row(
             children: [
+              ExerciseMovementPreview(
+                exerciseName: item.name,
+                exercise: item.exercise,
+                size: 48,
+                animate: false,
+                excludeSemantics: true,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
