@@ -634,14 +634,6 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ExerciseMovementPreview(
-                  exerciseName: exerciseName,
-                  exercise: se.exercise,
-                  size: 64,
-                  animate: true,
-                  excludeSemantics: true,
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Material(
                     type: MaterialType.transparency,
@@ -787,6 +779,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                   ],
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            ExerciseMovementPreview(
+              exerciseName: exerciseName,
+              exercise: se.exercise,
+              size: 64,
+              animate: true,
+              excludeSemantics: true,
             ),
             const SizedBox(height: 10),
             Text(
