@@ -55,10 +55,9 @@ class _StubExerciseListNotifier extends ExerciseListNotifier {
 class _RecordingSessionRepository implements SessionRepository {
   _RecordingSessionRepository({
     required WorkoutSession initialSession,
-    required Map<String, Exercise> exercisesById,
+    required this._exercisesById,
     this.shouldFailSwap = false,
-  }) : _session = initialSession,
-       _exercisesById = exercisesById;
+  }) : _session = initialSession;
 
   WorkoutSession _session;
   final Map<String, Exercise> _exercisesById;

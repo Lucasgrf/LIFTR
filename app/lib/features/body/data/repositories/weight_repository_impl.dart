@@ -14,16 +14,12 @@ import 'package:uuid/uuid.dart';
 class WeightRepositoryImpl implements WeightRepository {
   WeightRepositoryImpl(
     this._remoteDataSource, {
-    WeightLocalDataSource? localDataSource,
-    NetworkInfo? networkInfo,
-    bool Function()? isOfflineMode,
-    void Function(bool offline)? onConnectivityFallback,
-    void Function(int count)? onPendingCountChanged,
-  }) : _localDataSource = localDataSource,
-       _networkInfo = networkInfo,
-       _isOfflineMode = isOfflineMode,
-       _onConnectivityFallback = onConnectivityFallback,
-       _onPendingCountChanged = onPendingCountChanged;
+    this._localDataSource,
+    this._networkInfo,
+    this._isOfflineMode,
+    this._onConnectivityFallback,
+    this._onPendingCountChanged,
+  });
 
   final WeightRemoteDataSource _remoteDataSource;
   final WeightLocalDataSource? _localDataSource;

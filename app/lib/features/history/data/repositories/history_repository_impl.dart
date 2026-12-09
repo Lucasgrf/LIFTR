@@ -15,14 +15,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class HistoryRepositoryImpl implements HistoryRepository {
   const HistoryRepositoryImpl(
     this._remoteDataSource, {
-    SessionLocalDataSource? localSessionDataSource,
-    NetworkInfo? networkInfo,
-    bool Function()? isOfflineMode,
-    void Function(bool offline)? onConnectivityFallback,
-  })  : _localSessionDataSource = localSessionDataSource,
-        _networkInfo = networkInfo,
-        _isOfflineMode = isOfflineMode,
-        _onConnectivityFallback = onConnectivityFallback;
+    this._localSessionDataSource,
+    this._networkInfo,
+    this._isOfflineMode,
+    this._onConnectivityFallback,
+  });
 
   final HistoryRemoteDataSource _remoteDataSource;
   final SessionLocalDataSource? _localSessionDataSource;
