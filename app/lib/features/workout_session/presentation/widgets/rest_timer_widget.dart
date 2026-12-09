@@ -12,7 +12,7 @@ import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 
-class RestTimerWidget extends ConsumerWidget {
+class RestTimerWidget extends ConsumerStatefulWidget {
   const RestTimerWidget({
     super.key,
     this.stepSeconds = 30,
@@ -21,9 +21,38 @@ class RestTimerWidget extends ConsumerWidget {
   final int stepSeconds;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RestTimerWidget> createState() => _RestTimerWidgetState();
+}
+
+class _RestTimerWidgetState extends ConsumerState<RestTimerWidget>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(restTimerNotifierProvider.notifier).syncWithClock();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stepSeconds = widget.stepSeconds;
     ref.listen<RestTimerState>(restTimerNotifierProvider, (previous, next) {
-      if (previous != null && !previous.isCompleted && next.isCompleted) {
+      if (previous != null &&
+          !previous.isCompleted &&
+          next.isCompleted &&
+          !next.completedInBackground) {
         HapticFeedback.heavyImpact();
       }
     });
@@ -121,6 +150,7 @@ class RestTimerWidget extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: colors.surfaceSubtle,
                       borderRadius: BorderRadius.circular(radius.xl),
+                      border: Border.all(color: colors.border),
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(radius.xl),

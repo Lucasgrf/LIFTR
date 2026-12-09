@@ -55,10 +55,9 @@ class _StubExerciseListNotifier extends ExerciseListNotifier {
 class _RecordingSessionRepository implements SessionRepository {
   _RecordingSessionRepository({
     required WorkoutSession initialSession,
-    required Map<String, Exercise> exercisesById,
+    required this._exercisesById,
     this.shouldFailSwap = false,
-  }) : _session = initialSession,
-       _exercisesById = exercisesById;
+  }) : _session = initialSession;
 
   WorkoutSession _session;
   final Map<String, Exercise> _exercisesById;
@@ -273,9 +272,7 @@ void main() {
       notifier1.setActivityLevel(ActivityLevel.veryActive);
       notifier1.setSchedule(daysPerWeek: 5, splitName: 'Push / Pull / Legs');
       notifier1.setEquipmentIncrement(barbell: 5.0, dumbbell: 1.0, machine: 2.5);
-      notifier1.setWeeklyReportSchedule('Segunda', '08:30');
-      notifier1.setQuietHoursEnabled(false);
-      notifier1.completeOnboarding(whatsappConnected: false);
+      notifier1.completeOnboarding();
 
       final restored = UserSettingsNotifier(prefs).state;
       expect(restored.biologicalSex, 'F');
@@ -291,10 +288,6 @@ void main() {
       expect(restored.barbellIncrementKg, 5.0);
       expect(restored.dumbbellIncrementKg, 1.0);
       expect(restored.machineIncrementKg, 2.5);
-      expect(restored.whatsappConnected, isFalse);
-      expect(restored.weeklyReportDay, 'Segunda');
-      expect(restored.weeklyReportTime, '08:30');
-      expect(restored.quietHoursEnabled, isFalse);
       expect(restored.onboardingCompleted, isTrue);
     });
 

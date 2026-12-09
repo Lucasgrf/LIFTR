@@ -1,8 +1,6 @@
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/features/history/domain/entities/exercise_history_record.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/history_event_type.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/timeline_event.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 
 /// Contract definition for historical workout sessions, timeline aggregation and exercise progression.
@@ -17,14 +15,6 @@ abstract class HistoryRepository {
   Future<Result<List<WorkoutSession>, Failure>> getSessionsInRange({
     required DateTime start,
     required DateTime end,
-  });
-
-  /// Fetches a unified chronological timeline across workouts, weight, nutrition, and goals.
-  Future<Result<List<TimelineEvent>, Failure>> getUnifiedTimeline({
-    HistoryEventType? type,
-    DateTime? start,
-    DateTime? end,
-    int limit = 50,
   });
 
   /// Fetches historical session records for a specific exercise.

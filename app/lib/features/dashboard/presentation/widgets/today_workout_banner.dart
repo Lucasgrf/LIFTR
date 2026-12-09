@@ -24,6 +24,7 @@ class TodayWorkoutBanner extends ConsumerWidget {
     this.queuePosition,
     this.queueTotal,
     this.isOutOfOrder = false,
+    this.isFocused = true,
     this.cardColorOverride,
   });
 
@@ -35,6 +36,7 @@ class TodayWorkoutBanner extends ConsumerWidget {
   final int? queuePosition;
   final int? queueTotal;
   final bool isOutOfOrder;
+  final bool isFocused;
   final Color? cardColorOverride;
 
   @override
@@ -103,7 +105,9 @@ class TodayWorkoutBanner extends ConsumerWidget {
         children: [
           _FichaHeading(
             left: 'Ficha $position de $total',
-            right: isOutOfOrder ? 'fora da ordem' : 'próxima da fila',
+            right: isOutOfOrder
+                ? (isFocused ? 'fora da ordem' : '')
+                : 'próxima da fila',
           ),
           const SizedBox(height: 12),
           Text(

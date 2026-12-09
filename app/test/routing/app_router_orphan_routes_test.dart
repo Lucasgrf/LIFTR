@@ -5,7 +5,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
-import 'package:personal_fitness_os/features/insights/presentation/providers/insight_providers.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_comparison_data.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/domain/entities/weekly_snapshot.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
@@ -93,7 +92,6 @@ void main() {
               dashboardDataProvider.overrideWith(
                 (_) async => const DashboardData(),
               ),
-              fitnessInsightsProvider.overrideWith((_) async => const []),
               currentWeekSummaryProvider.overrideWith(
                 (_) async => WeeklyComparisonData(
                   currentWeek: emptyWeek,

@@ -4,19 +4,17 @@
     "strict": true
   },
   "lint": {
-    "include": ["supabase/functions/", "evals/"],
+    "include": ["supabase/functions/"],
     "rules": {
       "tags": ["recommended"]
     }
   },
   "fmt": {
-    "include": ["supabase/functions/", "evals/"],
+    "include": ["supabase/functions/"],
     "lineWidth": 100
   },
   "tasks": {
-    "test": "deno test --allow-read --allow-env supabase/functions evals",
-    "evals": "deno run --allow-read --allow-env --allow-net evals/runner.ts",
-    "evals:dry": "deno run --allow-read --allow-env evals/runner.ts --dry-run",
-    "check": "deno check supabase/functions/orquestrador/index.ts supabase/functions/whatsapp-webhook/index.ts supabase/functions/cron-relatorio-semanal/index.ts supabase/functions/generate-workout-plan/index.ts evals/runner.ts"
+    "test": "deno test --allow-read --allow-env supabase/functions",
+    "check": "deno check supabase/functions/generate-workout-plan/index.ts"
   }
 }

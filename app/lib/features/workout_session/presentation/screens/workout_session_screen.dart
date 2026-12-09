@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
@@ -11,6 +12,7 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
+import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
@@ -24,6 +26,9 @@ import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -113,6 +118,25 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     Navigator.of(context).pop();
   }
 
+  bool _isExerciseComplete(SessionExercise se) {
+    if (se.isCardio) return se.totalCardioDurationSeconds > 0;
+    return se.targetSetsCount > 0 &&
+        se.completedWorkingSetsCount >= se.targetSetsCount;
+  }
+
+  int? _findNextIncompleteExerciseIndex(
+    List<SessionExercise> exercises,
+    int currentIndex,
+  ) {
+    for (var i = currentIndex + 1; i < exercises.length; i++) {
+      if (!_isExerciseComplete(exercises[i])) return i;
+    }
+    for (var i = 0; i < currentIndex; i++) {
+      if (!_isExerciseComplete(exercises[i])) return i;
+    }
+    return null;
+  }
+
   Future<void> _handleLogSet({
     required String sessionExerciseId,
     required int setNumber,
@@ -126,6 +150,9 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     String? existingSetId,
     String? exerciseName,
     bool isCardio = false,
+    WorkoutSession? session,
+    SessionExercise? currentExercise,
+    int? exerciseIndex,
   }) async {
     final useCase = ref.read(logSetUseCaseProvider);
     final result = await useCase.execute(
@@ -152,6 +179,34 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                 exerciseName: exerciseName,
                 setNumber: setNumber,
               );
+        }
+
+        // Auto-advance to the next incomplete exercise when the user finishes
+        // the last target set of the current exercise.
+        if (mounted &&
+            existingSetId == null &&
+            session != null &&
+            currentExercise != null &&
+            exerciseIndex != null &&
+            session.exercises.length > 1) {
+          final justCompletedExercise = isCardio
+              ? currentExercise.totalCardioDurationSeconds <= 0 &&
+                  (durationSeconds ?? 0) > 0
+              : setType != SetType.warmup &&
+                  currentExercise.targetSetsCount > 0 &&
+                  currentExercise.completedWorkingSetsCount <
+                      currentExercise.targetSetsCount &&
+                  (currentExercise.completedWorkingSetsCount + 1) >=
+                      currentExercise.targetSetsCount;
+          if (justCompletedExercise) {
+            final nextIdx = _findNextIncompleteExerciseIndex(
+              session.exercises,
+              exerciseIndex,
+            );
+            if (nextIdx != null) {
+              setState(() => _expandedIndex = nextIdx);
+            }
+          }
         }
       },
       (failure) {
@@ -241,6 +296,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     if (!mounted) return;
     result.fold(
       (_) {
+        setState(() => _expandedIndex = session.exercises.length);
         ref.invalidate(liveSessionDetailProvider(widget.sessionId));
       },
       (failure) {
@@ -343,6 +399,11 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     final isOffline = ref.watch(isOfflineModeProvider);
     final pendingSyncCount = ref.watch(pendingSyncCountProvider);
     final sessionAsync = ref.watch(liveSessionDetailProvider(widget.sessionId));
+    final colorOverrides = ref.watch(workoutCardColorsProvider);
+    final cachedPlans = SupabaseConfig.isConfigured
+        ? (ref.watch(trainingPlansStateProvider).asData?.value ??
+            const <TrainingPlan>[])
+        : const <TrainingPlan>[];
     final restVisible = ref.watch(
       restTimerNotifierProvider.select((s) => s.isVisible),
     );
@@ -436,14 +497,22 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                     final compactHeaderAction =
                         MediaQuery.textScalerOf(context).scale(16) >= 24;
 
+                    final fichaColor = resolveWorkoutCardColorById(
+                      workoutId: session.workoutId,
+                      workoutName: session.workoutName,
+                      plans: cachedPlans,
+                      overrides: colorOverrides,
+                    );
+
                     return Column(
                       children: [
                         // Sticky Top Session Header
                         Container(
-                          color: colors.background,
+                          color: colors.surfaceSubtle,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              Container(height: 4, color: fichaColor),
                               Padding(
                                 padding: EdgeInsets.fromLTRB(
                                   spacing.space4,
@@ -471,11 +540,37 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            session.workoutName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: context.textTheme.titleLarge,
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 12,
+                                                height: 12,
+                                                decoration: BoxDecoration(
+                                                  color: fichaColor,
+                                                  borderRadius:
+                                                      BorderRadius.circular(3),
+                                                  border: Border.all(
+                                                    color: WorkoutCardPalette
+                                                        .ink
+                                                        .withValues(
+                                                          alpha: 0.25,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  session.workoutName,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: context
+                                                      .textTheme
+                                                      .titleLarge,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                           const SizedBox(height: 2),
                                           Wrap(
@@ -507,9 +602,16 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                       child: Material(
                                         color: allCompleted
                                             ? colors.textPrimary
-                                            : colors.surfaceSubtle,
-                                        borderRadius: BorderRadius.circular(
-                                          radius.small,
+                                            : colors.background,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            radius.small,
+                                          ),
+                                          side: allCompleted
+                                              ? BorderSide.none
+                                              : BorderSide(
+                                                  color: colors.border,
+                                                ),
                                         ),
                                         clipBehavior: Clip.antiAlias,
                                         child: InkWell(
@@ -539,7 +641,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                         color: allCompleted
                                                             ? colors.background
                                                             : colors
-                                                                  .textSecondary,
+                                                                  .textPrimary,
                                                       )
                                                     : Text(
                                                         'Finalizar',
@@ -552,7 +654,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                                   ? colors
                                                                         .background
                                                                   : colors
-                                                                        .textSecondary,
+                                                                        .textPrimary,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .w700,
@@ -569,7 +671,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                               ),
                               LiftrProgressBar(
                                 progress: sessionProgress,
-                                height: 2,
+                                height: 4,
                                 color: colors.primary,
                                 trackColor: colors.divider,
                                 borderRadius: 0,
@@ -673,8 +775,42 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                           : 188.0)) +
                                                 (allCompleted ? 88.0 : 0.0),
                                           ),
-                                          itemCount: session.exercises.length,
+                                          itemCount:
+                                              session.exercises.length + 1,
                                           itemBuilder: (context, index) {
+                                            if (index ==
+                                                session.exercises.length) {
+                                              return ResponsiveContainer(
+                                                child: Padding(
+                                                  padding: EdgeInsets.only(
+                                                    top: spacing.space8,
+                                                    bottom: spacing.space12,
+                                                  ),
+                                                  child: AppButton.secondary(
+                                                    label:
+                                                        'Adicionar Exercício',
+                                                    liftrIcon:
+                                                        LiftrIconName.plus,
+                                                    onPressed: () =>
+                                                        SwapExerciseSheet.show(
+                                                      context,
+                                                      currentExercise: null,
+                                                      title:
+                                                          'Adicionar exercício',
+                                                      subtitle:
+                                                          'Catálogo de exercícios',
+                                                      closeSemanticLabel:
+                                                          'Fechar seleção de exercício',
+                                                      onSelect: (chosen) =>
+                                                          _handleAddExercise(
+                                                        session,
+                                                        chosen,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }
                                             final rawSe =
                                                 session.exercises[index];
                                             final swapped =
@@ -692,8 +828,13 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                 );
 
                                             return ResponsiveContainer(
-                                              child: SessionExerciseCard(
-                                                sessionExercise: se,
+                                              child: Padding(
+                                                padding: EdgeInsets.only(
+                                                  bottom: spacing.space8,
+                                                ),
+                                                child: SessionExerciseCard(
+                                                  sessionExercise: se,
+                                                  fichaColor: fichaColor,
                                                   isExpanded:
                                                       _expandedIndex == index,
                                                   exerciseIndex: index,
@@ -793,6 +934,9 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                           exerciseName:
                                                               se.exercise?.name,
                                                           isCardio: se.isCardio,
+                                                          session: session,
+                                                          currentExercise: se,
+                                                          exerciseIndex: index,
                                                         );
                                                       },
                                                   onDeleteSet: (setId) {
@@ -811,6 +955,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                     );
                                                   },
                                                 ),
+                                              ),
                                             );
                                           },
                                         ),

@@ -7,9 +7,9 @@ import 'package:personal_fitness_os/features/progression/domain/services/progres
 
 class CalculateProgressionUseCase {
   const CalculateProgressionUseCase({
-    required ProgressionRepository repository,
+    required this._repository,
     this.engine = const ProgressionEngine(),
-  }) : _repository = repository;
+  });
 
   final ProgressionRepository _repository;
   final ProgressionEngine engine;
@@ -20,6 +20,7 @@ class CalculateProgressionUseCase {
     required int targetRepsMax,
     int targetRir = 2,
     String? equipment,
+    double? weightIncrementKg,
   }) async {
     final historiesResult = await _repository.getRecentExercisePerformances(
       exerciseId,
@@ -58,6 +59,7 @@ class CalculateProgressionUseCase {
       targetRepsMax: targetRepsMax,
       targetRir: targetRir,
       equipment: equipment,
+      weightIncrementKg: weightIncrementKg,
     );
 
     return Success(recommendation);

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_animation_assets.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_diagram.dart';

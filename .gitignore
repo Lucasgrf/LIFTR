@@ -31,7 +31,8 @@ supabase/.temp/
 node_modules/
 coverage/
 
-# OS / IDE
+# OS / IDE / Local Tooling
 .DS_Store
 .idea/
 .vscode/
+.aistudio/

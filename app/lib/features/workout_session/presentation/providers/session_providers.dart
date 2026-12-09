@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
+import 'package:personal_fitness_os/features/body/data/repositories/weight_repository_impl.dart';
+import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_local_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_remote_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/repositories/session_repository_impl.dart';
+import 'package:personal_fitness_os/features/workout_session/data/services/rest_timer_alert_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/repositories/session_repository.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/abandon_workout_session.dart';
@@ -53,44 +56,69 @@ final sessionRepositoryProvider = Provider<SessionRepository>((ref) {
         ref.read(runtimeOfflineDetectedProvider.notifier).state = offline;
       });
     },
-    onPendingCountChanged: (count) {
+    onPendingCountChanged: (sessionPendingCount) {
       Future.microtask(() {
-        ref.read(pendingSyncCountProvider.notifier).state = count;
+        final weightPending =
+            ref.read(weightLocalDataSourceProvider)?.pendingCount ?? 0;
+        ref.read(pendingSyncCountProvider.notifier).state =
+            sessionPendingCount + weightPending;
       });
     },
   );
 });
 
 /// Watches connectivity and simulated offline changes to flush queued offline
-/// workout operations automatically when connectivity returns.
+/// workout and body-weight operations automatically on startup and whenever
+/// connectivity returns.
 final sessionAutoSyncProvider = Provider<void>((ref) {
-  final local = ref.watch(sessionLocalDataSourceProvider);
-  if (local != null) {
-    Future.microtask(() {
-      ref.read(pendingSyncCountProvider.notifier).state = local.pendingCount;
-    });
-  }
+  final sessionLocal = ref.watch(sessionLocalDataSourceProvider);
+  final weightLocal = ref.watch(weightLocalDataSourceProvider);
+  final initialPending =
+      (sessionLocal?.pendingCount ?? 0) + (weightLocal?.pendingCount ?? 0);
 
   void triggerSyncIfReady() {
-    final SessionRepository repo;
-    try {
-      repo = ref.read(sessionRepositoryProvider);
-    } catch (_) {
-      return;
-    }
     final isOnline = ref.read(isOnlineStreamProvider).asData?.value ?? true;
     final simulated = ref.read(simulatedOfflineProvider);
-    if (isOnline && !simulated && repo is SessionRepositoryImpl) {
-      unawaited(
-        repo.syncPendingOperations().then((synced) {
-          if (synced) {
-            ref.invalidate(dashboardDataProvider);
-            ref.invalidate(historyListProvider);
-            ref.invalidate(currentWeekSummaryProvider);
-          }
-        }),
-      );
-    }
+    if (!isOnline || simulated) return;
+
+    try {
+      final sessionRepo = ref.read(sessionRepositoryProvider);
+      if (sessionRepo is SessionRepositoryImpl) {
+        unawaited(
+          sessionRepo.syncPendingOperations().then((synced) {
+            if (synced) {
+              ref.invalidate(dashboardDataProvider);
+              ref.invalidate(historyListProvider);
+              ref.invalidate(currentWeekSummaryProvider);
+            }
+          }),
+        );
+      }
+    } catch (_) {}
+
+    try {
+      final weightRepo = ref.read(weightRepositoryProvider);
+      if (weightRepo is WeightRepositoryImpl) {
+        unawaited(
+          weightRepo.syncPendingOperations().then((synced) {
+            if (synced) {
+              ref.invalidate(weightHistoryProvider);
+              ref.invalidate(weightStatsProvider);
+              ref.invalidate(dashboardDataProvider);
+            }
+          }),
+        );
+      }
+    } catch (_) {}
+  }
+
+  if (sessionLocal != null || weightLocal != null) {
+    Future.microtask(() {
+      ref.read(pendingSyncCountProvider.notifier).state = initialPending;
+      if (initialPending > 0) {
+        triggerSyncIfReady();
+      }
+    });
   }
 
   ref.listen<AsyncValue<bool>>(isOnlineStreamProvider, (previous, next) {
@@ -159,6 +187,10 @@ final abandonWorkoutSessionUseCaseProvider =
 
 // --- Rest Timer State & Notifier ---
 
+final restTimerAlertServiceProvider = Provider<RestTimerAlertService>((ref) {
+  return const RestTimerAlertService();
+});
+
 enum RestTimerStatus {
   idle,
   running,
@@ -172,17 +204,21 @@ class RestTimerState {
     this.status = RestTimerStatus.idle,
     this.remainingSeconds = 0,
     this.totalSeconds = 0,
+    this.endsAt,
     this.exerciseName,
     this.setNumber,
     this.isMinimized = false,
+    this.completedInBackground = false,
   });
 
   final RestTimerStatus status;
   final int remainingSeconds;
   final int totalSeconds;
+  final DateTime? endsAt;
   final String? exerciseName;
   final int? setNumber;
   final bool isMinimized;
+  final bool completedInBackground;
 
   bool get isRunning => status == RestTimerStatus.running;
   bool get isPaused => status == RestTimerStatus.paused;
@@ -205,26 +241,60 @@ class RestTimerState {
     RestTimerStatus? status,
     int? remainingSeconds,
     int? totalSeconds,
+    DateTime? endsAt,
+    bool clearEndsAt = false,
     String? exerciseName,
     int? setNumber,
     bool? isMinimized,
+    bool? completedInBackground,
   }) {
     return RestTimerState(
       status: status ?? this.status,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
       totalSeconds: totalSeconds ?? this.totalSeconds,
+      endsAt: clearEndsAt ? null : (endsAt ?? this.endsAt),
       exerciseName: exerciseName ?? this.exerciseName,
       setNumber: setNumber ?? this.setNumber,
       isMinimized: isMinimized ?? this.isMinimized,
+      completedInBackground:
+          completedInBackground ?? this.completedInBackground,
     );
   }
 }
 
 class RestTimerNotifier extends StateNotifier<RestTimerState> {
-  RestTimerNotifier() : super(const RestTimerState());
+  RestTimerNotifier({
+    DateTime Function()? now,
+    RestTimerAlertService? alertService,
+  })  : _now = now ?? DateTime.now,
+        _alertService = alertService ?? const RestTimerAlertService(),
+        super(const RestTimerState());
+
+  final DateTime Function() _now;
+  final RestTimerAlertService _alertService;
+  bool _permissionRequested = false;
 
   Timer? _timer;
   Timer? _autoDismissTimer;
+
+  int _remainingFromWallClock(DateTime endsAt) {
+    final remainingMs = endsAt.difference(_now()).inMilliseconds;
+    if (remainingMs <= 0) return 0;
+    return (remainingMs / 1000).ceil().clamp(0, 600);
+  }
+
+  void _scheduleBackgroundAlert(int seconds, {String? exerciseName}) {
+    if (!_permissionRequested) {
+      _permissionRequested = true;
+      unawaited(_alertService.requestPermissionIfNeeded());
+    }
+    unawaited(
+      _alertService.scheduleCompletionAlert(
+        delay: Duration(seconds: seconds),
+        exerciseName: exerciseName,
+      ),
+    );
+  }
 
   void start(
     int seconds, {
@@ -235,15 +305,38 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
         seconds > 0 ? seconds : AppConstants.defaultRestSeconds;
     _timer?.cancel();
     _autoDismissTimer?.cancel();
+    final endsAt = _now().add(Duration(seconds: effectiveSeconds));
     state = RestTimerState(
       status: RestTimerStatus.running,
       remainingSeconds: effectiveSeconds,
       totalSeconds: effectiveSeconds,
+      endsAt: endsAt,
       exerciseName: exerciseName,
       setNumber: setNumber,
       isMinimized: false,
+      completedInBackground: false,
     );
+    _scheduleBackgroundAlert(effectiveSeconds, exerciseName: exerciseName);
     _startTicker();
+  }
+
+  /// Resynchronizes the running timer against wall-clock [endsAt].
+  /// Called automatically on [AppLifecycleState.resumed] so locking the phone
+  /// or switching apps mid-rest never drifts or freezes the countdown.
+  void syncWithClock() {
+    if (!state.isRunning || state.endsAt == null) return;
+    final remainingMs = state.endsAt!.difference(_now()).inMilliseconds;
+    if (remainingMs <= 0) {
+      // If it already expired more than 2s ago while in background, the OS
+      // notification already alerted the user — avoid double-chiming on return.
+      final alreadyNotifiedInBg = remainingMs < -2000;
+      _complete(completedInBackground: alreadyNotifiedInBg);
+      return;
+    }
+    final wallRemaining = (remainingMs / 1000).ceil().clamp(1, 600);
+    if (wallRemaining != state.remainingSeconds) {
+      state = state.copyWith(remainingSeconds: wallRemaining);
+    }
   }
 
   void minimize() {
@@ -264,21 +357,33 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
   void _startTicker() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (state.remainingSeconds > 1) {
-        state = state.copyWith(remainingSeconds: state.remainingSeconds - 1);
+      if (!state.isRunning) return;
+      final tickRemaining = state.remainingSeconds - 1;
+      final wallRemaining = state.endsAt != null
+          ? _remainingFromWallClock(state.endsAt!)
+          : tickRemaining;
+      final nextRemaining = math.min(tickRemaining, wallRemaining);
+      if (nextRemaining > 0) {
+        state = state.copyWith(remainingSeconds: nextRemaining);
       } else {
         _complete();
       }
     });
   }
 
-  void _complete() {
+  void _complete({bool completedInBackground = false}) {
     _timer?.cancel();
     _timer = null;
     _autoDismissTimer?.cancel();
+    unawaited(_alertService.cancelCompletionAlert());
+    if (!completedInBackground) {
+      unawaited(_alertService.playCompletionFeedback());
+    }
     state = state.copyWith(
       status: RestTimerStatus.completed,
       remainingSeconds: 0,
+      clearEndsAt: true,
+      completedInBackground: completedInBackground,
     );
     _autoDismissTimer = Timer(const Duration(seconds: 4), stop);
   }
@@ -287,12 +392,32 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     if (!state.isRunning) return;
     _timer?.cancel();
     _timer = null;
-    state = state.copyWith(status: RestTimerStatus.paused);
+    unawaited(_alertService.cancelCompletionAlert());
+    final snappedRemaining = state.endsAt != null
+        ? math.min(state.remainingSeconds, _remainingFromWallClock(state.endsAt!))
+        : state.remainingSeconds;
+    if (snappedRemaining <= 0) {
+      _complete();
+      return;
+    }
+    state = state.copyWith(
+      status: RestTimerStatus.paused,
+      remainingSeconds: snappedRemaining,
+      clearEndsAt: true,
+    );
   }
 
   void resume() {
     if (!state.isPaused) return;
-    state = state.copyWith(status: RestTimerStatus.running);
+    final remaining = state.remainingSeconds.clamp(1, 600);
+    final endsAt = _now().add(Duration(seconds: remaining));
+    state = state.copyWith(
+      status: RestTimerStatus.running,
+      remainingSeconds: remaining,
+      endsAt: endsAt,
+      completedInBackground: false,
+    );
+    _scheduleBackgroundAlert(remaining, exerciseName: state.exerciseName);
     _startTicker();
   }
 
@@ -306,14 +431,27 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
 
   void addSeconds(int seconds) {
     if (!state.isRunning && !state.isPaused) return;
-    final newRemaining = (state.remainingSeconds + seconds).clamp(1, 600).toInt();
+    final currentRemaining = state.isRunning && state.endsAt != null
+        ? math.min(state.remainingSeconds, _remainingFromWallClock(state.endsAt!))
+        : state.remainingSeconds;
+    final newRemaining = (currentRemaining + seconds).clamp(1, 600).toInt();
     final newTotal = (state.totalSeconds + seconds)
         .clamp(math.max(1, newRemaining), 600)
         .toInt();
-    state = state.copyWith(
-      remainingSeconds: newRemaining,
-      totalSeconds: newTotal,
-    );
+    if (state.isRunning) {
+      final newEndsAt = _now().add(Duration(seconds: newRemaining));
+      state = state.copyWith(
+        remainingSeconds: newRemaining,
+        totalSeconds: newTotal,
+        endsAt: newEndsAt,
+      );
+      _scheduleBackgroundAlert(newRemaining, exerciseName: state.exerciseName);
+    } else {
+      state = state.copyWith(
+        remainingSeconds: newRemaining,
+        totalSeconds: newTotal,
+      );
+    }
   }
 
   void dismissCompleted() {
@@ -321,6 +459,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     _timer = null;
     _autoDismissTimer?.cancel();
     _autoDismissTimer = null;
+    unawaited(_alertService.cancelCompletionAlert());
     state = const RestTimerState(status: RestTimerStatus.dismissed);
   }
 
@@ -329,6 +468,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     _timer = null;
     _autoDismissTimer?.cancel();
     _autoDismissTimer = null;
+    unawaited(_alertService.cancelCompletionAlert());
     state = const RestTimerState();
   }
 
@@ -342,7 +482,9 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
 
 final restTimerNotifierProvider =
     StateNotifierProvider<RestTimerNotifier, RestTimerState>((ref) {
-  return RestTimerNotifier();
+  return RestTimerNotifier(
+    alertService: ref.watch(restTimerAlertServiceProvider),
+  );
 });
 
 // --- Active Live Session Detail State ---

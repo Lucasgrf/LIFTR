@@ -16,8 +16,6 @@ import 'package:personal_fitness_os/features/exercise_library/presentation/provi
 import 'package:personal_fitness_os/features/history/data/datasources/history_remote_datasource.dart';
 import 'package:personal_fitness_os/features/history/data/repositories/history_repository_impl.dart';
 import 'package:personal_fitness_os/features/history/domain/entities/exercise_history_record.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/history_event_type.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/timeline_event.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/screens/history_screen.dart';
 import 'package:personal_fitness_os/features/progression/data/datasources/progression_remote_datasource.dart';
@@ -142,16 +140,6 @@ class _FailingHistoryRemote implements HistoryRemoteDataSource {
   Future<List<WorkoutSessionModel>> fetchSessionsInRange({
     required DateTime start,
     required DateTime end,
-  }) async {
-    throw const SocketException('Offline');
-  }
-
-  @override
-  Future<List<TimelineEvent>> fetchUnifiedTimeline({
-    HistoryEventType? type,
-    DateTime? start,
-    DateTime? end,
-    int limit = 50,
   }) async {
     throw const SocketException('Offline');
   }

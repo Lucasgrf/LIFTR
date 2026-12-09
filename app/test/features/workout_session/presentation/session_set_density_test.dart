@@ -761,16 +761,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('+ Drop-set'), findsOneWidget);
 
-        // 1) Step reps down from 1 to 0 -> tap Set 2 & tap outside: must stay expanded with inline error
+        // 1) Step reps down from 1 to 0 -> tap Set 3 & tap outside: must stay expanded with inline error
         await tester.tap(find.bySemanticsLabel('Diminuir repetições'));
         await tester.pump();
-        await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 3,')));
+        final set3Finder = find.bySemanticsLabel(RegExp(r'^Série 3,'));
+        await tester.ensureVisible(set3Finder);
+        await tester.pumpAndSettle();
+        await tester.tap(set3Finder);
         await tester.pumpAndSettle();
 
         expect(logCalls, isEmpty);
         expect(find.text('+ Drop-set'), findsOneWidget);
         expect(find.text('Informe as repetições (mín. 1).'), findsOneWidget);
 
+        await tester.ensureVisible(find.text('Agachamento Livre'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Agachamento Livre'));
         await tester.pumpAndSettle();
         expect(logCalls, isEmpty);
@@ -783,7 +788,9 @@ void main() {
         await tester.tap(find.text('Aplicar'));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 3,')));
+        await tester.ensureVisible(set3Finder);
+        await tester.pumpAndSettle();
+        await tester.tap(set3Finder);
         await tester.pumpAndSettle();
         expect(logCalls, isEmpty);
         expect(find.text('+ Drop-set'), findsOneWidget);
@@ -804,6 +811,8 @@ void main() {
         await tester.tap(find.text('Aplicar'));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Agachamento Livre'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Agachamento Livre'));
         await tester.pumpAndSettle();
         expect(logCalls, isEmpty);
@@ -817,6 +826,8 @@ void main() {
         await tester.tap(find.text('Aplicar'));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Agachamento Livre'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Agachamento Livre'));
         await tester.pumpAndSettle();
         expect(logCalls, hasLength(1));

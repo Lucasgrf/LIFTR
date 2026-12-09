@@ -19,7 +19,6 @@ import 'package:personal_fitness_os/features/dashboard/presentation/screens/dash
 import 'package:personal_fitness_os/features/dashboard/presentation/widgets/last_completed_workout_card.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
-import 'package:personal_fitness_os/features/insights/presentation/providers/insight_providers.dart';
 import 'package:personal_fitness_os/features/profile/presentation/screens/profile_screen.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
 import 'package:personal_fitness_os/features/progression/domain/repositories/progression_repository.dart';
@@ -971,7 +970,6 @@ void main() {
                   lastCompletedSession: completedSession,
                 ),
               ),
-              fitnessInsightsProvider.overrideWith((_) async => const []),
             ],
           ),
         );
@@ -1039,7 +1037,8 @@ void main() {
       expect(find.text('Dados corporais e objetivo'), findsOneWidget);
       expect(find.text('Dados corporais'), findsOneWidget);
       expect(find.text('Objetivo atual'), findsOneWidget);
-      expect(find.text('Metas calculadas'), findsOneWidget);
+      expect(find.text('Atividade diária'), findsOneWidget);
+      expect(find.text('Metas calculadas'), findsNothing);
 
       await tester.tap(find.bySemanticsLabel('Alterar foto de perfil'));
       await tester.pumpAndSettle();

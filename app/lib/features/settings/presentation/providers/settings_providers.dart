@@ -140,12 +140,6 @@ class UserSettingsState {
     this.barbellIncrementKg = 2.5,
     this.dumbbellIncrementKg = 2.0,
     this.machineIncrementKg = 5.0,
-    this.whatsappConnected = false,
-    this.whatsappMaskedPhone = '',
-    this.weeklyReportDay = 'Domingo',
-    this.weeklyReportTime = '19:00',
-    this.quietHoursEnabled = true,
-    this.quietHoursRange = '22:00 – 07:00',
     this.onboardingCompleted = false,
   });
 
@@ -166,30 +160,7 @@ class UserSettingsState {
   final double barbellIncrementKg;
   final double dumbbellIncrementKg;
   final double machineIncrementKg;
-  final bool whatsappConnected;
-  final String whatsappMaskedPhone;
-  final String weeklyReportDay;
-  final String weeklyReportTime;
-  final bool quietHoursEnabled;
-  final String quietHoursRange;
   final bool onboardingCompleted;
-
-  /// Deterministic Mifflin-St Jeor + goal offset calculation.
-  int get estimatedDailyCalories {
-    final sexOffset = biologicalSex == 'F' ? -161.0 : 5.0;
-    final bmr = (10.0 * weightKg) + (6.25 * heightCm) - (5.0 * age) + sexOffset;
-    final tdee = bmr * activityLevel.multiplier;
-    final goalDelta = switch (goal) {
-      UserGoal.bulking => 300.0,
-      UserGoal.cutting => -400.0,
-      UserGoal.maintenance => 0.0,
-    };
-    final rounded = ((tdee + goalDelta) / 50).round() * 50;
-    return rounded.clamp(1400, 4800);
-  }
-
-  /// Deterministic daily protein target (2.0 g/kg).
-  int get estimatedDailyProteinGrams => (weightKg * 2.0).round();
 
   double incrementForEquipment(String? equipment) {
     if (equipment == null) return barbellIncrementKg;
@@ -226,12 +197,6 @@ class UserSettingsState {
     double? barbellIncrementKg,
     double? dumbbellIncrementKg,
     double? machineIncrementKg,
-    bool? whatsappConnected,
-    String? whatsappMaskedPhone,
-    String? weeklyReportDay,
-    String? weeklyReportTime,
-    bool? quietHoursEnabled,
-    String? quietHoursRange,
     bool? onboardingCompleted,
   }) {
     return UserSettingsState(
@@ -254,12 +219,6 @@ class UserSettingsState {
       barbellIncrementKg: barbellIncrementKg ?? this.barbellIncrementKg,
       dumbbellIncrementKg: dumbbellIncrementKg ?? this.dumbbellIncrementKg,
       machineIncrementKg: machineIncrementKg ?? this.machineIncrementKg,
-      whatsappConnected: whatsappConnected ?? this.whatsappConnected,
-      whatsappMaskedPhone: whatsappMaskedPhone ?? this.whatsappMaskedPhone,
-      weeklyReportDay: weeklyReportDay ?? this.weeklyReportDay,
-      weeklyReportTime: weeklyReportTime ?? this.weeklyReportTime,
-      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
-      quietHoursRange: quietHoursRange ?? this.quietHoursRange,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
   }
@@ -283,12 +242,6 @@ class UserSettingsState {
       'barbellIncrementKg': barbellIncrementKg,
       'dumbbellIncrementKg': dumbbellIncrementKg,
       'machineIncrementKg': machineIncrementKg,
-      'whatsappConnected': whatsappConnected,
-      'whatsappMaskedPhone': whatsappMaskedPhone,
-      'weeklyReportDay': weeklyReportDay,
-      'weeklyReportTime': weeklyReportTime,
-      'quietHoursEnabled': quietHoursEnabled,
-      'quietHoursRange': quietHoursRange,
       'onboardingCompleted': onboardingCompleted,
     };
   }
@@ -345,19 +298,6 @@ class UserSettingsState {
       machineIncrementKg:
           (json['machineIncrementKg'] as num?)?.toDouble() ??
               defaults.machineIncrementKg,
-      whatsappConnected:
-          json['whatsappConnected'] as bool? ?? defaults.whatsappConnected,
-      whatsappMaskedPhone:
-          json['whatsappMaskedPhone'] as String? ??
-              defaults.whatsappMaskedPhone,
-      weeklyReportDay:
-          json['weeklyReportDay'] as String? ?? defaults.weeklyReportDay,
-      weeklyReportTime:
-          json['weeklyReportTime'] as String? ?? defaults.weeklyReportTime,
-      quietHoursEnabled:
-          json['quietHoursEnabled'] as bool? ?? defaults.quietHoursEnabled,
-      quietHoursRange:
-          json['quietHoursRange'] as String? ?? defaults.quietHoursRange,
       onboardingCompleted:
           json['onboardingCompleted'] as bool? ?? defaults.onboardingCompleted,
     );
@@ -497,26 +437,8 @@ class UserSettingsNotifier extends StateNotifier<UserSettingsState> {
     _persist();
   }
 
-  void setWhatsappConnected(bool connected) {
-    state = state.copyWith(whatsappConnected: connected);
-    _persist();
-  }
-
-  void setWeeklyReportSchedule(String day, String time) {
-    state = state.copyWith(weeklyReportDay: day, weeklyReportTime: time);
-    _persist();
-  }
-
-  void setQuietHoursEnabled(bool enabled) {
-    state = state.copyWith(quietHoursEnabled: enabled);
-    _persist();
-  }
-
-  void completeOnboarding({bool whatsappConnected = false}) {
-    state = state.copyWith(
-      whatsappConnected: whatsappConnected,
-      onboardingCompleted: true,
-    );
+  void completeOnboarding() {
+    state = state.copyWith(onboardingCompleted: true);
     _persist();
   }
 }

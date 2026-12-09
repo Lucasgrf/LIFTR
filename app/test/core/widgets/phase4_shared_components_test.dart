@@ -27,7 +27,6 @@ import 'package:personal_fitness_os/features/exercise_library/domain/entities/ex
 import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_segmented_control.dart';
-import 'package:personal_fitness_os/features/insights/presentation/providers/insight_providers.dart';
 import 'package:personal_fitness_os/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:personal_fitness_os/features/settings/presentation/screens/settings_screen.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/set_template.dart';
@@ -264,7 +263,6 @@ void main() {
               sharedPreferencesProvider.overrideWithValue(prefs),
               appClockProvider.overrideWithValue(() => fixedNow),
               isOnlineStreamProvider.overrideWith((_) => Stream.value(true)),
-              fitnessInsightsProvider.overrideWith((_) async => const []),
               currentWeekSummaryProvider.overrideWith(
                 (_) async => WeeklyComparisonData(
                   currentWeek: WeeklySnapshot(
