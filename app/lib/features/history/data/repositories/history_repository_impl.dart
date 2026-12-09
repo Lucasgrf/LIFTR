@@ -4,11 +4,8 @@ import 'dart:math' as math;
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
-import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/features/history/data/datasources/history_remote_datasource.dart';
 import 'package:personal_fitness_os/features/history/domain/entities/exercise_history_record.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/history_event_type.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/timeline_event.dart';
 import 'package:personal_fitness_os/features/history/domain/repositories/history_repository.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_local_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/models/workout_session_model.dart';
@@ -245,52 +242,6 @@ class HistoryRepositoryImpl implements HistoryRepository {
       'Erro ao carregar dados do período',
       onOfflineFallback:
           _localSessionDataSource != null ? localInRange : null,
-    );
-  }
-
-  @override
-  Future<Result<List<TimelineEvent>, Failure>> getUnifiedTimeline({
-    HistoryEventType? type,
-    DateTime? start,
-    DateTime? end,
-    int limit = 50,
-  }) {
-    return _guard(
-      () => _remoteDataSource.fetchUnifiedTimeline(
-        type: type,
-        start: start,
-        end: end,
-        limit: limit,
-      ),
-      'Erro ao carregar linha do tempo unificada',
-      onOfflineFallback: _localSessionDataSource != null
-          ? () {
-              if (type != null && type != HistoryEventType.workout) {
-                return const [];
-              }
-              return _localCompletedSessions()
-                  .where((s) {
-                    final d = s.completedAt ?? s.startedAt;
-                    if (start != null && d.isBefore(start)) return false;
-                    if (end != null && d.isAfter(end)) return false;
-                    return true;
-                  })
-                  .take(limit)
-                  .map(
-                    (s) => TimelineEvent(
-                      id: 'ws-${s.id}',
-                      type: HistoryEventType.workout,
-                      timestamp: s.completedAt ?? s.startedAt,
-                      title: s.workoutName,
-                      subtitle:
-                          '${pluralize(s.exercises.length, 'exercício', 'exercícios')} • ${s.durationSeconds ~/ 60} min',
-                      referenceId: s.id,
-                      metadata: {'durationSeconds': s.durationSeconds},
-                    ),
-                  )
-                  .toList();
-            }
-          : null,
     );
   }
 

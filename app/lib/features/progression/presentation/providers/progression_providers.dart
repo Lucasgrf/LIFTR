@@ -5,6 +5,7 @@ import 'package:personal_fitness_os/features/progression/data/repositories/progr
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
 import 'package:personal_fitness_os/features/progression/domain/repositories/progression_repository.dart';
 import 'package:personal_fitness_os/features/progression/domain/usecases/calculate_progression.dart';
+import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -45,6 +46,7 @@ class ExerciseProgressionParams {
     required this.targetRepsMax,
     this.targetRir = 2,
     this.equipment,
+    this.weightIncrementKg,
   });
 
   final String exerciseId;
@@ -52,6 +54,7 @@ class ExerciseProgressionParams {
   final int targetRepsMax;
   final int targetRir;
   final String? equipment;
+  final double? weightIncrementKg;
 
   @override
   bool operator ==(Object other) {
@@ -61,7 +64,8 @@ class ExerciseProgressionParams {
         other.targetRepsMin == targetRepsMin &&
         other.targetRepsMax == targetRepsMax &&
         other.targetRir == targetRir &&
-        other.equipment == equipment;
+        other.equipment == equipment &&
+        other.weightIncrementKg == weightIncrementKg;
   }
 
   @override
@@ -71,6 +75,7 @@ class ExerciseProgressionParams {
         targetRepsMax,
         targetRir,
         equipment,
+        weightIncrementKg,
       );
 }
 
@@ -78,12 +83,19 @@ final exerciseProgressionProvider = FutureProvider.autoDispose
     .family<ProgressionRecommendation, ExerciseProgressionParams>(
         (ref, params) async {
   final useCase = ref.watch(calculateProgressionUseCaseProvider);
+  final configuredIncrement = params.weightIncrementKg ??
+      ref.watch(
+        userSettingsProvider.select(
+          (s) => s.incrementForEquipment(params.equipment),
+        ),
+      );
   final result = await useCase.execute(
     exerciseId: params.exerciseId,
     targetRepsMin: params.targetRepsMin,
     targetRepsMax: params.targetRepsMax,
     targetRir: params.targetRir,
     equipment: params.equipment,
+    weightIncrementKg: configuredIncrement,
   );
 
   return result.fold(

@@ -16,7 +16,6 @@ import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
-import 'package:personal_fitness_os/features/progression/domain/services/progression_engine.dart';
 import 'package:personal_fitness_os/features/progression/presentation/providers/progression_providers.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
@@ -46,6 +45,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
     this.showRir = true,
     this.collapseSignal = 0,
     this.onRegisterExerciseGuard,
+    this.fichaColor,
   });
 
   final SessionExercise sessionExercise;
@@ -73,6 +73,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
   final bool showRir;
   final int collapseSignal;
   final void Function(SessionExerciseGuard? guard)? onRegisterExerciseGuard;
+  final Color? fichaColor;
 
   @override
   ConsumerState<SessionExerciseCard> createState() =>
@@ -443,6 +444,9 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
         2,
         '0',
       );
+      final hasProgress = isCardio
+          ? se.totalCardioDurationSeconds > 0
+          : se.completedWorkingSetsCount > 0;
       final collapsedSubtitle = isCardio
           ? (se.totalCardioDurationSeconds > 0
                 ? '${formatCardioSeconds(se.totalCardioDurationSeconds)} concluído'
@@ -456,93 +460,127 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
         label: '$exerciseName, recolhido, $collapsedSubtitle. Toque para abrir',
         child: Material(
           color: colors.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius.small),
+            side: BorderSide(
+              color: isAllDone
+                  ? colors.primary.withValues(alpha: 0.28)
+                  : colors.divider,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();
               widget.onToggleExpand?.call();
             },
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: colors.divider)),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 68),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.appSpacing.space16,
-                    vertical: context.appSpacing.space12,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        child: Text(
-                          idxLabel,
-                          style: context.textTheme.labelSmall?.copyWith(
-                            color: colors.textTertiary,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: AppTypography.tabularFeatures,
-                          ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.appSpacing.space12,
+                  vertical: context.appSpacing.space12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isAllDone
+                            ? colors.primary
+                            : hasProgress
+                            ? colors.primary.withValues(alpha: 0.14)
+                            : colors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(
+                          isAllDone ? radius.full : radius.small,
                         ),
+                        border: hasProgress && !isAllDone
+                            ? Border.all(
+                                color: colors.primary.withValues(alpha: 0.45),
+                              )
+                            : null,
                       ),
-                      const SizedBox(width: 8),
-                      ExerciseMovementPreview(
-                        exerciseName: exerciseName,
-                        exercise: se.exercise,
-                        size: 40,
-                        animate: false,
-                        excludeSemantics: true,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              exerciseName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.textTheme.titleSmall,
+                      child: isAllDone
+                          ? LiftrIcon(
+                              LiftrIconName.check,
+                              size: 15,
+                              color: colors.onPrimary,
+                            )
+                          : Text(
+                              idxLabel,
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: hasProgress
+                                    ? colors.primary
+                                    : colors.textSecondary,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
                             ),
-                            SizedBox(height: context.appSpacing.space4),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (isAllDone) ...[
-                                  LiftrIcon(
-                                    LiftrIconName.check,
-                                    size: 13,
-                                    color: colors.primary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    collapsedSubtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.textTheme.labelSmall
-                                        ?.copyWith(
-                                      color: isAllDone
-                                          ? colors.primary
-                                          : colors.textTertiary,
-                                      fontFeatures:
-                                          AppTypography.tabularFeatures,
-                                    ),
+                    ),
+                    const SizedBox(width: 10),
+                    ExerciseMovementPreview(
+                      exerciseName: exerciseName,
+                      exercise: se.exercise,
+                      size: 40,
+                      animate: false,
+                      excludeSemantics: true,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            exerciseName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.titleSmall?.copyWith(
+                              color: isAllDone
+                                  ? colors.textSecondary
+                                  : colors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: context.appSpacing.space4),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isAllDone) ...[
+                                LiftrIcon(
+                                  LiftrIconName.check,
+                                  size: 13,
+                                  color: colors.primary,
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  collapsedSubtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: (isAllDone || hasProgress)
+                                        ? colors.primary
+                                        : colors.textTertiary,
+                                    fontWeight: (isAllDone || hasProgress)
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    fontFeatures: AppTypography.tabularFeatures,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      LiftrIcon(
-                        LiftrIconName.chevron,
-                        color: colors.textTertiary,
-                      ),
-                    ],
-                  ),
+                    ),
+                    LiftrIcon(
+                      LiftrIconName.chevron,
+                      color: colors.textTertiary,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -618,18 +656,35 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
     final hasCompactRow =
         !isCardio && (_totalRowsCount > 1 || expandedSetNumber == null);
 
+    final innerHorizontalPadding =
+        MediaQuery.sizeOf(context).width < 360 ? 8.0 : 12.0;
+    final accentColor = widget.fichaColor ?? colors.primary;
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
       onTap: isCardio ? null : _clearManualExpandedSet,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.divider)),
+          color: colors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(radius.medium),
+          border: Border.all(color: colors.borderSubtle),
         ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Container(height: 4, color: accentColor),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                innerHorizontalPadding,
+                12,
+                innerHorizontalPadding,
+                10,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             // Header
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,74 +764,132 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (widget.onSwapExercise != null)
-                      Semantics(
-                        container: true,
-                        label: 'Trocar exercício',
-                        button: true,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            onTap: widget.onSwapExercise,
-                            borderRadius: BorderRadius.circular(radius.small),
-                            child: ExcludeSemantics(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: context.appSpacing.space12,
+                Builder(
+                  builder: (context) {
+                    final compactActions =
+                        MediaQuery.textScalerOf(context).scale(16) >= 24 &&
+                        MediaQuery.sizeOf(context).width < 360;
+                    return ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: compactActions ? 116 : 160,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (widget.onSwapExercise != null)
+                            Semantics(
+                              container: true,
+                              label: 'Trocar exercício',
+                              button: true,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  onTap: widget.onSwapExercise,
+                                  borderRadius: BorderRadius.circular(
+                                    radius.small,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      LiftrIcon(
-                                        LiftrIconName.swap,
-                                        size: 16,
-                                        color: colors.primary,
+                                  child: ExcludeSemantics(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
                                       ),
-                                      AppSpacing.horizontalGap4,
-                                      Text(
-                                        'Trocar',
-                                        style: context.textTheme.labelMedium
-                                            ?.copyWith(
-                                              color: colors.primary,
-                                            ),
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: compactActions
+                                              ? 0
+                                              : (MediaQuery.sizeOf(context)
+                                                          .width <
+                                                      360
+                                                  ? context.appSpacing.space8
+                                                  : context.appSpacing.space12),
+                                        ),
+                                        child: compactActions
+                                            ? Center(
+                                                widthFactor: 1,
+                                                child: LiftrIcon(
+                                                  LiftrIconName.swap,
+                                                  size: 18,
+                                                  color: colors.primary,
+                                                ),
+                                              )
+                                            : Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  LiftrIcon(
+                                                    LiftrIconName.swap,
+                                                    size: 16,
+                                                    color: colors.primary,
+                                                  ),
+                                                  AppSpacing.horizontalGap4,
+                                                  Flexible(
+                                                    child: Text(
+                                                      'Trocar',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: context
+                                                          .textTheme
+                                                          .labelMedium
+                                                          ?.copyWith(
+                                                            color:
+                                                                colors.primary,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isAllDone
+                                  ? colors.primary
+                                  : colors.background,
+                              borderRadius: BorderRadius.circular(radius.small),
+                              border: isAllDone
+                                  ? null
+                                  : Border.all(color: colors.borderSubtle),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                badgeLabel,
+                                maxLines: 1,
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  color: isAllDone
+                                      ? colors.onPrimary
+                                      : colors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: AppTypography.tabularFeatures,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          if (!isCardio && rec != null && rec.isIncrease) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Subir +${_formatWeight(rec.weightDeltaKg)} kg',
+                              textAlign: TextAlign.right,
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    const SizedBox(height: 6),
-                    Text(
-                      badgeLabel,
-                      style: context.textTheme.labelSmall?.copyWith(
-                        color: isAllDone
-                            ? colors.primary
-                            : colors.textTertiary,
-                        fontFeatures: AppTypography.tabularFeatures,
-                      ),
-                    ),
-                    if (!isCardio && rec != null && rec.isIncrease) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Subir +${_formatWeight(rec.weightDeltaKg)} kg',
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: colors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -802,7 +915,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                               rec != null &&
                               rec.consecutiveCeilingHits == 1 &&
                               !rec.isIncrease)
-                        ? 'Teto 1/2 · repita hoje para liberar +${_formatWeight(ProgressionEngine.defaultWeightIncrement(se.exercise?.equipment))} kg'
+                        ? 'Teto 1/2 · repita hoje para liberar +${_formatWeight(widget.weightIncrement)} kg'
                         : '$loggedWorkingReps/$totalTargetReps reps · faltam $repsRemaining para o topo da faixa'),
               style: context.textTheme.labelSmall?.copyWith(
                 color:
@@ -851,9 +964,12 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                                   vertical: context.appSpacing.space8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: colors.surfaceSubtle,
+                                  color: colors.background,
                                   borderRadius: BorderRadius.circular(
                                     radius.full,
+                                  ),
+                                  border: Border.all(
+                                    color: colors.borderSubtle,
                                   ),
                                 ),
                                 child: Row(
@@ -911,9 +1027,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                                   vertical: context.appSpacing.space8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: colors.surfaceSubtle,
+                                  color: colors.background,
                                   borderRadius: BorderRadius.circular(
                                     radius.full,
+                                  ),
+                                  border: Border.all(
+                                    color: colors.primary.withValues(
+                                      alpha: 0.35,
+                                    ),
                                   ),
                                 ),
                                 child: Row(
@@ -1073,7 +1194,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                             if (widget.showRir) ...[
                               AppSpacing.horizontalGap8,
                               SizedBox(
-                                width: 58,
+                                width: 52,
                                 child: Text(
                                   'RIR',
                                   maxLines: 1,
@@ -1285,6 +1406,9 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 },
               ),
             ],
+                ],
+              ),
+            ),
           ],
         ),
       ),

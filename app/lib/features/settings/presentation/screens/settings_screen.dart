@@ -15,6 +15,7 @@ import 'package:personal_fitness_os/core/theme/theme_provider.dart';
 import 'package:personal_fitness_os/core/update/app_update_providers.dart';
 import 'package:personal_fitness_os/core/update/app_update_service.dart';
 import 'package:personal_fitness_os/core/update/app_update_widgets.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
@@ -22,8 +23,15 @@ import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
+import 'package:personal_fitness_os/features/body/data/repositories/weight_repository_impl.dart';
+import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
+import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
+import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
+import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/data/repositories/session_repository_impl.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -119,17 +127,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_isSyncing) return;
     setState(() => _isSyncing = true);
     try {
-      final repo = ref.read(sessionRepositoryProvider);
-      if (repo is SessionRepositoryImpl) {
-        final synced = await repo.syncPendingOperations();
-        if (context.mounted) {
-          context.showSnackBar(
-            synced
-                ? 'Sincronização concluída!'
-                : 'Não foi possível sincronizar agora.',
-            isError: !synced,
-          );
+      var anySynced = false;
+      try {
+        final sessionRepo = ref.read(sessionRepositoryProvider);
+        if (sessionRepo is SessionRepositoryImpl) {
+          if (await sessionRepo.syncPendingOperations()) {
+            anySynced = true;
+          }
         }
+      } catch (_) {}
+      try {
+        final weightRepo = ref.read(weightRepositoryProvider);
+        if (weightRepo is WeightRepositoryImpl) {
+          if (await weightRepo.syncPendingOperations()) {
+            anySynced = true;
+            ref.invalidate(weightHistoryProvider);
+            ref.invalidate(weightStatsProvider);
+          }
+        }
+      } catch (_) {}
+
+      final remaining = ref.read(pendingSyncCountProvider);
+      if (context.mounted) {
+        final ok = anySynced || remaining == 0;
+        context.showSnackBar(
+          ok
+              ? 'Sincronização concluída!'
+              : 'Não foi possível sincronizar agora.',
+          isError: !ok,
+        );
       }
     } finally {
       if (mounted) setState(() => _isSyncing = false);
@@ -446,26 +472,184 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _showExportModal(BuildContext context, UserSettingsState settings) {
+  Future<({String json, int plansCount, int sessionsCount, int weightsCount})>
+      _buildFullExportBackup(UserSettingsState settings) async {
+    final plans = <TrainingPlan>[];
+    try {
+      final loaded = ref.read(trainingPlansStateProvider).asData?.value;
+      if (loaded != null && loaded.isNotEmpty) {
+        plans.addAll(loaded);
+      } else {
+        final localPlans = ref.read(trainingLocalDataSourceProvider)?.getAllPlans();
+        if (localPlans != null) {
+          plans.addAll(localPlans.map((m) => m.toDomain()));
+        }
+      }
+    } catch (_) {}
+
+    final sessionsById = <String, WorkoutSession>{};
+    if (SupabaseConfig.isConfigured) {
+      try {
+        final historyRepo = ref.read(historyRepositoryProvider);
+        final res = await historyRepo.getCompletedSessions(limit: 200);
+        res.fold((list) {
+          for (final s in list) {
+            sessionsById[s.id] = s;
+          }
+        }, (_) {});
+      } catch (_) {}
+    }
+    try {
+      final cachedSessions =
+          ref.read(sessionLocalDataSourceProvider)?.getAllCachedSessions() ??
+              const [];
+      for (final m in cachedSessions) {
+        sessionsById.putIfAbsent(m.id, m.toDomain);
+      }
+    } catch (_) {}
+    final sessions = sessionsById.values.toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+
+    final weightsById = <String, WeightEntry>{};
+    if (SupabaseConfig.isConfigured) {
+      try {
+        final weightRepo = ref.read(weightRepositoryProvider);
+        final res = await weightRepo.getWeightHistory(limit: 365);
+        res.fold((list) {
+          for (final w in list) {
+            weightsById[w.id] = w;
+          }
+        }, (_) {});
+      } catch (_) {}
+    }
+    try {
+      final cachedWeights =
+          ref.read(weightLocalDataSourceProvider)?.getAllEntries() ?? const [];
+      for (final m in cachedWeights) {
+        weightsById.putIfAbsent(m.id, m.toDomain);
+      }
+    } catch (_) {}
+    final weights = weightsById.values.toList()
+      ..sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
+
     final payload = const JsonEncoder.withIndent('  ').convert({
       'app': 'liftr',
+      'schema_version': 2,
       'exported_at': DateTime.now().toIso8601String(),
       'profile': {
         'name': settings.displayName,
+        'biological_sex': settings.biologicalSex,
         'weight_kg': settings.weightKg,
         'height_cm': settings.heightCm,
         'age': settings.age,
+        if (settings.bodyFatPercent != null)
+          'body_fat_percent': settings.bodyFatPercent,
         'goal': settings.goal.name,
-        'calories_target': settings.estimatedDailyCalories,
-        'protein_target_g': settings.estimatedDailyProteinGrams,
+        'experience': settings.experience.name,
+        'activity_level': settings.activityLevel.name,
+        'training_days_per_week': settings.trainingDaysPerWeek,
       },
-      'training': {'default_rest_seconds': settings.defaultRestSeconds},
-      'increments': {
-        'barbell_kg': settings.barbellIncrementKg,
-        'dumbbell_kg': settings.dumbbellIncrementKg,
-        'machine_kg': settings.machineIncrementKg,
+      'training': {
+        'default_rest_seconds': settings.defaultRestSeconds,
+        'increments': {
+          'barbell_kg': settings.barbellIncrementKg,
+          'dumbbell_kg': settings.dumbbellIncrementKg,
+          'machine_kg': settings.machineIncrementKg,
+        },
       },
+      'training_plans': [
+        for (final plan in plans)
+          {
+            'id': plan.id,
+            'name': plan.name,
+            if (plan.description != null) 'description': plan.description,
+            'is_active': plan.isActive,
+            'workouts': [
+              for (final w in plan.workouts)
+                {
+                  'id': w.id,
+                  'name': w.name,
+                  'sort_order': w.sortOrder,
+                  'exercises': [
+                    for (final we in w.exercises)
+                      {
+                        'exercise_id': we.exerciseId,
+                        'name': we.exercise?.name,
+                        'sort_order': we.sortOrder,
+                        'sets_count': we.totalSetsCount,
+                        if (we.notes != null) 'notes': we.notes,
+                      },
+                  ],
+                },
+            ],
+          },
+      ],
+      'workout_sessions': [
+        for (final s in sessions)
+          {
+            'id': s.id,
+            'workout_name': s.workoutName,
+            'status': s.status.name,
+            'started_at': s.startedAt.toIso8601String(),
+            if (s.completedAt != null)
+              'completed_at': s.completedAt!.toIso8601String(),
+            'duration_seconds': s.durationSeconds,
+            'total_volume_kg': s.totalVolumeKg,
+            if (s.notes != null) 'notes': s.notes,
+            'exercises': [
+              for (final se in s.exercises)
+                {
+                  'exercise_id': se.exerciseId,
+                  'name': se.exercise?.name,
+                  'sets': [
+                    for (final st in se.sets)
+                      {
+                        'set_number': st.setNumber,
+                        'set_type': st.setType.name,
+                        'weight_kg': st.weightKg,
+                        'reps_completed': st.repsCompleted,
+                        if (st.durationSeconds != null)
+                          'duration_seconds': st.durationSeconds,
+                        if (st.rirActual != null) 'rir_actual': st.rirActual,
+                        if (st.dropSets.isNotEmpty)
+                          'drop_sets': [
+                            for (final d in st.dropSets) d.toJson(),
+                          ],
+                      },
+                  ],
+                },
+            ],
+          },
+      ],
+      'weight_history': [
+        for (final w in weights)
+          {
+            'id': w.id,
+            'weight_kg': w.weightKg,
+            'measured_at': w.measuredAt.toIso8601String(),
+            if (w.notes != null) 'notes': w.notes,
+          },
+      ],
     });
+
+    return (
+      json: payload,
+      plansCount: plans.length,
+      sessionsCount: sessions.length,
+      weightsCount: weights.length,
+    );
+  }
+
+  Future<void> _showExportModal(
+    BuildContext context,
+    UserSettingsState settings,
+  ) async {
+    final backup = await _buildFullExportBackup(settings);
+    if (!context.mounted) return;
+    final summary =
+        '${pluralize(backup.plansCount, 'programa', 'programas')} · '
+        '${pluralize(backup.sessionsCount, 'treino', 'treinos')} · '
+        '${pluralize(backup.weightsCount, 'registro de peso', 'registros de peso')}';
 
     showLiftrSheet<void>(
       context: context,
@@ -477,17 +661,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(radius.xl),
+            Text(
+              'Backup completo ($summary)',
+              style: ctx.textTheme.labelMedium?.copyWith(
+                color: colors.textSecondary,
+                fontFeatures: AppTypography.tabularFeatures,
               ),
-              child: SelectableText(
-                payload,
-                style: ctx.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                  fontFeatures: AppTypography.tabularFeatures,
+            ),
+            const SizedBox(height: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(radius.xl),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    backup.json,
+                    style: ctx.textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -496,10 +693,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               label: 'Copiar JSON',
               liftrIcon: LiftrIconName.copy,
               onPressed: () {
-                Clipboard.setData(ClipboardData(text: payload));
+                Clipboard.setData(ClipboardData(text: backup.json));
                 Navigator.pop(ctx);
                 context.showSnackBar(
-                  'Dados copiados para a área de transferência',
+                  'Backup completo copiado para a área de transferência',
                 );
               },
             ),

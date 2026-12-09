@@ -3,11 +3,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/features/history/domain/entities/exercise_history_record.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/history_event_type.dart';
-import 'package:personal_fitness_os/features/history/domain/entities/timeline_event.dart';
 import 'package:personal_fitness_os/features/history/domain/repositories/history_repository.dart';
 import 'package:personal_fitness_os/features/history/domain/usecases/get_exercise_history.dart';
-import 'package:personal_fitness_os/features/history/domain/usecases/get_unified_timeline.dart';
 import 'package:personal_fitness_os/features/history/domain/usecases/get_workout_history.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 
@@ -15,18 +12,8 @@ class MockHistoryRepository extends Mock implements HistoryRepository {}
 
 void main() {
   late MockHistoryRepository mockRepo;
-  late GetUnifiedTimelineUseCase getUnifiedTimelineUseCase;
   late GetExerciseHistoryUseCase getExerciseHistoryUseCase;
   late GetWorkoutHistoryUseCase getWorkoutHistoryUseCase;
-
-  final tEvent = TimelineEvent(
-    id: 'e-1',
-    type: HistoryEventType.workout,
-    timestamp: DateTime(2026, 8, 23, 10, 30),
-    title: 'Treino A - Peito',
-    subtitle: '4 séries • 45 min',
-    referenceId: 's-1',
-  );
 
   final tRecord = ExerciseHistoryRecord(
     sessionId: 's-1',
@@ -47,40 +34,10 @@ void main() {
     completedAt: DateTime(2026, 8, 23, 10, 45),
   );
 
-  setUpAll(() {
-    registerFallbackValue(HistoryEventType.workout);
-  });
-
   setUp(() {
     mockRepo = MockHistoryRepository();
-    getUnifiedTimelineUseCase = GetUnifiedTimelineUseCase(mockRepo);
     getExerciseHistoryUseCase = GetExerciseHistoryUseCase(mockRepo);
     getWorkoutHistoryUseCase = GetWorkoutHistoryUseCase(mockRepo);
-  });
-
-  group('GetUnifiedTimelineUseCase', () {
-    test('should return timeline events from repository', () async {
-      when(() => mockRepo.getUnifiedTimeline(
-            type: any(named: 'type'),
-            start: any(named: 'start'),
-            end: any(named: 'end'),
-            limit: any(named: 'limit'),
-          )).thenAnswer((_) async => Success([tEvent]));
-
-      final result = await getUnifiedTimelineUseCase.execute(
-        type: HistoryEventType.workout,
-        limit: 20,
-      );
-
-      expect(result.isSuccess, isTrue);
-      expect((result as Success).value, [tEvent]);
-    });
-
-    test('should reject invalid limit (<= 0)', () async {
-      final result = await getUnifiedTimelineUseCase.execute(limit: 0);
-      expect(result.isError, isTrue);
-      expect((result as Err).failure, isA<ValidationFailure>());
-    });
   });
 
   group('GetExerciseHistoryUseCase', () {

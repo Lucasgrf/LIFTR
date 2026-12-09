@@ -21,8 +21,6 @@ import 'package:personal_fitness_os/features/history/domain/entities/exercise_hi
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/screens/history_screen.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/exercise_history_modal.dart';
-import 'package:personal_fitness_os/features/insights/domain/entities/fitness_insight.dart';
-import 'package:personal_fitness_os/features/insights/presentation/providers/insight_providers.dart';
 import 'package:personal_fitness_os/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:personal_fitness_os/features/profile/presentation/screens/profile_screen.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
@@ -554,16 +552,6 @@ void main() {
           todayWorkout: tLowerA,
           lastCompletedSession: tCompletedSession,
         );
-        final insights = [
-          FitnessInsight(
-            id: 'in-1',
-            title: 'Agachamento pronto para subir',
-            description: 'Complete 2x12 hoje para liberar 62,5 kg.',
-            category: InsightCategory.consistency,
-            severity: InsightSeverity.success,
-            createdAt: kFixedGoldenNow,
-          ),
-        ];
 
         await pumpGoldenWidget(
           tester,
@@ -573,7 +561,6 @@ void main() {
           overrides: [
             dashboardDataProvider.overrideWith((_) async => dashboardData),
             currentWeekSummaryProvider.overrideWith((_) async => tWeekSummary),
-            fitnessInsightsProvider.overrideWith((_) async => insights),
             progressionRepositoryProvider
                 .overrideWithValue(_GoldenProgressionRepository()),
             isOnlineStreamProvider.overrideWith((_) => Stream.value(true)),

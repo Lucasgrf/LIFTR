@@ -617,47 +617,70 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     }
   }
 
-  ({String label, Color bg, Color fg}) _badgeAppearance(BuildContext context) {
+  ({String label, Color bg, Color fg, Color? border}) _badgeAppearance(
+    BuildContext context,
+  ) {
     final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isActive = widget.isExpanded;
 
     final String label;
     final Color bg;
     final Color fg;
+    Color? border;
 
     switch (_setType) {
       case SetType.mobility:
         label = 'MOB';
-        bg = Colors.transparent;
-        fg = colors.textSecondary;
+        bg = isActive ? colors.textPrimary : colors.surfaceSubtle;
+        fg = isActive ? colors.background : colors.textSecondary;
+        border = isActive ? null : colors.borderSubtle;
         break;
       case SetType.warmup:
         label = 'AQ';
-        bg = Colors.transparent;
-        fg = colors.textSecondary;
+        bg = isActive ? colors.textPrimary : colors.surfaceSubtle;
+        fg = isActive ? colors.background : colors.textSecondary;
+        border = isActive ? null : colors.borderInteractive;
         break;
       case SetType.rampUp:
         label = 'REC';
-        bg = Colors.transparent;
-        fg = colors.textSecondary;
+        bg = isActive ? colors.textPrimary : colors.surfaceSubtle;
+        fg = isActive ? colors.background : colors.textSecondary;
+        border = isActive ? null : colors.borderSubtle;
         break;
       case SetType.dropSet:
         label = 'DROP';
-        bg = Colors.transparent;
-        fg = colors.primary;
+        bg = isActive
+            ? colors.primary
+            : colors.primary.withValues(alpha: isDark ? 0.22 : 0.14);
+        fg = isActive ? colors.onPrimary : colors.primary;
+        border = isActive ? null : colors.primary.withValues(alpha: 0.45);
         break;
       case SetType.myoRep:
         label = 'MYO';
-        bg = Colors.transparent;
-        fg = colors.textSecondary;
+        bg = isActive ? colors.textPrimary : colors.surfaceSubtle;
+        fg = isActive ? colors.background : colors.textSecondary;
+        border = isActive ? null : colors.borderSubtle;
         break;
       case SetType.working:
         label = '${widget.setNumber}';
-        bg = Colors.transparent;
-        fg = _isCompleted ? colors.primary : colors.textSecondary;
+        if (isActive && !_isCompleted) {
+          bg = colors.textPrimary;
+          fg = colors.background;
+          border = null;
+        } else if (_isCompleted) {
+          bg = colors.primary.withValues(alpha: isDark ? 0.24 : 0.14);
+          fg = colors.primary;
+          border = colors.primary.withValues(alpha: 0.4);
+        } else {
+          bg = Colors.transparent;
+          fg = colors.textSecondary;
+          border = colors.borderSubtle;
+        }
         break;
     }
 
-    return (label: label, bg: bg, fg: fg);
+    return (label: label, bg: bg, fg: fg, border: border);
   }
 
   Widget _buildBadgeBox(BuildContext context) {
@@ -675,6 +698,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
           decoration: BoxDecoration(
             color: appearance.bg,
             borderRadius: BorderRadius.circular(radius.small),
+            border: appearance.border != null
+                ? Border.all(color: appearance.border!)
+                : null,
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1014,25 +1040,26 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: Colors.transparent,
+                    color: isDone ? colors.primary : colors.textPrimary,
                     borderRadius: BorderRadius.circular(radius.full),
-                    border: Border.all(
-                      color: isDone ? colors.primary : colors.divider,
-                    ),
                   ),
                   child: _isSaving
                       ? Padding(
                           padding: EdgeInsets.all(context.appSpacing.space8),
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: colors.textPrimary,
+                            color: isDone
+                                ? colors.onPrimary
+                                : colors.background,
                           ),
                         )
                       : Center(
                           child: LiftrIcon(
                             LiftrIconName.check,
                             size: 20,
-                            color: isDone ? colors.primary : colors.textTertiary,
+                            color: isDone
+                                ? colors.onPrimary
+                                : colors.background,
                           ),
                         ),
                 ),
@@ -1042,11 +1069,24 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         ),
       );
 
+      final isDarkCardio = Theme.of(context).brightness == Brightness.dark;
       return Container(
         constraints: const BoxConstraints(minHeight: 58),
-        padding: EdgeInsets.symmetric(vertical: context.appSpacing.space4),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.appSpacing.space8,
+          vertical: context.appSpacing.space8,
+        ),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.divider)),
+          color: isDone
+              ? colors.primary.withValues(alpha: isDarkCardio ? 0.14 : 0.08)
+              : colors.background,
+          borderRadius: BorderRadius.circular(radius.small),
+          border: Border.all(
+            color: isDone
+                ? colors.primary.withValues(alpha: 0.35)
+                : colors.borderSubtle,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1236,23 +1276,25 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                 height: 42,
                 decoration: BoxDecoration(
                   color: hasPendingEdit
-                      ? colors.primaryMuted
-                      : Colors.transparent,
+                      ? colors.primary.withValues(alpha: 0.16)
+                      : isDone
+                          ? colors.primary
+                          : colors.textPrimary,
                   borderRadius: BorderRadius.circular(radius.full),
-                  border: Border.all(
-                    color: hasPendingEdit
-                        ? colors.primary
-                        : isDone
-                            ? colors.primary
-                            : colors.divider,
-                  ),
+                  border: hasPendingEdit
+                      ? Border.all(color: colors.primary, width: 2)
+                      : null,
                 ),
                 child: _isSaving
                     ? Padding(
                         padding: EdgeInsets.all(context.appSpacing.space8),
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: colors.textPrimary,
+                          color: hasPendingEdit
+                              ? colors.primary
+                              : isDone
+                                  ? colors.onPrimary
+                                  : colors.background,
                         ),
                       )
                     : Center(
@@ -1262,8 +1304,8 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                           color: hasPendingEdit
                               ? colors.primary
                               : isDone
-                                  ? colors.primary
-                                  : colors.textTertiary,
+                                  ? colors.onPrimary
+                                  : colors.background,
                         ),
                       ),
               ),
@@ -1294,19 +1336,22 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
               height: 48,
               child: Center(
                 child: Ink(
-                  width: 42,
-                  height: 42,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: hasPendingEdit
-                        ? colors.primaryMuted
-                        : Colors.transparent,
+                        ? colors.primary.withValues(alpha: 0.16)
+                        : isDone
+                            ? colors.primary
+                            : Colors.transparent,
                     borderRadius: BorderRadius.circular(radius.full),
                     border: Border.all(
                       color: hasPendingEdit
                           ? colors.primary
                           : isDone
                               ? colors.primary
-                              : colors.divider,
+                              : colors.borderInteractive,
+                      width: hasPendingEdit ? 2 : 1.5,
                     ),
                   ),
                   child: _isSaving
@@ -1314,17 +1359,19 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                           padding: EdgeInsets.all(context.appSpacing.space8),
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: colors.textPrimary,
+                            color: isDone
+                                ? colors.onPrimary
+                                : colors.textPrimary,
                           ),
                         )
                       : Center(
                           child: LiftrIcon(
                             LiftrIconName.check,
-                            size: 20,
+                            size: 18,
                             color: hasPendingEdit
                                 ? colors.primary
                                 : isDone
-                                    ? colors.primary
+                                    ? colors.onPrimary
                                     : colors.textTertiary,
                           ),
                         ),
@@ -1374,6 +1421,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                 flex: 12,
                                 child: _CompactValueCell(
                                   valueText: weightText,
+                                  isCompleted: isDone,
                                 ),
                               ),
                               AppSpacing.horizontalGap8,
@@ -1381,15 +1429,17 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                                 flex: 10,
                                 child: _CompactValueCell(
                                   valueText: repsText,
+                                  isCompleted: isDone,
                                 ),
                               ),
                               if (widget.showRir) ...[
                                 AppSpacing.horizontalGap8,
                                 SizedBox(
-                                  width: 58,
+                                  width: 52,
                                   child: _CompactValueCell(
                                     valueText:
                                         'RIR ${_rir ?? widget.defaultRir}',
+                                    isCompleted: isDone,
                                   ),
                                 ),
                               ],
@@ -1934,6 +1984,43 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       },
     );
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final BoxDecoration rowDecoration;
+    final EdgeInsets rowPadding;
+    final EdgeInsets rowMargin;
+
+    if (widget.isExpanded) {
+      rowDecoration = BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(radius.small),
+        border: Border.all(
+          color: colors.primary,
+          width: 1.5,
+        ),
+      );
+      rowPadding = const EdgeInsets.symmetric(horizontal: 6, vertical: 8);
+      rowMargin = const EdgeInsets.symmetric(vertical: 4);
+    } else if (isDone) {
+      rowDecoration = BoxDecoration(
+        color: colors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(radius.small),
+      );
+      rowPadding = EdgeInsets.symmetric(
+        horizontal: context.appSpacing.space4,
+        vertical: context.appSpacing.space4,
+      );
+      rowMargin = const EdgeInsets.symmetric(vertical: 2);
+    } else {
+      rowDecoration = BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.divider)),
+      );
+      rowPadding = EdgeInsets.symmetric(
+        horizontal: context.appSpacing.space4,
+        vertical: context.appSpacing.space4,
+      );
+      rowMargin = EdgeInsets.zero;
+    }
+
     final rowContainer = GestureDetector(
       behavior: widget.isExpanded
           ? HitTestBehavior.opaque
@@ -1943,10 +2030,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       excludeFromSemantics: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: 58),
-        padding: EdgeInsets.symmetric(vertical: context.appSpacing.space4),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.divider)),
-        ),
+        margin: rowMargin,
+        padding: rowPadding,
+        decoration: rowDecoration,
         child: animatedBody,
       ),
     );
@@ -1962,18 +2048,22 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
 }
 
 class _CompactValueCell extends StatelessWidget {
-  const _CompactValueCell({required this.valueText});
+  const _CompactValueCell({
+    required this.valueText,
+    required this.isCompleted,
+  });
 
   final String valueText;
+  final bool isCompleted;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
     return Container(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      constraints: const BoxConstraints(minHeight: 48),
       alignment: Alignment.center,
-      padding: EdgeInsets.symmetric(horizontal: context.appSpacing.space8),
+      padding: EdgeInsets.symmetric(horizontal: context.appSpacing.space4),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -1981,8 +2071,8 @@ class _CompactValueCell extends StatelessWidget {
           maxLines: 1,
           softWrap: false,
           style: context.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: colors.primary,
+            fontWeight: isCompleted ? FontWeight.w700 : FontWeight.w500,
+            color: isCompleted ? colors.primary : colors.textSecondary,
             fontFeatures: AppTypography.tabularFeatures,
           ),
         ),
@@ -2024,11 +2114,11 @@ class _TactileStepper extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: hasError ? colors.danger : colors.divider,
-            width: hasError ? 1.5 : 1,
-          ),
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(radius.small),
+        border: Border.all(
+          color: hasError ? colors.danger : colors.border,
+          width: hasError ? 1.5 : 1,
         ),
       ),
       child: Row(
@@ -2057,7 +2147,9 @@ class _TactileStepper extends StatelessWidget {
               ),
             ),
           ),
-          AppSpacing.horizontalGap8,
+          AppSpacing.horizontalGap4,
+          Container(width: 1, height: 24, color: colors.divider),
+          AppSpacing.horizontalGap4,
           Expanded(
             child: Semantics(
               label: valueLabel ??
@@ -2106,7 +2198,7 @@ class _TactileStepper extends StatelessWidget {
                                   softWrap: false,
                                   style:
                                       context.textTheme.labelSmall?.copyWith(
-                                    color: colors.textTertiary,
+                                    color: colors.textSecondary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -2121,7 +2213,9 @@ class _TactileStepper extends StatelessWidget {
               ),
             ),
           ),
-          AppSpacing.horizontalGap8,
+          AppSpacing.horizontalGap4,
+          Container(width: 1, height: 24, color: colors.divider),
+          AppSpacing.horizontalGap4,
           Semantics(
             label: incrementLabel,
             button: true,

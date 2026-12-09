@@ -59,6 +59,7 @@ class ProgressionEngine {
     required int targetRepsMax,
     int targetRir = 2,
     String? equipment,
+    double? weightIncrementKg,
     List<ExercisePerformanceHistory> previousHistories = const [],
   }) {
     final workingSets = history.workingSets;
@@ -159,7 +160,9 @@ class ProgressionEngine {
         );
       }
 
-      final delta = defaultWeightIncrement(equipment);
+      final delta = (weightIncrementKg != null && weightIncrementKg > 0)
+          ? weightIncrementKg
+          : defaultWeightIncrement(equipment);
       final newWeight = baseWeight + delta;
 
       return ProgressionRecommendation(

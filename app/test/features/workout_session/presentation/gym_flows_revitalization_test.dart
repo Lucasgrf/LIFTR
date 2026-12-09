@@ -12,7 +12,6 @@ import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
-import 'package:personal_fitness_os/features/insights/presentation/providers/insight_providers.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
 import 'package:personal_fitness_os/features/progression/domain/repositories/progression_repository.dart';
 import 'package:personal_fitness_os/features/progression/presentation/providers/progression_providers.dart';
@@ -319,7 +318,6 @@ void main() {
                       lastCompletedSession: sampleSession,
                     ),
                   ),
-                  fitnessInsightsProvider.overrideWith((_) async => const []),
                   progressionRepositoryProvider.overrideWithValue(
                     _StubProgressionRepository(),
                   ),

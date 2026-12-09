@@ -26,6 +26,7 @@ import 'package:personal_fitness_os/features/dashboard/domain/entities/weekly_st
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/widgets/last_completed_workout_card.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_workout_banner.dart';
+import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_workout_carousel.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
@@ -312,30 +313,53 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     padding: const EdgeInsets.fromLTRB(0, 32, 0, 32),
                     children: [
                       ResponsiveContainer(
+                        child: _DashboardHeader(
+                          date: date,
+                          displayName: settings.displayName,
+                          avatarUrl: settings.avatarUrl,
+                          avatarStoragePath: settings.avatarStoragePath,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (data.activeSession == null &&
+                          orderedWorkouts.length >= 2)
+                        TodayWorkoutCarousel(
+                          workouts: orderedWorkouts,
+                          selectedIndex: resolvedIndex,
+                          activePlan: plan,
+                          colorOverrides: colorOverrides,
+                          isLoading: _isStartingWorkout,
+                          onWorkoutSelected: (selected) {
+                            setState(() {
+                              _selectedOutOfOrderWorkoutId =
+                                  selected.id == orderedWorkouts.first.id
+                                      ? null
+                                      : selected.id;
+                            });
+                          },
+                          onStartWorkout: _startWorkout,
+                        )
+                      else
+                        ResponsiveContainer(
+                          child: TodayWorkoutBanner(
+                            activeSession: data.activeSession,
+                            todayWorkout: workout,
+                            activePlan: plan,
+                            isLoading: _isStartingWorkout,
+                            queuePosition: orderedWorkouts.isNotEmpty
+                                ? resolvedIndex + 1
+                                : null,
+                            queueTotal: orderedWorkouts.isNotEmpty
+                                ? orderedWorkouts.length
+                                : null,
+                            isOutOfOrder: isOutOfOrder,
+                            onStartWorkout: _startWorkout,
+                          ),
+                        ),
+                      ResponsiveContainer(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _DashboardHeader(
-                              date: date,
-                              displayName: settings.displayName,
-                              avatarUrl: settings.avatarUrl,
-                              avatarStoragePath: settings.avatarStoragePath,
-                            ),
-                            const SizedBox(height: 16),
-                            TodayWorkoutBanner(
-                              activeSession: data.activeSession,
-                              todayWorkout: workout,
-                              activePlan: plan,
-                              isLoading: _isStartingWorkout,
-                              queuePosition: orderedWorkouts.isNotEmpty
-                                  ? resolvedIndex + 1
-                                  : null,
-                              queueTotal: orderedWorkouts.isNotEmpty
-                                  ? orderedWorkouts.length
-                                  : null,
-                              isOutOfOrder: isOutOfOrder,
-                              onStartWorkout: _startWorkout,
-                            ),
                             if (workout == null &&
                                 data.activeSession == null) ...[
                               const LiftrBlankFicheDeck(),
@@ -347,11 +371,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             if (data.activeSession == null &&
                                 workout != null &&
                                 remainingEdges.isNotEmpty) ...[
-                              _QueueEdges(
-                                workouts: remainingEdges,
-                                colorOverrides: colorOverrides,
-                              ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 4),
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   final nextWorkout = Text(
@@ -624,45 +644,6 @@ class _HeaderAvatarThumb extends StatelessWidget {
       );
     }
     return fallback();
-  }
-}
-
-class _QueueEdges extends StatelessWidget {
-  const _QueueEdges({required this.workouts, required this.colorOverrides});
-
-  final List<Workout> workouts;
-  final Map<String, int> colorOverrides;
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = workouts.take(4).toList();
-    if (visible.isEmpty) return const SizedBox.shrink();
-    const step = 8.0;
-    return SizedBox(
-      height: step * (visible.length - 1) + 10,
-      child: Stack(
-        children: [
-          for (var index = 0; index < visible.length; index++)
-            Positioned(
-              top: index * step,
-              left: (index + 1) * 8,
-              right: (index + 1) * 8,
-              child: Container(
-                height: 10,
-                decoration: BoxDecoration(
-                  color: resolveWorkoutCardColor(
-                    visible[index],
-                    colorOverrides,
-                  ),
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(6),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
 

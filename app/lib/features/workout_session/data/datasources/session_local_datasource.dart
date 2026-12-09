@@ -130,16 +130,56 @@ class SessionLocalDataSource {
     }
   }
 
+  Set<String> _protectedSessionIds(Map<String, Map<String, dynamic>> map) {
+    final protected = <String>{};
+    for (final entry in map.entries) {
+      if (entry.value['status'] == 'in_progress') {
+        protected.add(entry.key);
+      }
+    }
+    for (final op in getPendingOps()) {
+      final sessionId = op.payload['session_id'] as String?;
+      if (sessionId != null && sessionId.isNotEmpty) {
+        protected.add(sessionId);
+      }
+      if (op.type == PendingSessionOpType.startSession ||
+          op.type == PendingSessionOpType.finishSession ||
+          op.type == PendingSessionOpType.abandonSession) {
+        final id = op.payload['id'] as String?;
+        if (id != null && id.isNotEmpty) {
+          protected.add(id);
+        }
+      }
+    }
+    return protected;
+  }
+
   Future<void> _writeSessionsMap(Map<String, Map<String, dynamic>> map) async {
-    // Retain up to 20 most recent sessions to bound storage size.
+    // Retain up to 20 most recent sessions while NEVER evicting active
+    // sessions or any session that still has unsynced pending outbox ops.
     if (map.length > 20) {
-      final entries = map.entries.toList()
-        ..sort((a, b) {
-          final aTime = a.value['started_at'] as String? ?? '';
-          final bTime = b.value['started_at'] as String? ?? '';
-          return bTime.compareTo(aTime);
-        });
-      map = {for (final e in entries.take(20)) e.key: e.value};
+      final protectedIds = _protectedSessionIds(map);
+      final retained = <String, Map<String, dynamic>>{};
+      final candidates = <MapEntry<String, Map<String, dynamic>>>[];
+      for (final entry in map.entries) {
+        if (protectedIds.contains(entry.key)) {
+          retained[entry.key] = entry.value;
+        } else {
+          candidates.add(entry);
+        }
+      }
+      candidates.sort((a, b) {
+        final aTime = a.value['started_at'] as String? ?? '';
+        final bTime = b.value['started_at'] as String? ?? '';
+        return bTime.compareTo(aTime);
+      });
+      final remainingSlots = 20 - retained.length;
+      if (remainingSlots > 0) {
+        for (final entry in candidates.take(remainingSlots)) {
+          retained[entry.key] = entry.value;
+        }
+      }
+      map = retained;
     }
     await _prefs.setString(_effectiveSessionsKey, jsonEncode(map));
   }
@@ -203,10 +243,16 @@ class SessionLocalDataSource {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return [];
-      return decoded
-          .whereType<Map>()
-          .map((e) => PendingSessionOp.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
+      final ops = <PendingSessionOp>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try {
+          ops.add(PendingSessionOp.fromJson(Map<String, dynamic>.from(item)));
+        } catch (_) {
+          // Skip a single malformed entry without discarding valid queued ops.
+        }
+      }
+      return ops;
     } catch (_) {
       return [];
     }

@@ -49,6 +49,21 @@ class SwitchProgramSheet extends ConsumerStatefulWidget {
 
 class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
   String? _busyKey;
+  late List<TrainingPlan> _plans;
+
+  @override
+  void initState() {
+    super.initState();
+    _plans = List<TrainingPlan>.from(widget.plans);
+  }
+
+  @override
+  void didUpdateWidget(covariant SwitchProgramSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plans != widget.plans) {
+      _plans = List<TrainingPlan>.from(widget.plans);
+    }
+  }
 
   Future<void> _activatePlan(TrainingPlan plan) async {
     if (plan.isActive || _busyKey != null) return;
@@ -70,6 +85,63 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
         userFacingMessage(failure, context: 'SwitchProgramSheet._activatePlan'),
         isError: true,
       ),
+    );
+  }
+
+  Future<void> _deletePlan(TrainingPlan plan) async {
+    if (_busyKey != null) return;
+    final confirmed = await showLiftrConfirmDialog(
+      context,
+      title: 'Excluir "${plan.name}"?',
+      message: plan.isActive
+          ? 'Este é o seu programa ativo. O programa e suas fichas serão removidos, mas seu histórico de cargas e treinos concluídos continua preservado.'
+          : 'O programa e suas fichas serão removidos. Seu histórico de cargas continua preservado.',
+      confirmLabel: 'Excluir',
+      liftrIcon: LiftrIconName.trash,
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busyKey = plan.id);
+    final deleteResult = await ref
+        .read(deleteTrainingPlanUseCaseProvider)
+        .execute(plan.id);
+    if (!mounted) return;
+
+    await deleteResult.fold(
+      (_) async {
+        final remaining = _plans.where((p) => p.id != plan.id).toList();
+        if (plan.isActive && remaining.isNotEmpty) {
+          final fallback = remaining.first;
+          final activateResult = await ref
+              .read(setActiveTrainingPlanUseCaseProvider)
+              .execute(fallback.id);
+          activateResult.fold(
+            (activated) {
+              remaining[0] = activated;
+            },
+            (_) {},
+          );
+        }
+        ref.read(trainingPlansStateProvider.notifier).refresh();
+        ref.invalidate(dashboardDataProvider);
+        if (!mounted) return;
+        setState(() {
+          _plans = remaining;
+          _busyKey = null;
+        });
+        context.showSnackBar('Programa "${plan.name}" excluído.');
+        if (remaining.isEmpty) {
+          Navigator.pop(context);
+        }
+      },
+      (failure) async {
+        setState(() => _busyKey = null);
+        context.showSnackBar(
+          userFacingMessage(failure, context: 'SwitchProgramSheet._deletePlan'),
+          isError: true,
+        );
+      },
     );
   }
 
@@ -241,7 +313,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                 },
               ),
               const SizedBox(height: 18),
-              if (widget.plans.isNotEmpty) ...[
+              if (_plans.isNotEmpty) ...[
                 Text(
                   'Seus programas',
                   style: context.textTheme.labelMedium?.copyWith(
@@ -249,7 +321,7 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                ...widget.plans.map((plan) {
+                ..._plans.map((plan) {
                   final busy = _busyKey == plan.id;
                   return Column(
                     children: [
@@ -324,16 +396,43 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
                                 button: true,
                                 child: IconButton(
                                   tooltip: 'Compartilhar ${plan.name}',
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
-                                    ExportPlanSheet.show(context, plan: plan);
-                                  },
+                                  onPressed: _busyKey != null
+                                      ? null
+                                      : () {
+                                          HapticFeedback.selectionClick();
+                                          ExportPlanSheet.show(
+                                            context,
+                                            plan: plan,
+                                          );
+                                        },
                                   constraints: const BoxConstraints(
                                     minWidth: 48,
                                     minHeight: 48,
                                   ),
                                   icon: LiftrIcon(
                                     LiftrIconName.share,
+                                    size: 18,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              Semantics(
+                                label: 'Excluir ${plan.name}',
+                                button: true,
+                                child: IconButton(
+                                  tooltip: 'Excluir ${plan.name}',
+                                  onPressed: _busyKey != null
+                                      ? null
+                                      : () {
+                                          HapticFeedback.lightImpact();
+                                          _deletePlan(plan);
+                                        },
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  icon: LiftrIcon(
+                                    LiftrIconName.trash,
                                     size: 18,
                                     color: colors.textSecondary,
                                   ),

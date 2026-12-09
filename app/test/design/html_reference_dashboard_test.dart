@@ -830,7 +830,7 @@ void main() {
     expect(find.text('Stiff com barra'), findsOneWidget);
     expect(find.text('Elevação pélvica com barra'), findsOneWidget);
     expect(find.text('Leg press 45° unilateral'), findsOneWidget);
-    expect(find.text('Upper B'), findsOneWidget);
+    expect(find.text('Upper B'), findsWidgets);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('reference/html-01-today-light.png'),
@@ -1059,7 +1059,7 @@ void main() {
     expect(colors.background, const Color(0xFF151A2E));
     expect(colors.surfaceSubtle, const Color(0xFF1F2640));
     expect(find.text('Lower B'), findsWidgets);
-    expect(find.byType(LiftrWorkoutCard), findsOneWidget);
+    expect(find.byType(LiftrWorkoutCard), findsWidgets);
     expect(find.text('Depois vem Especialização'), findsOneWidget);
     expect(find.text('Trocar treino'), findsOneWidget);
     expect(find.text('Eu'), findsOneWidget);

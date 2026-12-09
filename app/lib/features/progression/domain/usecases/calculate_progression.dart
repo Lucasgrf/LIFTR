@@ -20,6 +20,7 @@ class CalculateProgressionUseCase {
     required int targetRepsMax,
     int targetRir = 2,
     String? equipment,
+    double? weightIncrementKg,
   }) async {
     final historiesResult = await _repository.getRecentExercisePerformances(
       exerciseId,
@@ -58,6 +59,7 @@ class CalculateProgressionUseCase {
       targetRepsMax: targetRepsMax,
       targetRir: targetRir,
       equipment: equipment,
+      weightIncrementKg: weightIncrementKg,
     );
 
     return Success(recommendation);

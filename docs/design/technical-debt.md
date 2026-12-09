@@ -55,86 +55,13 @@ Registro de dívidas técnicas identificadas durante a execução da auditoria d
   2. Na build `play`, omitir `REQUEST_INSTALL_PACKAGES` do manifesto e desativar `AppUpdateService`, banner de atualização e entrada de autoatualização em `SettingsScreen`.
   3. Substituir o mecanismo nas builds da loja pela **Google Play In-App Updates API**.
 
-## 8. [Backlog — Não bloqueador] Ausência de UI para exclusão de planos de treino
+## 8. [Resolvido] Exclusão de planos de treino na UI
 
-- **Contexto:** `deleteTrainingPlanUseCaseProvider` (em `app/lib/features/training/presentation/providers/training_providers.dart`) e os respectivos métodos de domínio/dados existem desde o commit `27eda13`, mas nunca tiveram ponto de chamada na UI.
-- **Impacto adicional:** Essa UI também é a saída manual para o usuário remover eventuais planos órfãos/incompletos caso uma falha de rollback em `SwitchProgramSheet` impeça a exclusão automática (`deleteTrainingPlan`).
-- **Ação futura:** Expor a opção de excluir plano (por exemplo em `TrainingPlanDetailScreen` e/ou `SwitchProgramSheet`), protegida por `showLiftrConfirmDialog(..., isDestructive: true)` e tratando a reativação de outro plano caso o plano ativo seja excluído.
+- **Resolução:** `SwitchProgramSheet` agora expõe a ação de excluir programa (`LiftrIconName.trash`, alvo `48×48dp`), protegida por `showLiftrConfirmDialog(..., isDestructive: true)`, ativando automaticamente o próximo programa restante quando o programa ativo é excluído.
 
-## 9. [Backlog — Integração Backend] Seção WhatsApp Coach oculta nas Configurações
+## 9–11. [Encerrado] Integração WhatsApp Coach e esquema PT-BR paralelo (`perfil` / `pesagem`)
 
-- **Contexto:** O backend WhatsApp (Deno) mantém `public.perfil` (`whatsapp_numero`, `horario_relatorio`, `silencio_inicio`, `silencio_fim`), enquanto o aplicativo Flutter lê e persiste hoje `public.user_profiles` + `SharedPreferences` local e ainda não possui fluxo real de vinculação/OTP nem sincronização desses campos.
-- **Decisão nesta branch:** A seção **WhatsApp** foi ocultada em `Configurações` (`SettingsScreen`) para evitar exibir um estado enganoso (`"Não conectado"` ou horários locais não sincronizados) para usuários que já utilizam o bot no WhatsApp.
-- **Ação futura:** Conectar o app à tabela/endpoint autoritativo do vínculo WhatsApp (lendo `whatsapp_numero` mascarado e preferências de `perfil`/RPC dedicada) e implementar fluxo real de vinculação/verificação antes de reexibir a seção em `SettingsScreen`.
-
-## 10. [Prioridade Alta — Banco de Dados] Esquemas paralelos entre App Flutter e Bot WhatsApp (`user_profiles` / `weight_entries` vs `perfil` / `pesagem`)
-
-- **Contexto e consequência:** O aplicativo Flutter lê e grava em `public.user_profiles` e `public.weight_entries`, enquanto o backend/bot do WhatsApp (Deno, `supabase/functions/_shared/repo/supabase_repo.ts`) espera `public.perfil` e `public.pesagem` (`20261103000001_schema_inicial.sql`, com `origem in ('app', 'whatsapp', 'foto')`). Como consequência direta, **a aba Peso no app não compartilha pesagens com o canal WhatsApp**, e os modelos cadastrais divergem entre código Flutter e Edge Functions Deno.
-- **Sobreposição de colunas (verificada contra produção `keqlezlqyxdygiqulgau` e `20261103000001_schema_inicial.sql`):**
-  - **`public.user_profiles` vs `public.perfil`:**
-    - `id` ↔ `usuario_id` (ambos `uuid PK` referenciando `auth.users(id)`)
-    - `biological_sex` (sem `CHECK`; app envia `'male'`/`'female'`) / `gender` (`CHECK in ('male','female','other','prefer_not_to_say')`) ↔ `sexo` (`CHECK in ('masculino', 'feminino')`)
-    - `age` (`integer`) / `date_of_birth` (`date`) ↔ `nascimento` (`date`)
-    - `height_cm` (`numeric(5,1)` em produção, reconciliada em `20261127000002_reconcile_production_schema_drift.sql`) ↔ `altura_cm` (`numeric(5,1) check (between 100 and 250)`)
-    - `body_fat_percent` (`numeric(4,1)`) ↔ `percentual_gordura` (`numeric(4,1) check (between 3 and 70)`)
-    - `goal` (`bulking | cutting | maintenance`) ↔ `objetivo` (`bulking | cutting | manutencao`)
-    - `experience` (`beginner | intermediate | advanced`) ↔ `experiencia` (`iniciante | intermediario` — sem `avancado` no `CHECK`)
-    - `activity_level` (`sedentary | lightlyActive | moderatelyActive | veryActive`) ↔ `atividade` (`sedentario | leve | moderado | alto`)
-    - `timezone` ↔ `fuso`
-    - `created_at` ↔ `criado_em`
-    - *Exclusivas de `user_profiles`:* `display_name`, `avatar_url`, `avatar_storage_path`, `weight_kg`, `preferred_weight_unit`, `preferred_measurement_unit`, `updated_at`.
-    - *Exclusivas de `perfil`:* `whatsapp_numero` (`unique`), `horario_relatorio`, `silencio_inicio`, `silencio_fim`, `sinal_transtorno_alimentar`.
-  - **`public.weight_entries` vs `public.pesagem`:**
-    - `id` ↔ `id` (`uuid PK`)
-    - `user_id` ↔ `usuario_id` (`uuid not null default auth.uid()`)
-    - `weight` (`numeric(5,2)`, sem `CHECK` no SQL; app valida `20–400 kg`) ↔ `peso_kg` (`numeric(5,2) check (between 30 and 300)`)
-    - `measured_at` (`timestamptz`) ↔ `data` (`date` — divergência de granularidade temporal)
-    - `created_at` ↔ `criado_em` (`timestamptz`)
-    - *Exclusiva de `weight_entries`:* `notes` (`text`).
-    - *Exclusiva de `pesagem`:* `origem` (`'app' | 'whatsapp' | 'foto'`).
-    - Nenhuma das duas tabelas possui `UNIQUE` por usuário/dia hoje (ambas têm apenas índices não-únicos).
-- **Situação real verificada no banco de produção (`LIFTR`, `keqlezlqyxdygiqulgau`, 2026-11-27):**
-  - `public.perfil`: **tabela não existe em produção** (`20261103000001_schema_inicial.sql` nunca foi aplicada ao projeto `LIFTR` — existe apenas no repositório).
-  - `public.pesagem`: **tabela não existe em produção**.
-  - `public.user_profiles`: **`1` linha** (`count(height_cm) = 1`).
-  - `public.weight_entries`: **`0` linhas**.
-  - As 24 tabelas existentes hoje em produção pertencem exclusivamente ao esquema Flutter; `supabase/seed/seed.sql` também não roda nesse projeto em produção.
-- **Opções de unificação (com menor custo dado `weight_entries = 0` e `perfil`/`pesagem` ausentes em prod):**
-  - **Opção 1 — Adotar `user_profiles` e `weight_entries` como fonte única (adaptando o bot WhatsApp Deno):**
-    - Como produção já usa `user_profiles` (`1` linha) e `weight_entries` (`0` linhas) e `perfil`/`pesagem` não existem no banco ativo, adicionar apenas os campos WhatsApp em `user_profiles` (ou tabela satélite `whatsapp_links`) e adicionar `measured_date` + `source ('app'|'whatsapp'|'foto')` + `UNIQUE (user_id, measured_date)` em `weight_entries`, adaptando `supabase/functions/_shared/repo/supabase_repo.ts` e aposentando o schema PT-BR paralelo antes que chegue à produção.
-    - *Prós:* zero migração de dados no app Flutter nem risco de quebra de builds instaladas; aproveita todas as 24 tabelas já ativas com RLS em produção e elimina permanentemente o esquema paralelo antes de existir dado em `perfil`/`pesagem`.
-    - *Contras:* exige refatorar as queries das Edge Functions Deno (`supabase_repo.ts`) do schema PT-BR para os nomes/enums de `user_profiles` e `weight_entries`.
-  - **Opção 2 — Aplicar `perfil`/`pesagem` como fonte única e migrar o app Flutter:**
-    - Criar `perfil` e `pesagem` em produção, estender ambas com colunas de UI (`display_name`, `avatar_*`, `notes`), migrar o `1` perfil de `user_profiles` (`weight_entries` tem `0` linhas) e apontar os datasources do Flutter para `perfil`/`pesagem`.
-    - *Prós:* mantém intacto o contrato das Edge Functions Deno (`supabase_repo.ts`) e aproveita `origem` e `fuso` nativos.
-    - *Contras:* exige alterar os datasources/DTOs do app Flutter e coordenar atualização forçada de builds em produção antes de desativar `user_profiles`/`weight_entries`.
-
-## 11. [Backlog — Banco de Dados — NÃO APLICAR ANTES DA DECISÃO DE UNIFICAÇÃO] Unicidade atômica de `weight_entries` e política com pesagem do WhatsApp
-
-- **Aviso obrigatório:** **NÃO aplicar esta migração antes da decisão de unificação da Seção 10.** Caso a Opção 1 (`pesagem` como fonte única) seja escolhida, a restrição `UNIQUE (usuario_id, data)` deve ser aplicada diretamente em `public.pesagem` e não em `public.weight_entries`.
-- **Contexto:** Hoje o aplicativo Flutter grava e lê pesagens em `public.weight_entries` (apenas índice não-único `idx_weight_entries_user_date`), usando read-then-write (`fetchWeightEntriesInRange` no dia civil local + `update`/`insert`), enquanto o backend WhatsApp (Deno) grava em `public.pesagem` (`usuario_id, data, peso_kg, origem`). Por isso, hoje uma edição de peso no perfil não sobrescreve registros de `pesagem`, mas ainda não há garantia atômica contra duplicatas concorrentes em `weight_entries` (ex.: dois dispositivos).
-- **Migração SQL proposta (NÃO aplicada nesta branch — revisar antes de executar em produção):**
-  ```sql
-  -- 1. Adicionar coluna de data local e origem na tabela weight_entries
-  alter table public.weight_entries
-    add column if not exists measured_date date,
-    add column if not exists source text not null default 'app'
-      check (source in ('app', 'whatsapp'));
-
-  -- 2. Backfill no fuso do usuário (ou America/Sao_Paulo como fallback)
-  update public.weight_entries
-  set measured_date = (measured_at at time zone 'America/Sao_Paulo')::date
-  where measured_date is null;
-
-  alter table public.weight_entries
-    alter column measured_date set not null;
-
-  -- 3. Restrição única atômica (1 pesagem por usuário por dia civil)
-  alter table public.weight_entries
-    add constraint weight_entries_user_date_unique
-    unique (user_id, measured_date);
-  ```
-- **Decisão pendente ao unificar WhatsApp + App:** definir na cláusula `ON CONFLICT (user_id, measured_date) DO UPDATE` se uma edição manual em `Perfil → Dados corporais` pode atualizar pesagem já vinda do WhatsApp no mesmo dia ou se `source = 'whatsapp'` tem precedência quando mais recente.
+- **Decisão aplicada:** O bot WhatsApp (`supabase/functions/orquestrador`, `whatsapp-webhook`, `cron-relatorio-semanal`, `skills/`, `evals/`) e a migração PT-BR não aplicada (`20261103000001_schema_inicial.sql`) foram removidos do repositório. O app Flutter utiliza exclusivamente `public.user_profiles` e `public.weight_entries` (agora com suporte offline-first via `WeightLocalDataSource`), e os campos mortos de WhatsApp/Nutrição foram removidos de `UserSettingsState`.
 
 ## 12. [Prioridade Máxima — Release Android] Proteção da assinatura release e backup offline da keystore
 
@@ -194,24 +121,8 @@ Levantamento completo nos 53 arquivos Dart de `app/lib/**/data/**` e `app/lib/**
 | `app/lib/features/training/data/datasources/training_local_datasource.dart:125` | Erro ao desserializar plano específico em `getPlanById()` | **Suspeito** | Retorna `null` silenciosamente sem registrar corrupção/schema drift. |
 | `app/lib/features/training/data/repositories/training_repository_impl.dart:44` | Erro ao checar `_networkInfo.isConnected` | **Aceitável** | Verificação best-effort de conectividade. |
 | `app/lib/features/training/presentation/providers/workout_queue_provider.dart:55` | Erro ao ler ordem customizada da fila rotativa nas prefs | **Aceitável** | Preferência de ordenação de UI; fallback seguro para ordem padrão do plano (`{}`). |
-| `app/lib/features/weekly_comparison/data/datasources/weekly_comparison_local_datasource.dart:53` | Erro ao decodificar lista local de `CardioLogModel` | **Suspeito** | Falha em um único item descarta toda a lista local de cardios sem log. |
-| `app/lib/features/weekly_comparison/data/datasources/weekly_comparison_local_datasource.dart:123` | Erro ao decodificar snapshots semanais em cache | **Aceitável** | Snapshots são métricas derivadas recalculáveis a partir de sessões/cardios. |
-| `app/lib/features/weekly_comparison/data/repositories/weekly_comparison_repository_impl.dart:56` | Erro ao ler sessões remotas na janela semanal | **Aceitável** | Leitura remota best-effort complementada imediatamente pelo cache local. |
-| `app/lib/features/weekly_comparison/data/repositories/weekly_comparison_repository_impl.dart:96` | Erro ao buscar/cachear logs de cardio remotos | **Aceitável** | Leitura remota best-effort com fallback para logs em cache local. |
-| `app/lib/features/weekly_comparison/data/repositories/weekly_comparison_repository_impl.dart:119` | Erro ao fazer `upsertWeeklySnapshot` no servidor | **Suspeito** | Falha silenciosa sem outbox de retry pode deixar snapshots semanais defasados no servidor. |
-| `app/lib/features/weekly_comparison/data/repositories/weekly_comparison_repository_impl.dart:172` | Erro ao buscar histórico de snapshots remotos | **Aceitável** | Leitura best-effort combinada com snapshots locais. |
-| `app/lib/features/weekly_comparison/data/repositories/weekly_comparison_repository_impl.dart:288` | Erro ao chamar `deleteCardioLog` no servidor em `deleteStandaloneCardio` | **Suspeito** | Apaga apenas localmente e retorna `Success(null)` sem outbox; o cardio pode reaparecer no próximo sync remoto. |
-| `app/lib/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart:67` | Erro ao instanciar `SupabaseWeeklyComparisonRemoteDataSource` | **Aceitável** | DI segura devolvendo `_NoopWeeklyComparisonRemoteDataSource`. |
-| `app/lib/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart:129` | Erro não tratado em `weeklyComparisonDataProvider` | **Suspeito** | Devolve resumo semanal zerado em vez de propagar erro ou registrar via `appErrorLogger`. |
-| `app/lib/features/workout_session/data/datasources/session_local_datasource.dart:128` | Erro ao decodificar mapa inteiro de sessões locais | **Suspeito** | Retorna `{}` silenciosamente sem log, descartando histórico local em cache. |
-| `app/lib/features/workout_session/data/datasources/session_local_datasource.dart:161` | Erro ao desserializar sessão individual em `getSession()` | **Suspeito** | Retorna `null` sem log; pode impedir retomada de sessão ativa em andamento. |
-| `app/lib/features/workout_session/data/datasources/session_local_datasource.dart:175` | Erro ao desserializar sessão individual em `getAllCachedSessions()` | **Suspeito** | Pula silenciosamente sessão que falhe no parse, inclusive sessão ativa/offline não sincronizada. |
-| `app/lib/features/workout_session/data/datasources/session_local_datasource.dart:210` | Erro ao decodificar fila de operações pendentes (`getPendingOps()`) | **Suspeito (Crítico)** | Falha de parse em qualquer `PendingSessionOp` retorna `[]`, silenciando e podendo descartar operações offline da outbox de treino. |
-| `app/lib/features/workout_session/data/models/logged_set_model.dart:80` | Erro ao extrair marcador legado de drop-set em `notes` | **Aceitável** | Parser retrocompatível best-effort devolvendo `rawNotes` íntegro se não houver JSON válido. |
-| `app/lib/features/workout_session/data/repositories/session_repository_impl.dart:52` | Erro ao checar `_networkInfo.isConnected` | **Aceitável** | Verificação best-effort de conectividade. |
-| `app/lib/features/workout_session/data/repositories/session_repository_impl.dart:283` | Erro ao checar `_networkInfo.isConnected` antes do flush da outbox | **Aceitável** | Adia o flush preservando todas as operações intactas na outbox local. |
-| `app/lib/features/workout_session/presentation/providers/session_providers.dart:369` | Erro ao buscar sessões remotas para `previousPerformance` | **Aceitável** | Enriquecimento best-effort de referência histórica, complementado pelo cache local. |
-| `app/lib/features/workout_session/presentation/providers/session_providers.dart:385` | Erro ao ler cache local para `previousPerformance` | **Aceitável** | Enriquecimento best-effort de dica visual de carga anterior; não afeta registro/persistência do treino. |
+| `app/lib/features/weekly_comparison/data/datasources/weekly_comparison_local_datasource.dart` | Parse por item em `getAllCardioLogs()` / `getRecentWeeklySnapshots()` | **Resolvido** | Um registro corrompido agora é ignorado individualmente sem descartar os demais. |
+| `app/lib/features/workout_session/data/datasources/session_local_datasource.dart` | Parse por item em `getPendingOps()` e proteção contra eviction | **Resolvido** | Cada op é desserializada isoladamente e sessões ativas/pendentes nunca são removidas pelo limite de 20 sessões. |
 
 ## 15. [Resolvido — Banco de Dados] Schema drift entre `supabase/migrations/` e o banco de produção
 

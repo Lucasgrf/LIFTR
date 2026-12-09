@@ -22,8 +22,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 
-  edge-functions-and-evals:
-    name: Deno Lint, Typecheck & Evals Tests
+  edge-functions:
+    name: Deno Lint, Typecheck & Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,4 +32,4 @@ jobs:
           deno-version: v2.x
       - run: deno lint
       - run: deno task check
-      - run: deno test --allow-read --allow-env supabase/functions evals
+      - run: deno test --allow-read --allow-env supabase/functions

@@ -26,7 +26,6 @@ import 'package:personal_fitness_os/features/exercise_library/presentation/widge
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/screens/history_screen.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_exercises_view.dart';
-import 'package:personal_fitness_os/features/insights/presentation/providers/insight_providers.dart';
 import 'package:personal_fitness_os/features/profile/data/datasources/profile_remote_datasource.dart';
 import 'package:personal_fitness_os/features/profile/presentation/providers/profile_providers.dart';
 import 'package:personal_fitness_os/features/profile/presentation/screens/profile_screen.dart';
@@ -1378,7 +1377,6 @@ void main() {
               currentWeekSummaryProvider.overrideWith(
                 (_) async => populatedWeek,
               ),
-              fitnessInsightsProvider.overrideWith((_) async => const []),
               dashboardDataProvider.overrideWith((_) async {
                 fetchCount++;
                 if (fetchCount == 1) {

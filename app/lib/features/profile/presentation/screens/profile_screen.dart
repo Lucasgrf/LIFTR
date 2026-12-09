@@ -271,14 +271,6 @@ class ProfileScreen extends ConsumerWidget {
                               onTap: () =>
                                   _showActivityPicker(context, ref, settings),
                             ),
-                            LiftrListRow(
-                              label: 'Metas calculadas',
-                              value:
-                                  '${settings.estimatedDailyCalories} kcal · ${settings.estimatedDailyProteinGrams} g prot',
-                              subtitle:
-                                  'Estimativa baseada nos seus dados corporais',
-                              showChevron: false,
-                            ),
                           ],
                         ),
                       ],

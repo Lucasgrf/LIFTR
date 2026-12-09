@@ -204,7 +204,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         daysPerWeek: _daysPerWeek,
         splitName: _selectedSplit.name,
       );
-      notifier.completeOnboarding(whatsappConnected: false);
+      notifier.completeOnboarding();
 
       final upsertWeight = ref.read(upsertDailyWeightUseCaseProvider);
       if (upsertWeight != null) {

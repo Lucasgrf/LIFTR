@@ -45,11 +45,19 @@ class WeeklyComparisonLocalDataSource {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
-      return decoded
-          .whereType<Map>()
-          .map((e) => CardioLogModel.fromJson(Map<String, dynamic>.from(e)))
-          .where((c) => _belongsToActiveUser(c.userId))
-          .toList();
+      final logs = <CardioLogModel>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try {
+          final model = CardioLogModel.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (_belongsToActiveUser(model.userId)) {
+            logs.add(model);
+          }
+        } catch (_) {}
+      }
+      return logs;
     } catch (_) {
       return const [];
     }
@@ -110,15 +118,19 @@ class WeeklyComparisonLocalDataSource {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
-      final list = decoded
-          .whereType<Map>()
-          .map(
-            (e) =>
-                WeeklySnapshotModel.fromJson(Map<String, dynamic>.from(e)),
-          )
-          .where((s) => _belongsToActiveUser(s.userId))
-          .toList()
-        ..sort((a, b) => b.weekStart.compareTo(a.weekStart));
+      final list = <WeeklySnapshotModel>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try {
+          final model = WeeklySnapshotModel.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (_belongsToActiveUser(model.userId)) {
+            list.add(model);
+          }
+        } catch (_) {}
+      }
+      list.sort((a, b) => b.weekStart.compareTo(a.weekStart));
       return list;
     } catch (_) {
       return const [];
