@@ -378,6 +378,7 @@ class _ProgressExerciseRow extends StatelessWidget {
           context,
           exerciseId: item.id,
           exerciseName: item.name,
+          exercise: item.exercise,
           isCustom: item.exercise?.isCustom ?? false,
         ),
         child: Padding(

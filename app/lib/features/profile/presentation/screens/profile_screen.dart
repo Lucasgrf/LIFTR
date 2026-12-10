@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -614,6 +615,7 @@ class _ProfileAvatarCircle extends StatelessWidget {
       );
     }
 
+    if (kIsWeb) return _fallback(context);
     final file = File(url);
     return ClipOval(
       child: Image.file(

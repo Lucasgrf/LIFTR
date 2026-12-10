@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_animation_assets.dart';
-import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_diagram.dart';
 
-/// Bundled exercise animation with a still-frame and biomechanical fallback.
+/// Bundled exercise animation with automatic still-frame preview for compact
+/// lists and reduced-motion accessibility. Always displays a bundled GIF/WebP
+/// demonstration and never falls back to vector SVG diagrams.
 class ExerciseMovementPreview extends StatelessWidget {
   const ExerciseMovementPreview({
     super.key,
@@ -13,6 +16,7 @@ class ExerciseMovementPreview extends StatelessWidget {
     this.size = 56,
     this.animate = false,
     this.excludeSemantics = false,
+    this.borderRadius,
   });
 
   final String exerciseName;
@@ -21,58 +25,66 @@ class ExerciseMovementPreview extends StatelessWidget {
   final double size;
   final bool animate;
   final bool excludeSemantics;
+  final double? borderRadius;
 
   @override
   Widget build(BuildContext context) {
-    final isCustom = this.isCustom || (exercise?.isCustom ?? false);
+    final colors = context.appColors;
+    final radius = context.appRadius;
+    final isCustomExercise = isCustom || (exercise?.isCustom ?? false);
     final animationPath = exerciseAnimationAssetForName(
       exerciseName,
-      isCustom: isCustom,
+      exercise: exercise,
+      isCustom: isCustomExercise,
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final imagePath = animationPath == null
-        ? null
-        : (animate && !reduceMotion
-              ? animationPath
-              : exercisePreviewAssetForName(
-                  exerciseName,
-                  isCustom: isCustom,
-                ));
+    final shouldAnimate = animate && !reduceMotion;
+    final imagePath = shouldAnimate
+        ? animationPath
+        : exercisePreviewAssetFromAnimation(animationPath);
+    final fallbackPath = shouldAnimate
+        ? defaultExerciseAnimationAsset
+        : exercisePreviewAssetFromAnimation(defaultExerciseAnimationAsset);
 
-    Widget fallback() {
-      final currentExercise = exercise;
-      if (currentExercise == null) return const SizedBox.shrink();
-      return ExerciseDiagram(
-        exercise: currentExercise,
-        size: size,
-        showFrame: false,
-        excludeSemantics: true,
-      );
-    }
+    final resolvedRadius =
+        borderRadius ?? (size >= 96 ? radius.medium : radius.small);
+    final inset = size >= 96 ? 6.0 : 2.0;
 
-    final Widget image = imagePath == null
-        ? fallback()
-        : Image.asset(
-            imagePath,
-            width: size,
-            height: size,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (context, error, stackTrace) => fallback(),
-          );
+    final image = Image.asset(
+      imagePath,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (context, error, stackTrace) => Image.asset(
+        fallbackPath,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+      ),
+    );
 
-    final preview = SizedBox.square(
-      dimension: size,
+    final preview = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(resolvedRadius),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.all(inset),
       child: Center(child: image),
     );
 
-    if (excludeSemantics || imagePath == null) {
+    if (excludeSemantics) {
       return ExcludeSemantics(child: preview);
     }
 
     return Semantics(
       image: true,
-      label: animate && !reduceMotion
+      label: shouldAnimate
           ? 'Demonstração animada: $exerciseName'
           : 'Ilustração: $exerciseName',
       child: preview,

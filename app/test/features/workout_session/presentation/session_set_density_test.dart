@@ -313,18 +313,24 @@ void main() {
         expect(find.bySemanticsLabel('Aumentar carga'), findsOneWidget);
 
         // Expand Set 1
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 1,')));
         await tester.pumpAndSettle();
         expect(find.text('+ Drop-set'), findsOneWidget);
         expect(find.text('Desfazer'), findsOneWidget);
 
         // Edit Set 1 weight (80 -> 82.5) without tapping Salvar alteração
+        await tester.ensureVisible(find.bySemanticsLabel('Aumentar carga'));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Aumentar carga'));
         await tester.pump();
         expect(find.text('Salvar alteração'), findsOneWidget);
         expect(logCalls, isEmpty);
 
         // Expanding Set 3 collapses Set 1 and must auto-save Set 1's edit
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 3,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 3,')));
         await tester.pumpAndSettle();
         expect(logCalls, hasLength(1));
@@ -334,16 +340,24 @@ void main() {
         expect(find.text('+ Drop-set'), findsNothing);
 
         // Tapping outside (exercise title) collapses Set 3 back to first pending (Set 2)
+        await tester.ensureVisible(find.text('Agachamento Livre'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Agachamento Livre'));
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel(RegExp(r'^Série 2,')), findsNothing);
         expect(find.bySemanticsLabel(RegExp(r'^Série 3,')), findsOneWidget);
 
         // Re-expand Set 1, edit again, tap outside -> auto-saves again
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.bySemanticsLabel('Aumentar carga'));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Aumentar carga'));
         await tester.pump();
+        await tester.ensureVisible(find.text('Agachamento Livre'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Agachamento Livre'));
         await tester.pumpAndSettle();
         expect(logCalls, hasLength(2));
@@ -669,10 +683,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
 
         // Expand Set 1 and make an unsaved edit
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 1,')));
         await tester.pumpAndSettle();
         expect(find.text('+ Drop-set'), findsOneWidget);
 
+        await tester.ensureVisible(find.bySemanticsLabel('Aumentar carga'));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Aumentar carga'));
         await tester.pump();
         expect(find.text('Salvar alteração'), findsOneWidget);
@@ -889,12 +907,18 @@ void main() {
         await tester.pumpAndSettle();
 
         // Expand Set 1, edit weight & make reps invalid (0), then try collapsing
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.bySemanticsLabel('Aumentar carga'));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Aumentar carga'));
         await tester.tap(find.bySemanticsLabel('Diminuir repetições'));
         await tester.pump();
 
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 2,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 2,')));
         await tester.pumpAndSettle();
 
@@ -908,6 +932,8 @@ void main() {
         expect(logCalls, isEmpty);
 
         // Tap Descartar alterações -> restores 80 kg x 1 and collapses Set 1 cleanly
+        await tester.ensureVisible(discardFinder);
+        await tester.pumpAndSettle();
         await tester.tap(discardFinder);
         await tester.pumpAndSettle();
 

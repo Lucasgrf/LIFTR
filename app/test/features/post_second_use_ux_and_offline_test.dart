@@ -562,6 +562,8 @@ void main() {
         // Completed set starts compact without inline action strip; expand to expose Desfazer and + Drop-set
         expect(find.text('Desfazer'), findsNothing);
         expect(find.text('+ Drop-set'), findsNothing);
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 1,')));
         await tester.pumpAndSettle();
 
@@ -569,25 +571,35 @@ void main() {
         expect(find.text('+ Drop-set'), findsOneWidget);
 
         // Attach drop-set directly below the completed set
+        await tester.ensureVisible(find.text('+ Drop-set'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('+ Drop-set'));
         await tester.pumpAndSettle();
         expect(find.text('DROP-SET'), findsOneWidget);
         expect(find.text('Salvar alteração'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
+        await tester.ensureVisible(find.text('Salvar alteração'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Salvar alteração'));
         await tester.pumpAndSettle();
         expect(savedType, SetType.dropSet);
         expect(savedDrops, isNotEmpty);
 
         // Tapping footer Drop-set button adds and expands Set 2, collapsing Set 1
+        await tester.ensureVisible(find.text('Drop-set'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Drop-set'));
         await tester.pumpAndSettle();
         expect(find.byType(LoggedSetRow), findsNWidgets(2));
         expect(tester.takeException(), isNull);
 
         // Re-expand Set 1 to tap Desfazer and remove the completed set
+        await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp(r'^Série 1,')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Desfazer'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Desfazer'));
         await tester.pumpAndSettle();
@@ -820,17 +832,21 @@ void main() {
         await tester.pumpAndSettle();
 
         // Increase Set 1 weight once (+2.0 kg from estimated 16 -> 18) and log Set 1
-        await tester.tap(find.bySemanticsLabel('Aumentar carga').first);
+        final incWeight = find.bySemanticsLabel('Aumentar carga').first;
+        await tester.ensureVisible(incWeight);
+        await tester.pumpAndSettle();
+        await tester.tap(incWeight);
         await tester.pump();
         expect(find.text('18'), findsOneWidget);
 
-        await tester.tap(
-          find
-              .byWidgetPredicate(
-                (w) => w is LiftrIcon && w.name == LiftrIconName.check,
-              )
-              .first,
-        );
+        final checkIcon = find
+            .byWidgetPredicate(
+              (w) => w is LiftrIcon && w.name == LiftrIconName.check,
+            )
+            .first;
+        await tester.ensureVisible(checkIcon);
+        await tester.pumpAndSettle();
+        await tester.tap(checkIcon);
         await tester.pumpAndSettle();
 
         // Set 1 logged at 18 kg AND Set 2 expanded stepper propagated to 18!

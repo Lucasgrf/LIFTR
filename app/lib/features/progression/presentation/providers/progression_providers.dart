@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/features/progression/data/datasources/progression_remote_datasource.dart';
 import 'package:personal_fitness_os/features/progression/data/repositories/progression_repository_impl.dart';
+import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
 import 'package:personal_fitness_os/features/progression/domain/repositories/progression_repository.dart';
 import 'package:personal_fitness_os/features/progression/domain/usecases/calculate_progression.dart';
@@ -13,17 +17,45 @@ final supabaseClientProvider = Provider<SupabaseClient>((ref) {
   return Supabase.instance.client;
 });
 
+class _OfflineProgressionRemoteDataSource
+    implements ProgressionRemoteDataSource {
+  const _OfflineProgressionRemoteDataSource();
+
+  static const _err = SocketException('Supabase não configurado neste ambiente.');
+
+  @override
+  Future<ExercisePerformanceHistory?> fetchLastExercisePerformance(
+    String exerciseId,
+  ) => Future.error(_err);
+
+  @override
+  Future<List<ExercisePerformanceHistory>> fetchRecentExercisePerformances(
+    String exerciseId, {
+    int limit = 2,
+  }) => Future.error(_err);
+}
+
 final progressionRemoteDataSourceProvider =
     Provider<ProgressionRemoteDataSource>((ref) {
-  return SupabaseProgressionRemoteDataSource(ref.watch(supabaseClientProvider));
+  if (!SupabaseConfig.isConfigured) {
+    return const _OfflineProgressionRemoteDataSource();
+  }
+  try {
+    return SupabaseProgressionRemoteDataSource(ref.watch(supabaseClientProvider));
+  } catch (_) {
+    return const _OfflineProgressionRemoteDataSource();
+  }
 });
 
 final progressionRepositoryProvider = Provider<ProgressionRepository>((ref) {
+  final remoteDataSource = ref.watch(progressionRemoteDataSourceProvider);
   return ProgressionRepositoryImpl(
-    ref.watch(progressionRemoteDataSourceProvider),
+    remoteDataSource,
     localSessionDataSource: ref.watch(sessionLocalDataSourceProvider),
     networkInfo: ref.watch(networkInfoProvider),
-    isOfflineMode: () => ref.read(isOfflineModeProvider),
+    isOfflineMode: () =>
+        remoteDataSource is _OfflineProgressionRemoteDataSource ||
+        ref.read(isOfflineModeProvider),
     onConnectivityFallback: (offline) {
       Future.microtask(() {
         ref.read(runtimeOfflineDetectedProvider.notifier).state = offline;

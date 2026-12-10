@@ -1007,6 +1007,13 @@ void main() {
       );
       await tester.tap(find.text('Abrir sheet'));
       await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        for (final element in find.byType(Image).evaluate()) {
+          final widget = element.widget as Image;
+          await precacheImage(widget.image, element);
+        }
+      });
+      await tester.pump();
     }
 
     testWidgets('SwapExerciseSheet (with results)', (tester) async {

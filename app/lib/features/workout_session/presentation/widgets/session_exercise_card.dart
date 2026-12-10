@@ -893,15 +893,28 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            ExerciseMovementPreview(
-              exerciseName: exerciseName,
-              exercise: se.exercise,
-              size: 64,
-              animate: true,
-              excludeSemantics: true,
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final maxAllowed = constraints.maxWidth.isFinite
+                    ? constraints.maxWidth
+                    : 196.0;
+                final previewSize = math.min(
+                  maxAllowed,
+                  math.min(196.0, math.max(152.0, maxAllowed * 0.62)),
+                );
+                return Center(
+                  child: ExerciseMovementPreview(
+                    exerciseName: exerciseName,
+                    exercise: se.exercise,
+                    size: previewSize,
+                    animate: true,
+                    excludeSemantics: true,
+                  ),
+                );
+              },
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               isCardio
                   ? (cardioLoggedMin >= cardioTargetMin
