@@ -108,4 +108,12 @@ Future<void> pumpGoldenWidget(
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      final widget = element.widget as Image;
+      await precacheImage(widget.image, element);
+    }
+  });
+  await tester.pump();
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/features/body/data/repositories/weight_repository_impl.dart';
@@ -11,6 +13,9 @@ import 'package:personal_fitness_os/features/history/presentation/providers/hist
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_local_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_remote_datasource.dart';
+import 'package:personal_fitness_os/features/workout_session/data/models/logged_set_model.dart';
+import 'package:personal_fitness_os/features/workout_session/data/models/session_exercise_model.dart';
+import 'package:personal_fitness_os/features/workout_session/data/models/workout_session_model.dart';
 import 'package:personal_fitness_os/features/workout_session/data/repositories/session_repository_impl.dart';
 import 'package:personal_fitness_os/features/workout_session/data/services/rest_timer_alert_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -30,8 +35,61 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 // --- Data Source & Repository Providers ---
 
+class _OfflineSessionRemoteDataSource implements SessionRemoteDataSource {
+  const _OfflineSessionRemoteDataSource();
+
+  static const _err = SocketException('Supabase não configurado neste ambiente.');
+
+  @override
+  Future<WorkoutSessionModel?> fetchActiveSession() => Future.error(_err);
+
+  @override
+  Future<WorkoutSessionModel> fetchSessionById(String id) => Future.error(_err);
+
+  @override
+  Future<WorkoutSessionModel> insertSession(Map<String, dynamic> data) =>
+      Future.error(_err);
+
+  @override
+  Future<SessionExerciseModel> insertSessionExercise(
+    Map<String, dynamic> data,
+  ) => Future.error(_err);
+
+  @override
+  Future<SessionExerciseModel> updateSessionExercise(
+    String sessionExerciseId,
+    Map<String, dynamic> data,
+  ) => Future.error(_err);
+
+  @override
+  Future<LoggedSetModel> insertLoggedSet(Map<String, dynamic> data) =>
+      Future.error(_err);
+
+  @override
+  Future<LoggedSetModel> updateLoggedSet(
+    String setId,
+    Map<String, dynamic> data,
+  ) => Future.error(_err);
+
+  @override
+  Future<void> deleteLoggedSet(String setId) => Future.error(_err);
+
+  @override
+  Future<WorkoutSessionModel> updateSession(
+    String sessionId,
+    Map<String, dynamic> data,
+  ) => Future.error(_err);
+}
+
 final sessionRemoteDataSourceProvider = Provider<SessionRemoteDataSource>((ref) {
-  return SupabaseSessionRemoteDataSource(Supabase.instance.client);
+  if (!SupabaseConfig.isConfigured) {
+    return const _OfflineSessionRemoteDataSource();
+  }
+  try {
+    return SupabaseSessionRemoteDataSource(Supabase.instance.client);
+  } catch (_) {
+    return const _OfflineSessionRemoteDataSource();
+  }
 });
 
 final sessionLocalDataSourceProvider = Provider<SessionLocalDataSource?>((ref) {
@@ -50,7 +108,9 @@ final sessionRepositoryProvider = Provider<SessionRepository>((ref) {
     remoteDataSource,
     localDataSource: localDataSource,
     networkInfo: networkInfo,
-    isOfflineMode: () => ref.read(isOfflineModeProvider),
+    isOfflineMode: () =>
+        remoteDataSource is _OfflineSessionRemoteDataSource ||
+        ref.read(isOfflineModeProvider),
     onConnectivityFallback: (offline) {
       Future.microtask(() {
         ref.read(runtimeOfflineDetectedProvider.notifier).state = offline;
@@ -77,6 +137,7 @@ final sessionAutoSyncProvider = Provider<void>((ref) {
       (sessionLocal?.pendingCount ?? 0) + (weightLocal?.pendingCount ?? 0);
 
   void triggerSyncIfReady() {
+    if (!SupabaseConfig.isConfigured) return;
     final isOnline = ref.read(isOnlineStreamProvider).asData?.value ?? true;
     final simulated = ref.read(simulatedOfflineProvider);
     if (!isOnline || simulated) return;

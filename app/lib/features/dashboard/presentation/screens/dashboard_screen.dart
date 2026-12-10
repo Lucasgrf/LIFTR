@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -634,7 +635,7 @@ class _HeaderAvatarThumb extends StatelessWidget {
         errorWidget: (_, _, _) => fallback(),
       );
     }
-    if (url.isNotEmpty) {
+    if (!kIsWeb && url.isNotEmpty) {
       return Image.file(
         File(url),
         fit: BoxFit.cover,

@@ -1,9 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/features/training/data/datasources/training_local_datasource.dart';
 import 'package:personal_fitness_os/features/training/data/datasources/training_remote_datasource.dart';
+import 'package:personal_fitness_os/features/training/data/models/set_template_model.dart';
+import 'package:personal_fitness_os/features/training/data/models/training_plan_model.dart';
+import 'package:personal_fitness_os/features/training/data/models/workout_exercise_model.dart';
+import 'package:personal_fitness_os/features/training/data/models/workout_model.dart';
 import 'package:personal_fitness_os/features/training/data/repositories/training_repository_impl.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
@@ -24,8 +31,75 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 // --- INFRASTRUCTURE PROVIDERS ---
 
+class _OfflineTrainingRemoteDataSource implements TrainingRemoteDataSource {
+  const _OfflineTrainingRemoteDataSource();
+
+  static const _err = SocketException('Supabase não configurado neste ambiente.');
+
+  @override
+  Future<List<TrainingPlanModel>> fetchTrainingPlans() => Future.error(_err);
+
+  @override
+  Future<TrainingPlanModel?> fetchActiveTrainingPlan() => Future.error(_err);
+
+  @override
+  Future<TrainingPlanModel> fetchTrainingPlanById(String id) =>
+      Future.error(_err);
+
+  @override
+  Future<TrainingPlanModel> insertTrainingPlan(Map<String, dynamic> data) =>
+      Future.error(_err);
+
+  @override
+  Future<TrainingPlanModel> setActivePlan(String planId) => Future.error(_err);
+
+  @override
+  Future<WorkoutModel> insertWorkout(Map<String, dynamic> data) =>
+      Future.error(_err);
+
+  @override
+  Future<WorkoutExerciseModel> insertWorkoutExercise(
+    Map<String, dynamic> data,
+  ) => Future.error(_err);
+
+  @override
+  Future<List<SetTemplateModel>> setExerciseTemplates(
+    String workoutExerciseId,
+    List<Map<String, dynamic>> templates,
+  ) => Future.error(_err);
+
+  @override
+  Future<void> reorderWorkoutExercises(
+    String workoutId,
+    List<String> orderedIds,
+  ) => Future.error(_err);
+
+  @override
+  Future<void> reorderPlanWorkouts(
+    String trainingPlanId,
+    List<String> orderedIds,
+  ) => Future.error(_err);
+
+  @override
+  Future<void> softDeleteTrainingPlan(String planId) => Future.error(_err);
+
+  @override
+  Future<void> deleteWorkout(String workoutId) => Future.error(_err);
+
+  @override
+  Future<void> deleteWorkoutExercise(String workoutExerciseId) =>
+      Future.error(_err);
+}
+
 final trainingRemoteDataSourceProvider = Provider<TrainingRemoteDataSource>((ref) {
-  return SupabaseTrainingRemoteDataSource(Supabase.instance.client);
+  if (!SupabaseConfig.isConfigured) {
+    return const _OfflineTrainingRemoteDataSource();
+  }
+  try {
+    return SupabaseTrainingRemoteDataSource(Supabase.instance.client);
+  } catch (_) {
+    return const _OfflineTrainingRemoteDataSource();
+  }
 });
 
 final trainingLocalDataSourceProvider = Provider<TrainingLocalDataSource?>((ref) {
@@ -44,7 +118,9 @@ final trainingRepositoryProvider = Provider<TrainingRepository>((ref) {
     remoteDataSource,
     localDataSource: localDataSource,
     networkInfo: networkInfo,
-    isOfflineMode: () => ref.read(isOfflineModeProvider),
+    isOfflineMode: () =>
+        remoteDataSource is _OfflineTrainingRemoteDataSource ||
+        ref.read(isOfflineModeProvider),
     onConnectivityFallback: (offline) {
       Future.microtask(() {
         ref.read(runtimeOfflineDetectedProvider.notifier).state = offline;

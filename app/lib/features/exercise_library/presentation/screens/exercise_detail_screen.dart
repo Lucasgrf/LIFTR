@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -144,14 +146,27 @@ class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: ExerciseMovementPreview(
-                              exerciseName: exercise.name,
-                              exercise: exercise,
-                              size: 136,
-                              animate: true,
-                            ),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final maxAllowed = constraints.maxWidth.isFinite
+                                  ? constraints.maxWidth
+                                  : 216.0;
+                              final previewSize = math.min(
+                                maxAllowed,
+                                math.min(
+                                  216.0,
+                                  math.max(168.0, maxAllowed * 0.66),
+                                ),
+                              );
+                              return Center(
+                                child: ExerciseMovementPreview(
+                                  exerciseName: exercise.name,
+                                  exercise: exercise,
+                                  size: previewSize,
+                                  animate: true,
+                                ),
+                              );
+                            },
                           ),
                           const SizedBox(height: 20),
                           Text(
