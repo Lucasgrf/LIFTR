@@ -52,7 +52,7 @@ class _TodayWorkoutCarouselState extends State<TodayWorkoutCarousel> {
   final Map<String, double> _measuredHeights = {};
 
   String _signatureFor(List<Workout> workouts) =>
-      workouts.map((w) => w.id).join('|');
+      workouts.map((w) => '${w.id}:${w.name}:${w.exercises.length}').join('|');
 
   int _basePageFor(int count, int logicalIndex) {
     if (count <= 0) return 0;
@@ -106,6 +106,7 @@ class _TodayWorkoutCarouselState extends State<TodayWorkoutCarousel> {
 
     if (nextSignature != _orderSignature) {
       _orderSignature = nextSignature;
+      _measuredHeights.clear();
       _logicalIndex = nextSelected;
       final targetPage = _basePageFor(count, nextSelected);
       _currentPage = targetPage;
@@ -249,6 +250,9 @@ class _TodayWorkoutCarouselState extends State<TodayWorkoutCarousel> {
                             queueTotal: count,
                             isOutOfOrder: index > 0,
                             isFocused: isCurrent,
+                            minHeight: _measuredHeights.isEmpty
+                                ? null
+                                : carouselHeight,
                             onStartWorkout: widget.onStartWorkout,
                           ),
                         ),

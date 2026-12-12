@@ -253,20 +253,18 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/session/:sessionId/summary',
+        builder: (context, state) {
+          final sessionId = state.pathParameters['sessionId']!;
+          return SessionSummaryScreen(sessionId: sessionId);
+        },
+      ),
+      GoRoute(
         path: '/session/:sessionId',
         builder: (context, state) {
           final sessionId = state.pathParameters['sessionId']!;
           return WorkoutSessionScreen(sessionId: sessionId);
         },
-        routes: [
-          GoRoute(
-            path: 'summary',
-            builder: (context, state) {
-              final sessionId = state.pathParameters['sessionId']!;
-              return SessionSummaryScreen(sessionId: sessionId);
-            },
-          ),
-        ],
       ),
       GoRoute(
         path: '/weekly-comparison',

@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:personal_fitness_os/core/theme/app_theme.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_workout_banner.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/widgets/today_workout_carousel.dart';
+import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/workout_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 
 void main() {
@@ -133,6 +136,102 @@ void main() {
         await tester.pumpAndSettle();
         expect(selected?.id, 'w-b');
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'uniformizes card height across workouts with different exercise counts',
+      (tester) async {
+        const tallExercises = [
+          WorkoutExercise(
+            id: 'we-1',
+            workoutId: 'w-tall',
+            exerciseId: 'ex-1',
+            sortOrder: 0,
+            exercise: Exercise(
+              id: 'ex-1',
+              name: 'Supino reto',
+              primaryMuscleGroup: 'Peito',
+            ),
+          ),
+          WorkoutExercise(
+            id: 'we-2',
+            workoutId: 'w-tall',
+            exerciseId: 'ex-2',
+            sortOrder: 1,
+            exercise: Exercise(
+              id: 'ex-2',
+              name: 'Supino inclinado',
+              primaryMuscleGroup: 'Peito',
+            ),
+          ),
+          WorkoutExercise(
+            id: 'we-3',
+            workoutId: 'w-tall',
+            exerciseId: 'ex-3',
+            sortOrder: 2,
+            exercise: Exercise(
+              id: 'ex-3',
+              name: 'Crucifixo',
+              primaryMuscleGroup: 'Peito',
+            ),
+          ),
+          WorkoutExercise(
+            id: 'we-4',
+            workoutId: 'w-tall',
+            exerciseId: 'ex-4',
+            sortOrder: 3,
+            exercise: Exercise(
+              id: 'ex-4',
+              name: 'Tríceps corda',
+              primaryMuscleGroup: 'Braços',
+            ),
+          ),
+        ];
+
+        const mixedWorkouts = [
+          Workout(
+            id: 'w-short',
+            trainingPlanId: 'p-1',
+            name: 'Core',
+            sortOrder: 0,
+          ),
+          Workout(
+            id: 'w-tall',
+            trainingPlanId: 'p-1',
+            name: 'Upper A',
+            sortOrder: 1,
+            exercises: tallExercises,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          createWidgetUnderTest(
+            Center(
+              child: TodayWorkoutCarousel(
+                workouts: mixedWorkouts,
+                selectedIndex: 0,
+                activePlan: null,
+                colorOverrides: const {},
+                isLoading: false,
+                onWorkoutSelected: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardBoxes = find
+            .byType(LiftrWorkoutCard)
+            .evaluate()
+            .map((e) => (e.renderObject! as RenderBox).size.height)
+            .toList();
+
+        expect(cardBoxes.length, greaterThanOrEqualTo(2));
+        for (final height in cardBoxes) {
+          expect(height, closeTo(cardBoxes.first, 0.5));
+        }
+        expect(cardBoxes.first, greaterThan(220));
       },
     );
   });

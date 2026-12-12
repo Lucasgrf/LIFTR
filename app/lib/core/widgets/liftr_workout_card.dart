@@ -10,12 +10,14 @@ class LiftrWorkoutCard extends StatelessWidget {
     required this.color,
     required this.child,
     this.padding = const EdgeInsets.all(20),
+    this.minHeight,
     this.onTap,
   });
 
   final Color color;
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final double? minHeight;
   final VoidCallback? onTap;
 
   @override
@@ -30,6 +32,9 @@ class LiftrWorkoutCard extends StatelessWidget {
     return AnimatedContainer(
       duration: duration,
       curve: motion.curveStandard,
+      constraints: minHeight != null
+          ? BoxConstraints(minHeight: minHeight!)
+          : null,
       decoration: BoxDecoration(color: color, borderRadius: radius),
       clipBehavior: Clip.antiAlias,
       child: Material(
