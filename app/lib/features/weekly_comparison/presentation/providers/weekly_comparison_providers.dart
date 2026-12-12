@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/providers/clock_provider.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
@@ -60,7 +61,7 @@ class _NoopWeeklyComparisonRemoteDataSource
 
 final weeklyComparisonRemoteDataSourceProvider =
     Provider<WeeklyComparisonRemoteDataSource>((ref) {
-  if (!SupabaseConfig.isConfigured) {
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) {
     return const _NoopWeeklyComparisonRemoteDataSource();
   }
   try {

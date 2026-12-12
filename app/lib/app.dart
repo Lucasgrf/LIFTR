@@ -34,25 +34,59 @@ class _AppState extends ConsumerState<App> {
       routerConfig: goRouter,
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
+        final isDesktopWeb = kIsWeb && mediaQuery.size.width > 500;
+        const double webFrameWidth = 460;
         final appMediaQuery = kIsWeb
-            ? mediaQuery.copyWith(padding: mediaQuery.padding.copyWith(top: 24))
+            ? mediaQuery.copyWith(
+                size: isDesktopWeb
+                    ? Size(webFrameWidth, mediaQuery.size.height)
+                    : mediaQuery.size,
+                padding: mediaQuery.padding.copyWith(top: 16),
+              )
             : mediaQuery;
-        return MediaQuery(
-          data: appMediaQuery,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ?child,
-              if (_showSplash)
-                Positioned.fill(
-                  child: _LiftrStartupSplash(
-                    onFinished: () {
-                      if (mounted) setState(() => _showSplash = false);
-                    },
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final desktopBackdrop =
+            isDark ? const Color(0xFF0E1222) : const Color(0xFFE7E9E2);
+        final frameDivider =
+            isDark ? const Color(0xFF2B324D) : const Color(0xFFD5D8CE);
+
+        Widget content = Stack(
+          fit: StackFit.expand,
+          children: [
+            ?child,
+            if (_showSplash)
+              Positioned.fill(
+                child: _LiftrStartupSplash(
+                  onFinished: () {
+                    if (mounted) setState(() => _showSplash = false);
+                  },
+                ),
+              ),
+          ],
+        );
+
+        if (isDesktopWeb) {
+          content = ColoredBox(
+            color: desktopBackdrop,
+            child: Center(
+              child: Container(
+                width: webFrameWidth,
+                height: mediaQuery.size.height,
+                decoration: BoxDecoration(
+                  border: Border.symmetric(
+                    vertical: BorderSide(color: frameDivider),
                   ),
                 ),
-            ],
-          ),
+                clipBehavior: Clip.antiAlias,
+                child: content,
+              ),
+            ),
+          );
+        }
+
+        return MediaQuery(
+          data: appMediaQuery,
+          child: content,
         );
       },
       localizationsDelegates: const [

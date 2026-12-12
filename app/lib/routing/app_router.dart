@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/features/auth/presentation/screens/login_screen.dart';
@@ -28,6 +29,7 @@ import 'package:personal_fitness_os/routing/app_shell.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final authStateProvider = StateProvider<bool>((ref) {
+  if (AppConfig.isDemoMode) return true;
   if (!SupabaseConfig.isConfigured) return false;
   try {
     return Supabase.instance.client.auth.currentSession != null;
@@ -43,6 +45,7 @@ final passwordRecoveryErrorProvider = StateProvider<String?>((ref) => null);
 /// caches (`SharedPreferences`) and in-memory Riverpod providers automatically
 /// isolate and reset whenever the user logs out or switches accounts.
 final activeUserIdProvider = StateProvider<String?>((ref) {
+  if (AppConfig.isDemoMode) return AppConfig.demoUserId;
   if (!SupabaseConfig.isConfigured) return null;
   try {
     final auth = Supabase.instance.client.auth;

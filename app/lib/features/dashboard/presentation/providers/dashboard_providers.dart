@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/domain/entities/dashboard_data.dart';
@@ -43,7 +44,7 @@ class _OfflineHistoryRemoteDataSource implements HistoryRemoteDataSource {
 }
 
 final historyRemoteDataSourceProvider = Provider<HistoryRemoteDataSource>((ref) {
-  if (!SupabaseConfig.isConfigured) {
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) {
     return const _OfflineHistoryRemoteDataSource();
   }
   try {

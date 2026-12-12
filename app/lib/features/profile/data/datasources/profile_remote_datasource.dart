@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -169,6 +170,11 @@ class SupabaseProfileRemoteDataSource implements ProfileRemoteDataSource {
       throw const AuthException('Usuário não autenticado.');
     }
 
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'Upload de foto de perfil por arquivo local não está disponível no navegador.',
+      );
+    }
     final parts = filePath.split('.');
     final rawExt = parts.length > 1 ? parts.last.toLowerCase() : 'jpg';
     final ext = rawExt.isEmpty || rawExt.length > 5 ? 'jpg' : rawExt;

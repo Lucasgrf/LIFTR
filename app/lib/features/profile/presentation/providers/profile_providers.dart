@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/features/profile/data/datasources/profile_remote_datasource.dart';
@@ -8,7 +9,7 @@ import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final profileRemoteDataSourceProvider = Provider<ProfileRemoteDataSource?>((ref) {
-  if (!SupabaseConfig.isConfigured) return null;
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) return null;
   try {
     return SupabaseProfileRemoteDataSource(Supabase.instance.client);
   } catch (_) {
