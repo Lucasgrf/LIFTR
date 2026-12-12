@@ -44,10 +44,30 @@ class SessionSummaryScreen extends ConsumerWidget {
     final colorOverrides = ref.watch(workoutCardColorsProvider);
     final offline = ref.watch(isOfflineModeProvider);
     final pendingCount = ref.watch(pendingSyncCountProvider);
-    final canPop = GoRouter.maybeOf(context)?.canPop() ?? false;
+    final router = GoRouter.maybeOf(context);
+    final canPop = router?.canPop() ?? false;
 
-    return Scaffold(
-      backgroundColor: colors.background,
+    void handleBack() {
+      if (router == null) {
+        Navigator.maybeOf(context)?.maybePop();
+        return;
+      }
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/');
+      }
+    }
+
+    return PopScope(
+      canPop: router == null || canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          router?.go('/');
+        }
+      },
+      child: Scaffold(
+        backgroundColor: colors.background,
       body: sessionAsync.when(
         loading: () => const SafeArea(child: LiftrScreenSkeleton()),
         error: (error, stack) => ErrorStateWidget(
@@ -142,9 +162,7 @@ class SessionSummaryScreen extends ConsumerWidget {
                           label: 'Voltar',
                           button: true,
                           child: InkWell(
-                            onTap: canPop
-                                ? () => context.pop()
-                                : () => context.go('/'),
+                            onTap: handleBack,
                             borderRadius: BorderRadius.circular(999),
                             child: SizedBox(
                               width: 48,
@@ -359,6 +377,7 @@ class SessionSummaryScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

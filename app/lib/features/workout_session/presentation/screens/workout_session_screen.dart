@@ -24,7 +24,9 @@ import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
+import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
+import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
@@ -54,6 +56,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   int _expandedIndex = 0;
   int _collapseManualSignal = 0;
   bool _leavingSession = false;
+  bool _isAbandoning = false;
   bool _popHandled = false;
   final Map<String, Exercise> _swappedExercises = {};
   final Map<String, SessionExerciseGuard> _exerciseGuards = {};
@@ -346,6 +349,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   }
 
   Future<void> _confirmAbandonSession() async {
+    if (_isAbandoning) return;
     final confirmed = await showLiftrConfirmDialog(
       context,
       title: 'Descartar treino?',
@@ -355,13 +359,30 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
       liftrIcon: LiftrIconName.close,
     );
 
-    if (confirmed) {
+    if (!confirmed || !mounted) return;
+    _isAbandoning = true;
+    try {
       final useCase = ref.read(abandonWorkoutSessionUseCaseProvider);
-      await useCase.execute(widget.sessionId);
-      ref.read(restTimerNotifierProvider.notifier).stop();
+      final result = await useCase.execute(widget.sessionId);
       if (!mounted) return;
-      _leavingSession = true;
-      context.go('/');
+      result.fold(
+        (_) {
+          ref.read(restTimerNotifierProvider.notifier).stop();
+          ref.invalidate(liveSessionDetailProvider(widget.sessionId));
+          ref.invalidate(dashboardDataProvider);
+          ref.invalidate(historyListProvider);
+          _leavingSession = true;
+          context.go('/');
+        },
+        (failure) {
+          context.showSnackBar(
+            'Erro ao descartar treino: ${failure.message}',
+            isError: true,
+          );
+        },
+      );
+    } finally {
+      _isAbandoning = false;
     }
   }
 
