@@ -9,9 +9,13 @@ App open-source em Flutter + Supabase focado no ciclo central: **treino → regi
 ## Release `v1.0.0` (Android APK) & Demo Web (Vercel)
 
 - **Android APK (`v1.0.0`):** publicado automaticamente via [GitHub Releases](https://github.com/Lucasgrf/LIFTR/releases) (`.github/workflows/release-apk.yml`) com assinatura arm64 e autoatualizador embutido no app.
-- **Demo Web (Vercel):** [liftr-demo.vercel.app](https://liftr-demo.vercel.app) *(ajuste o domínio após conectar o projeto na Vercel)*.
+- **Demo Web (Vercel):** [liftr-demo.vercel.app](https://liftr-demo.vercel.app)
   - **Dados 100% locais no navegador:** a demo roda com `--dart-define=DEMO_MODE=true`, pula a tela de login com um perfil pré-carregado (*Atleta Demo — Hipertrofia*), salva fichas, sessões, cargas e peso apenas no `SharedPreferences` do navegador e oferece o botão **Resetar** no topo para restaurar os dados iniciais. Nenhuma leitura ou escrita pessoal vai para o banco de produção.
   - **IA real na demo:** o assistente **Montar programa com IA** chama a Edge Function `generate-workout-plan` no Supabase (com rate limit de 5 gerações/hora por IP e catálogo público base) e salva o programa gerado localmente para você abrir e testar na hora.
+
+<p align="center">
+  <img src="docs/images/demo-home.png" alt="LIFTR Demo Web — Tela Hoje" width="320" />
+</p>
 
 ---
 
