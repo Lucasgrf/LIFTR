@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "if [ ! -d \"$HOME/flutter\" ]; then git clone https://github.com/flutter/flutter.git -b 3.44.4 --depth 1 \"$HOME/flutter\"; fi && \"$HOME/flutter/bin/flutter\" config --enable-web && cd app && \"$HOME/flutter/bin/flutter\" pub get",
+  "buildCommand": "cd app && \"$HOME/flutter/bin/flutter\" build web --release --dart-define=DEMO_MODE=true --dart-define=SUPABASE_URL=\"$SUPABASE_URL\" --dart-define=SUPABASE_ANON_KEY=\"$SUPABASE_ANON_KEY\"",
+  "outputDirectory": "app/build/web",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
