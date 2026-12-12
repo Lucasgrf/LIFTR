@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
@@ -82,7 +83,7 @@ class _OfflineSessionRemoteDataSource implements SessionRemoteDataSource {
 }
 
 final sessionRemoteDataSourceProvider = Provider<SessionRemoteDataSource>((ref) {
-  if (!SupabaseConfig.isConfigured) {
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) {
     return const _OfflineSessionRemoteDataSource();
   }
   try {
@@ -137,7 +138,7 @@ final sessionAutoSyncProvider = Provider<void>((ref) {
       (sessionLocal?.pendingCount ?? 0) + (weightLocal?.pendingCount ?? 0);
 
   void triggerSyncIfReady() {
-    if (!SupabaseConfig.isConfigured) return;
+    if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) return;
     final isOnline = ref.read(isOnlineStreamProvider).asData?.value ?? true;
     final simulated = ref.read(simulatedOfflineProvider);
     if (!isOnline || simulated) return;

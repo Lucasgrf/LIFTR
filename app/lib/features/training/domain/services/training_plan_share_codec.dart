@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/ai_generated_plan.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
@@ -89,7 +89,7 @@ class TrainingPlanShareCodec {
     };
 
     final jsonBytes = utf8.encode(jsonEncode(root));
-    final compressed = gzip.encode(jsonBytes);
+    final compressed = const GZipEncoder().encode(jsonBytes);
     return '$prefix${base64UrlEncode(compressed)}';
   }
 
@@ -121,7 +121,7 @@ class TrainingPlanShareCodec {
     try {
       final normalized = base64Url.normalize(encodedPart);
       final compressedBytes = base64Url.decode(normalized);
-      final jsonBytes = gzip.decode(compressedBytes);
+      final jsonBytes = const GZipDecoder().decodeBytes(compressedBytes);
       final rawJson = jsonDecode(utf8.decode(jsonBytes));
       if (rawJson is! Map) {
         throw const FormatException('Estrutura do código inválida.');

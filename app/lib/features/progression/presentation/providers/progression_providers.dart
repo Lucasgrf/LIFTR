@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/features/progression/data/datasources/progression_remote_datasource.dart';
@@ -37,7 +38,7 @@ class _OfflineProgressionRemoteDataSource
 
 final progressionRemoteDataSourceProvider =
     Provider<ProgressionRemoteDataSource>((ref) {
-  if (!SupabaseConfig.isConfigured) {
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) {
     return const _OfflineProgressionRemoteDataSource();
   }
   try {

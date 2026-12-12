@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
+import 'package:personal_fitness_os/core/demo/demo_remote_datasources.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
@@ -45,6 +47,13 @@ class _OfflineExerciseRemoteDataSource implements ExerciseRemoteDataSource {
 }
 
 final exerciseRemoteDataSourceProvider = Provider<ExerciseRemoteDataSource>((ref) {
+  if (AppConfig.isDemoMode) {
+    final local = ref.watch(exerciseLocalDataSourceProvider);
+    if (local != null) {
+      return DemoExerciseRemoteDataSource(local);
+    }
+    return const _OfflineExerciseRemoteDataSource();
+  }
   if (!SupabaseConfig.isConfigured) {
     return const _OfflineExerciseRemoteDataSource();
   }
@@ -72,8 +81,9 @@ final exerciseRepositoryProvider = Provider<ExerciseRepository>((ref) {
     localDataSource: localDataSource,
     networkInfo: networkInfo,
     isOfflineMode: () =>
-        remoteDataSource is _OfflineExerciseRemoteDataSource ||
-        ref.read(isOfflineModeProvider),
+        !AppConfig.isDemoMode &&
+        (remoteDataSource is _OfflineExerciseRemoteDataSource ||
+            ref.read(isOfflineModeProvider)),
     onConnectivityFallback: (offline) {
       Future.microtask(() {
         ref.read(runtimeOfflineDetectedProvider.notifier).state = offline;

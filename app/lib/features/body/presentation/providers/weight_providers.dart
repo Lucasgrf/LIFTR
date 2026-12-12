@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
@@ -50,7 +51,7 @@ class _OfflineWeightRemoteDataSource implements WeightRemoteDataSource {
 }
 
 final weightRemoteDataSourceProvider = Provider<WeightRemoteDataSource>((ref) {
-  if (!SupabaseConfig.isConfigured) {
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) {
     return const _OfflineWeightRemoteDataSource();
   }
   try {

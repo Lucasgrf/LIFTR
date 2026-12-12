@@ -1,10 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
+import 'package:personal_fitness_os/core/demo/demo_remote_datasources.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/training/data/datasources/training_local_datasource.dart';
 import 'package:personal_fitness_os/features/training/data/datasources/training_remote_datasource.dart';
 import 'package:personal_fitness_os/features/training/data/models/set_template_model.dart';
@@ -92,6 +95,14 @@ class _OfflineTrainingRemoteDataSource implements TrainingRemoteDataSource {
 }
 
 final trainingRemoteDataSourceProvider = Provider<TrainingRemoteDataSource>((ref) {
+  if (AppConfig.isDemoMode) {
+    final local = ref.watch(trainingLocalDataSourceProvider);
+    final exLocal = ref.watch(exerciseLocalDataSourceProvider);
+    if (local != null && exLocal != null) {
+      return DemoTrainingRemoteDataSource(local, exLocal);
+    }
+    return const _OfflineTrainingRemoteDataSource();
+  }
   if (!SupabaseConfig.isConfigured) {
     return const _OfflineTrainingRemoteDataSource();
   }
@@ -119,8 +130,9 @@ final trainingRepositoryProvider = Provider<TrainingRepository>((ref) {
     localDataSource: localDataSource,
     networkInfo: networkInfo,
     isOfflineMode: () =>
-        remoteDataSource is _OfflineTrainingRemoteDataSource ||
-        ref.read(isOfflineModeProvider),
+        !AppConfig.isDemoMode &&
+        (remoteDataSource is _OfflineTrainingRemoteDataSource ||
+            ref.read(isOfflineModeProvider)),
     onConnectivityFallback: (offline) {
       Future.microtask(() {
         ref.read(runtimeOfflineDetectedProvider.notifier).state = offline;

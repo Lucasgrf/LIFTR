@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/features/nutrition/data/datasources/nutrition_remote_datasource.dart';
 import 'package:personal_fitness_os/features/nutrition/data/models/daily_nutrition_model.dart';
@@ -47,7 +48,7 @@ class _OfflineNutritionRemoteDataSource implements NutritionRemoteDataSource {
 
 final nutritionRemoteDataSourceProvider =
     Provider<NutritionRemoteDataSource>((ref) {
-  if (!SupabaseConfig.isConfigured) {
+  if (AppConfig.isDemoMode || !SupabaseConfig.isConfigured) {
     return const _OfflineNutritionRemoteDataSource();
   }
   try {
