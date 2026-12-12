@@ -1,5 +1,10 @@
 import { z } from "npm:zod@3.23.8";
 import {
+  checkDemoRateLimit,
+  DEMO_FALLBACK_CATALOG,
+  extractClientIp,
+} from "./demo_utils.ts";
+import {
   buildGeminiPrompts,
   type CatalogExercise,
   CatalogExerciseSchema,
@@ -16,7 +21,7 @@ const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-liftr-demo",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
@@ -45,10 +50,14 @@ const GeminiModelsListSchema = z.object({
   ).optional(),
 });
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: CORS_HEADERS,
+    headers: extraHeaders ? { ...CORS_HEADERS, ...extraHeaders } : CORS_HEADERS,
   });
 }
 
@@ -108,6 +117,37 @@ async function fetchUserVisibleCatalog(
     throw new Error("Catálogo de exercícios em formato inesperado.");
   }
   return parsed.data;
+}
+
+async function fetchPublicBaseCatalog(
+  supabaseUrl: string,
+  anonKey: string,
+): Promise<CatalogExercise[]> {
+  try {
+    const endpoint =
+      `${supabaseUrl}/rest/v1/exercises` +
+      "?select=id,name,primary_muscle_group,equipment,movement_pattern" +
+      "&deleted_at=is.null&is_custom=eq.false&order=name.asc&limit=300";
+
+    const resp = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${anonKey}`,
+        apikey: anonKey,
+        Accept: "application/json",
+      },
+    });
+    if (!resp.ok) return [...DEMO_FALLBACK_CATALOG];
+
+    const rawList = await resp.json() as unknown;
+    const parsed = z.array(CatalogExerciseSchema).safeParse(rawList);
+    if (!parsed.success || parsed.data.length === 0) {
+      return [...DEMO_FALLBACK_CATALOG];
+    }
+    return parsed.data;
+  } catch {
+    return [...DEMO_FALLBACK_CATALOG];
+  }
 }
 
 async function discoverModelsForKey(
@@ -286,30 +326,50 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
+  const isDemoRequest =
+    req.headers.get("x-liftr-demo")?.trim().toLowerCase() === "true";
   const authHeader = req.headers.get("Authorization")?.trim() ?? "";
-  if (!authHeader.toLowerCase().startsWith("bearer ")) {
-    return jsonResponse(
-      {
-        error: "UNAUTHORIZED",
-        message: "Faça login antes de gerar um treino com IA.",
-      },
-      401,
-    );
-  }
 
-  const isValidUser = await verifyAuthenticatedUser(
-    supabaseUrl,
-    anonKey,
-    authHeader,
-  );
-  if (!isValidUser) {
-    return jsonResponse(
-      {
-        error: "UNAUTHORIZED",
-        message: "Sessão expirada. Entre novamente para usar a IA.",
-      },
-      401,
+  if (isDemoRequest) {
+    const clientIp = extractClientIp(req);
+    const rate = checkDemoRateLimit(clientIp);
+    if (!rate.allowed) {
+      const waitMin = Math.max(1, Math.ceil(rate.retryAfterSeconds / 60));
+      return jsonResponse(
+        {
+          error: "DEMO_RATE_LIMIT",
+          message:
+            `Limite da demo atingido (5 gerações por hora). Tente novamente em ~${waitMin} min ou instale o APK com sua própria conta.`,
+        },
+        429,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      );
+    }
+  } else {
+    if (!authHeader.toLowerCase().startsWith("bearer ")) {
+      return jsonResponse(
+        {
+          error: "UNAUTHORIZED",
+          message: "Faça login antes de gerar um treino com IA.",
+        },
+        401,
+      );
+    }
+
+    const isValidUser = await verifyAuthenticatedUser(
+      supabaseUrl,
+      anonKey,
+      authHeader,
     );
+    if (!isValidUser) {
+      return jsonResponse(
+        {
+          error: "UNAUTHORIZED",
+          message: "Sessão expirada. Entre novamente para usar a IA.",
+        },
+        401,
+      );
+    }
   }
 
   const geminiKey = sanitizeApiKey(Deno.env.get("GEMINI_API_KEY") ?? "");
@@ -350,7 +410,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   let catalog: CatalogExercise[];
   try {
-    catalog = await fetchUserVisibleCatalog(supabaseUrl, anonKey, authHeader);
+    catalog = isDemoRequest
+      ? await fetchPublicBaseCatalog(supabaseUrl, anonKey)
+      : await fetchUserVisibleCatalog(supabaseUrl, anonKey, authHeader);
   } catch (err) {
     const message = err instanceof Error
       ? err.message
@@ -382,6 +444,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const message = err instanceof Error
       ? err.message
       : "Não foi possível gerar o treino com a IA agora.";
+    const lower = message.toLowerCase();
+    if (
+      message.includes("HTTP 429") ||
+      lower.includes("quota") ||
+      lower.includes("resource_exhausted")
+    ) {
+      return jsonResponse(
+        {
+          error: "AI_QUOTA_EXCEEDED",
+          message:
+            "A cota temporária da API Gemini foi atingida. Aguarde alguns instantes e tente novamente.",
+        },
+        429,
+      );
+    }
     return jsonResponse({ error: "AI_GENERATION_FAILED", message }, 502);
   }
 });

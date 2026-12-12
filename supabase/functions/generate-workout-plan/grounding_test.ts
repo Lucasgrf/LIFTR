@@ -1,5 +1,11 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 import {
+  checkDemoRateLimit,
+  DEMO_FALLBACK_CATALOG,
+  extractClientIp,
+  resetDemoRateLimiter,
+} from "./demo_utils.ts";
+import {
   buildGeminiPrompts,
   type CatalogExercise,
   extractJsonObject,
@@ -281,4 +287,37 @@ Deno.test("extractJsonObject parses markdown-fenced or preamble-wrapped json", (
   const prompts = buildGeminiPrompts(req, SAMPLE_CATALOG);
   assertEquals(prompts.user.includes("Supino reto com barra"), true);
   assertEquals(prompts.user.includes("ABCD"), true);
+});
+
+Deno.test("demo rate limiter allows up to 5 requests per hour per IP and resets", () => {
+  resetDemoRateLimiter();
+  const t0 = 1_700_000_000_000;
+
+  for (let i = 0; i < 5; i++) {
+    const res = checkDemoRateLimit("203.0.113.10", t0 + i * 1000);
+    assertEquals(res.allowed, true);
+    assertEquals(res.remaining, 4 - i);
+  }
+
+  const blocked = checkDemoRateLimit("203.0.113.10", t0 + 10_000);
+  assertEquals(blocked.allowed, false);
+  assertEquals(blocked.remaining, 0);
+  assertEquals(blocked.retryAfterSeconds > 0, true);
+
+  // Different IP is isolated.
+  const otherIp = checkDemoRateLimit("203.0.113.11", t0 + 10_000);
+  assertEquals(otherIp.allowed, true);
+
+  // Window expires after 1 hour.
+  const afterWindow = checkDemoRateLimit("203.0.113.10", t0 + 3_600_001);
+  assertEquals(afterWindow.allowed, true);
+  resetDemoRateLimiter();
+});
+
+Deno.test("extractClientIp and DEMO_FALLBACK_CATALOG provide safe defaults", () => {
+  const req = new Request("https://example.com", {
+    headers: { "x-forwarded-for": "198.51.100.7, 10.0.0.1" },
+  });
+  assertEquals(extractClientIp(req), "198.51.100.7");
+  assertEquals(DEMO_FALLBACK_CATALOG.length >= 15, true);
 });
