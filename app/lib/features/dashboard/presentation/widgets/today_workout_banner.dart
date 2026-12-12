@@ -26,6 +26,7 @@ class TodayWorkoutBanner extends ConsumerWidget {
     this.isOutOfOrder = false,
     this.isFocused = true,
     this.cardColorOverride,
+    this.minHeight,
   });
 
   final WorkoutSession? activeSession;
@@ -38,6 +39,7 @@ class TodayWorkoutBanner extends ConsumerWidget {
   final bool isOutOfOrder;
   final bool isFocused;
   final Color? cardColorOverride;
+  final double? minHeight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,6 +58,7 @@ class TodayWorkoutBanner extends ConsumerWidget {
           );
       return LiftrWorkoutCard(
         color: cardColor,
+        minHeight: minHeight,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -99,6 +102,7 @@ class TodayWorkoutBanner extends ConsumerWidget {
 
     return LiftrWorkoutCard(
       color: cardColor,
+      minHeight: minHeight,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 19),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
