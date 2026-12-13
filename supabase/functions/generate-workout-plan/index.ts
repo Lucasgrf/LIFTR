@@ -159,6 +159,7 @@ async function discoverModelsForKey(
     const resp = await fetch(url, {
       method: "GET",
       headers: { "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(4000),
     });
     if (!resp.ok) return [];
     const raw = await resp.json() as unknown;
@@ -176,6 +177,7 @@ async function callGeminiModelOnce(params: {
   user: string;
   temperature: number;
   useJsonMimeType: boolean;
+  disableThinking?: boolean;
   catalog: readonly CatalogExercise[];
 }): Promise<GroundedPlan> {
   const cleanModel = params.modelId.replace(/^models\//i, "");
@@ -189,6 +191,9 @@ async function callGeminiModelOnce(params: {
   if (params.useJsonMimeType) {
     generationConfig.responseMimeType = "application/json";
   }
+  if (params.disableThinking) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
 
   const resp = await fetch(url, {
     method: "POST",
@@ -201,6 +206,7 @@ async function callGeminiModelOnce(params: {
       contents: [{ role: "user", parts: [{ text: params.user }] }],
       generationConfig,
     }),
+    signal: AbortSignal.timeout(22_000),
   });
 
   if (!resp.ok) {
@@ -242,7 +248,7 @@ async function generateWithFallbackModels(params: {
   catalog: readonly CatalogExercise[];
 }): Promise<{ plan: GroundedPlan; model: string }> {
   const discovered = await discoverModelsForKey(params.apiKey);
-  const candidates = rankGeminiCandidateModels(discovered).slice(0, 5);
+  const candidates = rankGeminiCandidateModels(discovered).slice(0, 3);
   const errors: string[] = [];
 
   for (const modelId of candidates) {
@@ -254,6 +260,7 @@ async function generateWithFallbackModels(params: {
         user: params.user,
         temperature: 0.2,
         useJsonMimeType: true,
+        disableThinking: true,
         catalog: params.catalog,
       });
       return { plan, model: modelId };
@@ -263,7 +270,7 @@ async function generateWithFallbackModels(params: {
         : String(firstErr);
 
       // If the model exists (not 404/401/403) but rejected responseMimeType
-      // or produced a transient schema mismatch, retry once on the same model.
+      // or thinkingConfig, retry once on the same model without them.
       const isNotFoundOrAuth =
         firstMsg.includes("HTTP 404") ||
         firstMsg.includes("HTTP 401") ||
@@ -278,6 +285,7 @@ async function generateWithFallbackModels(params: {
             user: params.user,
             temperature: 0.1,
             useJsonMimeType: !firstMsg.includes("HTTP 400"),
+            disableThinking: false,
             catalog: params.catalog,
           });
           return { plan, model: modelId };

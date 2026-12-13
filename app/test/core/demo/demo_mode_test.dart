@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -109,6 +110,35 @@ void main() {
             (e) => e.message,
             'message',
             contains('Limite'),
+          ),
+        ),
+      );
+    });
+
+    test('DemoAiWorkoutRemoteDataSource maps TimeoutException without blaming connectivity', () async {
+      final mockHttp = MockClient(
+        (_) => Future<http.Response>.error(TimeoutException('timeout')),
+      );
+      final ds = DemoAiWorkoutRemoteDataSource(
+        httpClient: mockHttp,
+        supabaseUrl: 'https://demo.supabase.co',
+        supabaseAnonKey: 'demo-anon-key',
+      );
+
+      expect(
+        () => ds.generatePlan(
+          const AiWorkoutRequest(
+            goal: AiWorkoutGoal.hypertrophy,
+            experience: AiWorkoutExperience.intermediate,
+            daysPerWeek: 4,
+            sessionMinutes: 60,
+          ),
+        ),
+        throwsA(
+          isA<AiWorkoutException>().having(
+            (e) => e.message,
+            'message',
+            contains('demorou mais que o esperado'),
           ),
         ),
       );

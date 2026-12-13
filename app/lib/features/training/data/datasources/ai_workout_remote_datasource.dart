@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -175,6 +176,12 @@ class SupabaseAiWorkoutRemoteDataSource implements AiWorkoutRemoteDataSource {
       rethrow;
     } on FunctionException catch (e) {
       throw _mapHttpErrorPayload(e.status, e.details);
+    } on TimeoutException {
+      throw const AiWorkoutException(
+        code: AiWorkoutErrorCode.network,
+        message:
+            'A geração do treino demorou mais que o esperado. Tente novamente em instantes.',
+      );
     } catch (e, st) {
       if (isNetworkError(e)) {
         throw const AiWorkoutException(
@@ -237,7 +244,7 @@ class DemoAiWorkoutRemoteDataSource implements AiWorkoutRemoteDataSource {
             },
             body: jsonEncode(request.toJson()),
           )
-          .timeout(const Duration(seconds: 45));
+          .timeout(const Duration(seconds: 90));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw _mapHttpErrorPayload(response.statusCode, response.body);
@@ -246,6 +253,12 @@ class DemoAiWorkoutRemoteDataSource implements AiWorkoutRemoteDataSource {
       return _parseGeneratedPlanData(response.body);
     } on AiWorkoutException {
       rethrow;
+    } on TimeoutException {
+      throw const AiWorkoutException(
+        code: AiWorkoutErrorCode.network,
+        message:
+            'A geração do treino demorou mais que o esperado. Tente novamente em instantes.',
+      );
     } catch (e, st) {
       if (isNetworkError(e)) {
         throw const AiWorkoutException(
