@@ -192,7 +192,15 @@ async function callGeminiModelOnce(params: {
     generationConfig.responseMimeType = "application/json";
   }
   if (params.disableThinking) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    const lowerModel = cleanModel.toLowerCase();
+    if (lowerModel.startsWith("gemini-2.5")) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    } else if (
+      lowerModel.startsWith("gemini-3") ||
+      lowerModel.startsWith("gemini-4")
+    ) {
+      generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+    }
   }
 
   const resp = await fetch(url, {
@@ -206,7 +214,7 @@ async function callGeminiModelOnce(params: {
       contents: [{ role: "user", parts: [{ text: params.user }] }],
       generationConfig,
     }),
-    signal: AbortSignal.timeout(22_000),
+    signal: AbortSignal.timeout(25_000),
   });
 
   if (!resp.ok) {
@@ -248,7 +256,7 @@ async function generateWithFallbackModels(params: {
   catalog: readonly CatalogExercise[];
 }): Promise<{ plan: GroundedPlan; model: string }> {
   const discovered = await discoverModelsForKey(params.apiKey);
-  const candidates = rankGeminiCandidateModels(discovered).slice(0, 3);
+  const candidates = rankGeminiCandidateModels(discovered).slice(0, 4);
   const errors: string[] = [];
 
   for (const modelId of candidates) {
@@ -268,15 +276,21 @@ async function generateWithFallbackModels(params: {
       const firstMsg = firstErr instanceof Error
         ? firstErr.message
         : String(firstErr);
+      console.error(
+        `[generate-workout-plan] model=${modelId} attempt=1 failed: ${firstMsg}`,
+      );
 
-      // If the model exists (not 404/401/403) but rejected responseMimeType
-      // or thinkingConfig, retry once on the same model without them.
+      // If the model exists (not 404/401/403) and did not time out, retry once
+      // without responseMimeType / thinkingConfig before falling back.
       const isNotFoundOrAuth =
         firstMsg.includes("HTTP 404") ||
         firstMsg.includes("HTTP 401") ||
         firstMsg.includes("HTTP 403");
+      const lowerFirst = firstMsg.toLowerCase();
+      const isTimeout =
+        lowerFirst.includes("timed out") || lowerFirst.includes("abort");
 
-      if (!isNotFoundOrAuth) {
+      if (!isNotFoundOrAuth && !isTimeout) {
         try {
           const plan = await callGeminiModelOnce({
             apiKey: params.apiKey,
@@ -290,9 +304,13 @@ async function generateWithFallbackModels(params: {
           });
           return { plan, model: modelId };
         } catch (retryErr) {
-          errors.push(
-            retryErr instanceof Error ? retryErr.message : String(retryErr),
+          const retryMsg = retryErr instanceof Error
+            ? retryErr.message
+            : String(retryErr);
+          console.error(
+            `[generate-workout-plan] model=${modelId} attempt=2 failed: ${retryMsg}`,
           );
+          errors.push(retryMsg);
           continue;
         }
       }
@@ -453,6 +471,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ? err.message
       : "Não foi possível gerar o treino com a IA agora.";
     const lower = message.toLowerCase();
+    if (lower.includes("timed out") || lower.includes("abort")) {
+      return jsonResponse(
+        {
+          error: "AI_TIMEOUT",
+          message:
+            "A IA demorou mais que o esperado para responder. Tente novamente em instantes.",
+        },
+        504,
+      );
+    }
     if (
       message.includes("HTTP 429") ||
       lower.includes("quota") ||
