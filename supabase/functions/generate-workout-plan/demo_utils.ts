@@ -9,6 +9,36 @@ export function resetDemoRateLimiter(): void {
   demoRateBuckets.clear();
 }
 
+export function buildFastThinkingConfig(
+  modelId: string,
+): Record<string, unknown> | undefined {
+  const clean = modelId.trim().replace(/^models\//i, "").toLowerCase();
+  if (clean.startsWith("gemini-2.5")) {
+    return { thinkingBudget: 0 };
+  }
+  if (clean.startsWith("gemini-3") || clean.startsWith("gemini-4")) {
+    return { thinkingLevel: "LOW" };
+  }
+  return undefined;
+}
+
+export function shouldRetrySameModel(errorMessage: string): boolean {
+  const lower = errorMessage.toLowerCase();
+  if (
+    lower.includes("http 404") ||
+    lower.includes("http 401") ||
+    lower.includes("http 403") ||
+    lower.includes("http 429") ||
+    lower.includes("quota") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("timed out") ||
+    lower.includes("abort")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function extractClientIp(req: Request): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {

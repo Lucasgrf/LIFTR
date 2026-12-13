@@ -1,9 +1,11 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 import {
+  buildFastThinkingConfig,
   checkDemoRateLimit,
   DEMO_FALLBACK_CATALOG,
   extractClientIp,
   resetDemoRateLimiter,
+  shouldRetrySameModel,
 } from "./demo_utils.ts";
 import {
   buildGeminiPrompts,
@@ -320,4 +322,41 @@ Deno.test("extractClientIp and DEMO_FALLBACK_CATALOG provide safe defaults", () 
   });
   assertEquals(extractClientIp(req), "198.51.100.7");
   assertEquals(DEMO_FALLBACK_CATALOG.length >= 15, true);
+});
+
+Deno.test("buildFastThinkingConfig uses LOW for Gemini 3/4 and 0 budget for 2.5", () => {
+  assertEquals(buildFastThinkingConfig("gemini-4-hydrogen"), {
+    thinkingLevel: "LOW",
+  });
+  assertEquals(buildFastThinkingConfig("models/gemini-3-flash-preview"), {
+    thinkingLevel: "LOW",
+  });
+  assertEquals(buildFastThinkingConfig("gemini-2.5-flash"), {
+    thinkingBudget: 0,
+  });
+  assertEquals(buildFastThinkingConfig("gemini-2.0-flash"), undefined);
+});
+
+Deno.test("shouldRetrySameModel skips retries on 404, 429/quota, auth, and timeouts", () => {
+  assertEquals(shouldRetrySameModel("Gemini returned HTTP 404: not found"), false);
+  assertEquals(shouldRetrySameModel("Gemini returned HTTP 429: Quota exceeded"), false);
+  assertEquals(shouldRetrySameModel("Signal timed out."), false);
+  assertEquals(shouldRetrySameModel("The operation was aborted"), false);
+  assertEquals(shouldRetrySameModel("Gemini returned HTTP 401: Unauthorized"), false);
+  assertEquals(shouldRetrySameModel("Gemini returned HTTP 400: Invalid config"), true);
+  assertEquals(shouldRetrySameModel("Resposta do modelo não contém JSON válido."), true);
+});
+
+Deno.test("rankGeminiCandidateModels with slice(0, 10) includes 2.5/2.0 flash fallback", () => {
+  const ranked = rankGeminiCandidateModels([
+    { name: "models/gemini-4-hydrogen", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-4-argon", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-4-carbon", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-4-neon", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-2.0-flash", supportedGenerationMethods: ["generateContent"] },
+  ]).slice(0, 10);
+
+  assertEquals(ranked.includes("gemini-2.5-flash"), true);
+  assertEquals(ranked.includes("gemini-2.0-flash"), true);
 });
