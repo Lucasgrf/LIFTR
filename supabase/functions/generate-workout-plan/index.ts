@@ -1,8 +1,10 @@
 import { z } from "npm:zod@3.23.8";
 import {
+  buildFastThinkingConfig,
   checkDemoRateLimit,
   DEMO_FALLBACK_CATALOG,
   extractClientIp,
+  shouldRetrySameModel,
 } from "./demo_utils.ts";
 import {
   buildGeminiPrompts,
@@ -192,14 +194,9 @@ async function callGeminiModelOnce(params: {
     generationConfig.responseMimeType = "application/json";
   }
   if (params.disableThinking) {
-    const lowerModel = cleanModel.toLowerCase();
-    if (lowerModel.startsWith("gemini-2.5")) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    } else if (
-      lowerModel.startsWith("gemini-3") ||
-      lowerModel.startsWith("gemini-4")
-    ) {
-      generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+    const thinkingConfig = buildFastThinkingConfig(cleanModel);
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
     }
   }
 
@@ -214,7 +211,7 @@ async function callGeminiModelOnce(params: {
       contents: [{ role: "user", parts: [{ text: params.user }] }],
       generationConfig,
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!resp.ok) {
@@ -256,10 +253,14 @@ async function generateWithFallbackModels(params: {
   catalog: readonly CatalogExercise[];
 }): Promise<{ plan: GroundedPlan; model: string }> {
   const discovered = await discoverModelsForKey(params.apiKey);
-  const candidates = rankGeminiCandidateModels(discovered).slice(0, 4);
+  const candidates = rankGeminiCandidateModels(discovered).slice(0, 10);
   const errors: string[] = [];
+  const deadlineMs = Date.now() + 50_000;
 
   for (const modelId of candidates) {
+    if (Date.now() >= deadlineMs) {
+      break;
+    }
     try {
       const plan = await callGeminiModelOnce({
         apiKey: params.apiKey,
@@ -280,17 +281,9 @@ async function generateWithFallbackModels(params: {
         `[generate-workout-plan] model=${modelId} attempt=1 failed: ${firstMsg}`,
       );
 
-      // If the model exists (not 404/401/403) and did not time out, retry once
-      // without responseMimeType / thinkingConfig before falling back.
-      const isNotFoundOrAuth =
-        firstMsg.includes("HTTP 404") ||
-        firstMsg.includes("HTTP 401") ||
-        firstMsg.includes("HTTP 403");
-      const lowerFirst = firstMsg.toLowerCase();
-      const isTimeout =
-        lowerFirst.includes("timed out") || lowerFirst.includes("abort");
-
-      if (!isNotFoundOrAuth && !isTimeout) {
+      // Skip retry on terminal auth/not-found/quota/timeout failures so fallback
+      // reaches faster models (e.g. gemini-2.5-flash) within the request budget.
+      if (shouldRetrySameModel(firstMsg) && Date.now() < deadlineMs) {
         try {
           const plan = await callGeminiModelOnce({
             apiKey: params.apiKey,
