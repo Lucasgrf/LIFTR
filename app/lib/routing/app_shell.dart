@@ -393,10 +393,14 @@ class _ActiveSessionMiniBar extends StatelessWidget {
                                   fontFeatures: AppTypography.tabularFeatures,
                                 ),
                               ),
-                              Text(
-                                ' · Em andamento',
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textSecondary,
+                              Flexible(
+                                child: Text(
+                                  ' · Em andamento',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
                                 ),
                               ),
                             ],

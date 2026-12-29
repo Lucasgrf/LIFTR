@@ -379,12 +379,15 @@ class SessionSummaryScreen extends ConsumerWidget {
                     color: colors.background,
                     border: Border(top: BorderSide(color: colors.divider)),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                    child: ResponsiveContainer(
-                      child: AppButton.primary(
-                        label: 'Voltar para Hoje',
-                        onPressed: handleBack,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      child: ResponsiveContainer(
+                        child: AppButton.primary(
+                          label: 'Voltar para Hoje',
+                          onPressed: handleBack,
+                        ),
                       ),
                     ),
                   ),

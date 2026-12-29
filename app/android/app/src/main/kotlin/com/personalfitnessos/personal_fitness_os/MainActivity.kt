@@ -72,13 +72,17 @@ class MainActivity : FlutterActivity() {
                     "setKeepScreenAwake" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
                         runOnUiThread {
-                            if (enabled) {
-                                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                            } else {
-                                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            try {
+                                if (enabled) {
+                                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                } else {
+                                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                }
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.error("KEEP_AWAKE_FAILED", e.message, null)
                             }
                         }
-                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }

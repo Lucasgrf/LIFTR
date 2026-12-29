@@ -23,8 +23,10 @@ class KeepAwakeService {
       });
     } on MissingPluginException {
       // Test environment or unsupported host — safely ignore.
-    } catch (_) {
-      // Non-fatal.
+    } catch (e, stack) {
+      if (kDebugMode) {
+        debugPrint('KeepAwakeService.setEnabled($enabled) failed: $e\n$stack');
+      }
     }
   }
 }

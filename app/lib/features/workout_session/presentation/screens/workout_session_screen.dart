@@ -82,11 +82,15 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
       _exerciseGuards.values.any((g) => g.hasInvalidUnsavedEdit());
 
   void _showActiveSessionRemainingSnackBar() {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
-        content: Text('Treino continua ativo. Você pode retomá-lo em "Hoje".'),
-      ),
-    );
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Treino continua ativo. Você pode retomá-lo em "Hoje".',
+          ),
+        ),
+      );
   }
 
   Future<bool> _resolveInvalidEditsBeforeLeave(
