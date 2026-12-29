@@ -72,8 +72,8 @@ class SupabaseHistoryRemoteDataSource implements HistoryRemoteDataSource {
         .select(_nestedQuery)
         .eq('user_id', user.id)
         .eq('status', 'completed')
-        .gte('completed_at', start.toIso8601String())
-        .lte('completed_at', end.toIso8601String())
+        .gte('completed_at', start.toUtc().toIso8601String())
+        .lte('completed_at', end.toUtc().toIso8601String())
         .order('completed_at', ascending: true);
 
     return (response as List<dynamic>)
@@ -133,7 +133,7 @@ class SupabaseHistoryRemoteDataSource implements HistoryRemoteDataSource {
 
       final date = DateTime.parse(
         (sessionMap['completed_at'] ?? sessionMap['started_at']) as String,
-      );
+      ).toLocal();
 
       double maxWeight = 0.0;
       int maxReps = 0;

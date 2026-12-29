@@ -20,7 +20,7 @@ class ProgressionRecommendation {
     this.targetRepsMax,
     this.targetRir,
     this.consecutiveCeilingHits = 0,
-    this.requiredCeilingHits = 2,
+    this.requiredCeilingHits = 1,
     this.previousWorkingSets = const [],
   });
 

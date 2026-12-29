@@ -46,6 +46,9 @@ String formatMovementPatternPtBr(String? pattern) {
       return 'Isolamento';
     case 'carry':
       return 'Transporte';
+    case 'isometric':
+    case 'timed':
+      return 'Isometria / Por tempo';
     case 'core':
       return 'Core';
     case 'cardio':
@@ -63,9 +66,9 @@ String formatEquipmentPtBr(String? equipment) {
   if (raw.isEmpty) return '';
   switch (raw.toLowerCase()) {
     case 'barbell':
-      return 'Barra';
+      return 'Livre (barra)';
     case 'dumbbell':
-      return 'Halteres';
+      return 'Livre (halteres)';
     case 'machine':
       return 'Máquina';
     case 'cable':
@@ -73,15 +76,16 @@ String formatEquipmentPtBr(String? equipment) {
     case 'bodyweight':
       return 'Peso corporal';
     case 'kettlebell':
-      return 'Kettlebell';
+      return 'Livre (kettlebell)';
     case 'band':
     case 'resistance_band':
       return 'Elástico';
     case 'smith':
     case 'smith_machine':
-      return 'Máquina Smith';
+    case 'smithmachine':
+      return 'Smith';
     case 'ez_bar':
-      return 'Barra W';
+      return 'Livre (barra W)';
     case 'plate':
       return 'Anilha';
     default:

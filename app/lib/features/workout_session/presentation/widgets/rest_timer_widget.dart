@@ -10,7 +10,12 @@ import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_progress_bar.dart';
+import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
+
+/// Shared [TapRegion.groupId] between an expanded set row and the rest timer
+/// so tapping rest-timer controls never collapses the active set row.
+const Object kExpandedSetTapGroup = 'liftr_expanded_set_tap_group';
 
 class RestTimerWidget extends ConsumerStatefulWidget {
   const RestTimerWidget({
@@ -52,7 +57,8 @@ class _RestTimerWidgetState extends ConsumerState<RestTimerWidget>
       if (previous != null &&
           !previous.isCompleted &&
           next.isCompleted &&
-          !next.completedInBackground) {
+          !next.completedInBackground &&
+          ref.read(userSettingsProvider).restTimerVibrationEnabled) {
         HapticFeedback.heavyImpact();
       }
     });
@@ -113,10 +119,8 @@ class _RestTimerWidgetState extends ConsumerState<RestTimerWidget>
         curve: motion.curveStandard,
         alignment: Alignment.bottomCenter,
         child: isMinimized
-            ? GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: () {},
+            ? TapRegion(
+                groupId: kExpandedSetTapGroup,
                 child: _MinimizedFooterTimer(
                   timerState: timerState,
                   isCompleted: isCompleted,
@@ -138,10 +142,8 @@ class _RestTimerWidgetState extends ConsumerState<RestTimerWidget>
                   },
                 ),
               )
-            : GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: () {},
+            : TapRegion(
+                groupId: kExpandedSetTapGroup,
                 child: Semantics(
                   container: true,
                   explicitChildNodes: true,

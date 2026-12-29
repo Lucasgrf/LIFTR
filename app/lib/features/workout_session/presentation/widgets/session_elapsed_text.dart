@@ -21,7 +21,7 @@ class SessionElapsedText extends StatefulWidget {
   /// Returns non-negative elapsed seconds from [startedAt] until [now].
   static int computeElapsedSeconds(DateTime startedAt, {DateTime? now}) {
     final reference = now ?? DateTime.now();
-    final diff = reference.difference(startedAt).inSeconds;
+    final diff = reference.toUtc().difference(startedAt.toUtc()).inSeconds;
     return diff < 0 ? 0 : diff;
   }
 

@@ -37,10 +37,14 @@ class TodayExercisePreviewCard extends ConsumerWidget {
         .toList();
     final firstWorking = workingSets.firstOrNull;
     final isCardio = workoutExercise.isCardio;
+    final isTimedIsometric = workoutExercise.isTimedIsometric;
     final repsMin = firstWorking?.targetRepsMin;
     final repsMax = firstWorking?.targetRepsMax;
     final ProgressionRecommendation? recommendation =
-        isCardio || firstWorking == null || repsMin == null || repsMax == null
+        workoutExercise.isTimed ||
+            firstWorking == null ||
+            repsMin == null ||
+            repsMax == null
         ? null
         : ref
               .watch(
@@ -63,11 +67,16 @@ class TodayExercisePreviewCard extends ConsumerWidget {
         ? 'Sem prescrição'
         : isCardio
         ? (repsMin == repsMax ? '$repsMin min' : '$repsMin–$repsMax min')
+        : isTimedIsometric
+        ? (repsMin == repsMax
+              ? '${workingSets.length} × ${repsMin}s'
+              : '${workingSets.length} × $repsMin–${repsMax}s')
         : '${workingSets.length} × $repsMin–$repsMax';
     final previousSets = recommendation?.previousWorkingSets ?? const [];
     final previousSummary = previousSets.isEmpty
         ? null
         : '${formatWeightKgPtBr(previousSets.map((set) => set.weightKg).reduce((a, b) => a > b ? a : b)).replaceFirst(RegExp(r'\s*kg$'), '')} × ${previousSets.map((set) => '${set.repsCompleted}').join(', ')}';
+    final showIncrease = recommendation != null && recommendation.isIncrease;
 
     return Container(
       decoration: BoxDecoration(
@@ -119,16 +128,37 @@ class TodayExercisePreviewCard extends ConsumerWidget {
               ],
             ),
           ),
-          if (previousSummary != null)
+          if (previousSummary != null || showIncrease)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                previousSummary,
-                style: context.textTheme.bodyMedium?.copyWith(
-                  color: WorkoutCardPalette.penInk,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppTypography.tabularFeatures,
-                ),
+              child: Row(
+                children: [
+                  if (previousSummary != null)
+                    Expanded(
+                      child: Text(
+                        previousSummary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: WorkoutCardPalette.penInk,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTypography.tabularFeatures,
+                        ),
+                      ),
+                    ),
+                  if (showIncrease) ...[
+                    if (previousSummary != null) const SizedBox(width: 8),
+                    Text(
+                      '↑ subir +${formatWeightKgPtBr(recommendation.weightDeltaKg)}',
+                      maxLines: 1,
+                      style: context.textTheme.labelSmall?.copyWith(
+                        color: WorkoutCardPalette.penInk,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: AppTypography.tabularFeatures,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
         ],

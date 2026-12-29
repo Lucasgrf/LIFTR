@@ -255,6 +255,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     .setEquipmentIncrement(machine: v),
                               ),
                             ),
+                            LiftrListRow.toggle(
+                              label: 'Manter tela acesa no treino',
+                              subtitle: 'Evita bloqueio durante a sessão',
+                              value: settings.keepScreenAwake,
+                              onChanged: (val) => ref
+                                  .read(userSettingsProvider.notifier)
+                                  .setKeepScreenAwake(val),
+                            ),
+                            LiftrListRow.toggle(
+                              label: 'Som no fim do descanso',
+                              value: settings.restTimerSoundEnabled,
+                              onChanged: (val) => ref
+                                  .read(userSettingsProvider.notifier)
+                                  .setRestTimerSoundEnabled(val),
+                            ),
+                            LiftrListRow.toggle(
+                              label: 'Vibração no fim do descanso',
+                              value: settings.restTimerVibrationEnabled,
+                              onChanged: (val) => ref
+                                  .read(userSettingsProvider.notifier)
+                                  .setRestTimerVibrationEnabled(val),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+
+                        LiftrListGroup(
+                          header: 'Aparência',
+                          children: [
+                            LiftrListRow(
+                              label: 'Tema',
+                              value: _themeLabel(themeMode),
+                              onTap: () =>
+                                  _showThemePicker(context, ref, themeMode),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 22),
@@ -296,12 +331,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                       pendingCount > 0)
                                   ? () => _triggerManualSync(context)
                                   : null,
-                            ),
-                            LiftrListRow(
-                              label: 'Tema',
-                              value: _themeLabel(themeMode),
-                              onTap: () =>
-                                  _showThemePicker(context, ref, themeMode),
                             ),
                             LiftrListRow(
                               label: 'Exportar meus dados',

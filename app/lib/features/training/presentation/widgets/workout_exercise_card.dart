@@ -143,6 +143,7 @@ class WorkoutExerciseCard extends StatelessWidget {
                 (template) => SetTemplateRow(
                   template: template,
                   isCardio: workoutExercise.isCardio,
+                  isTimedIsometric: workoutExercise.isTimedIsometric,
                 ),
               ),
 

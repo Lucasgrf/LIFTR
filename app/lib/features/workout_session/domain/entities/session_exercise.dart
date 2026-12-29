@@ -42,11 +42,27 @@ class SessionExercise {
 
   bool get isCardio => exercise?.isCardio ?? false;
 
+  bool get isTimedIsometric => exercise?.isTimedIsometric ?? false;
+
+  bool get isTimed => exercise?.isTimed ?? false;
+
   int get completedSetsCount => sets.length;
 
   int get completedWorkingSetsCount {
     if (isCardio) {
       return sets.where((s) => s.isTimedSet || s.repsCompleted > 0).length;
+    }
+    if (isTimedIsometric) {
+      return sets
+          .where(
+            (s) =>
+                !s.isWarmup &&
+                s.setType != SetType.warmup &&
+                (s.isTimedSet ||
+                    (s.durationSeconds ?? 0) > 0 ||
+                    s.repsCompleted > 0),
+          )
+          .length;
     }
     return sets.where((s) => s.isWorkingSet).length;
   }

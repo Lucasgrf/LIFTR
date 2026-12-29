@@ -168,8 +168,11 @@ class LiftrListRow extends StatelessWidget {
                     : labelColumn,
               ),
               if (value.isNotEmpty && !stackValueBelow) ...[
-                const SizedBox(width: 8),
-                Flexible(
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.45,
+                  ),
                   child: Text(
                     value,
                     textAlign: TextAlign.end,

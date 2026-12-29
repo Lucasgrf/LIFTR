@@ -36,6 +36,10 @@ class WorkoutExercise {
 
   bool get isCardio => exercise?.isCardio ?? false;
 
+  bool get isTimedIsometric => exercise?.isTimedIsometric ?? false;
+
+  bool get isTimed => exercise?.isTimed ?? false;
+
   WorkoutExercise copyWith({
     String? id,
     String? workoutId,

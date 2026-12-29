@@ -120,7 +120,12 @@ class SupabaseProfileRemoteDataSource implements ProfileRemoteDataSource {
           .select()
           .eq('id', user.id)
           .maybeSingle();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      appErrorLogger(
+        error,
+        stackTrace: stackTrace,
+        context: 'ProfileRemoteDataSource.fetchProfile.user_profiles',
+      );
       row = null;
     }
 
@@ -220,7 +225,7 @@ class SupabaseProfileRemoteDataSource implements ProfileRemoteDataSource {
         'id': user.id,
         'avatar_url': resolvedUrl,
         'avatar_storage_path': storagePath,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
     } catch (_) {
       // Best-effort mirror to user_profiles if table exists.
@@ -280,7 +285,7 @@ class SupabaseProfileRemoteDataSource implements ProfileRemoteDataSource {
       clearProfileTable: () => _client.from('user_profiles').update({
         'avatar_url': null,
         'avatar_storage_path': null,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', user.id),
       removeFromStorage: (path) => _client.storage.from(_bucket).remove([path]),
     );
@@ -312,7 +317,7 @@ class SupabaseProfileRemoteDataSource implements ProfileRemoteDataSource {
       'goal': ?goal,
       'experience': ?experience,
       'activity_level': ?activityLevel,
-      'updated_at': (updatedAt ?? DateTime.now()).toIso8601String(),
+      'updated_at': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
     };
   }
 

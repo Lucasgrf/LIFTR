@@ -89,7 +89,12 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
       } else {
         state = state.copyWith(isLoading: false);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      appErrorLogger(
+        error,
+        stackTrace: stackTrace,
+        context: 'ProfileController.loadProfile',
+      );
       state = state.copyWith(isLoading: false);
     }
   }
@@ -189,7 +194,12 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
         experience: settings.experience.name,
         activityLevel: settings.activityLevel.name,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      appErrorLogger(
+        error,
+        stackTrace: stackTrace,
+        context: 'ProfileController.syncSettingsToRemote',
+      );
       // Local settings remain persisted offline.
     }
   }

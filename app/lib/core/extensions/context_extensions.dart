@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 
@@ -27,5 +29,38 @@ extension ContextExtensions on BuildContext {
           behavior: SnackBarBehavior.floating,
         ),
       );
+  }
+
+  /// Displays a floating snackbar with an undo action that always auto-dismisses
+  /// after [duration] (even when platform accessibility services are active).
+  void showUndoSnackBar(
+    String message, {
+    required VoidCallback onUndo,
+    String actionLabel = 'Desfazer',
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    final messenger = ScaffoldMessenger.maybeOf(this);
+    if (messenger == null) return;
+    final colors = appColors;
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: textTheme.bodyMedium?.copyWith(color: colors.textPrimary),
+        ),
+        backgroundColor: colors.surfaceElevated,
+        behavior: SnackBarBehavior.floating,
+        duration: duration,
+        persist: false,
+        action: SnackBarAction(
+          label: actionLabel,
+          textColor: colors.primary,
+          onPressed: onUndo,
+        ),
+      ),
+    );
+    final dismissTimer = Timer(duration, controller.close);
+    unawaited(controller.closed.whenComplete(dismissTimer.cancel));
   }
 }

@@ -58,14 +58,14 @@ class _CreateCustomExerciseScreenState
   ];
 
   static const List<Map<String, String>> equipments = [
-    {'key': 'barbell', 'label': 'Barra'},
-    {'key': 'dumbbell', 'label': 'Halteres'},
+    {'key': 'barbell', 'label': 'Livre (barra)'},
+    {'key': 'dumbbell', 'label': 'Livre (halteres)'},
     {'key': 'machine', 'label': 'Máquina'},
-    {'key': 'cable', 'label': 'Cabo / Polia'},
-    {'key': 'bodyweight', 'label': 'Peso Corporal'},
-    {'key': 'smithMachine', 'label': 'Smith Machine'},
-    {'key': 'kettlebell', 'label': 'Kettlebell'},
-    {'key': 'band', 'label': 'Elástico / Band'},
+    {'key': 'cable', 'label': 'Polia / Cabo'},
+    {'key': 'bodyweight', 'label': 'Peso corporal'},
+    {'key': 'smith_machine', 'label': 'Smith'},
+    {'key': 'kettlebell', 'label': 'Livre (kettlebell)'},
+    {'key': 'band', 'label': 'Elástico'},
   ];
 
   static const List<Map<String, String>> movementPatterns = [
@@ -79,6 +79,8 @@ class _CreateCustomExerciseScreenState
     {'key': 'isolation', 'label': 'Isolamento Articular'},
     {'key': 'rotation', 'label': 'Rotação / Anti-rotação'},
     {'key': 'carry', 'label': 'Carregamento / Transporte'},
+    {'key': 'isometric', 'label': 'Isometria / Por tempo'},
+    {'key': 'cardio', 'label': 'Cardio (tempo)'},
   ];
 
   @override

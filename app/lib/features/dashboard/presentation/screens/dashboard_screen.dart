@@ -430,7 +430,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               ),
                             ],
                             if (data.lastCompletedSession != null) ...[
-                              const SizedBox(height: 48),
+                              const SizedBox(height: 28),
                               LastCompletedWorkoutCard(
                                 session: data.lastCompletedSession!,
                                 previousSession: _previousSessionFor(
@@ -457,7 +457,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 data.activeSession != null ||
                                 data.lastCompletedSession != null ||
                                 data.weeklySessions.isNotEmpty) ...[
-                              const SizedBox(height: 48),
+                              const SizedBox(height: 28),
                               _ThisWeekStrip(
                                 stats: data.weeklyStats,
                                 sessions: data.weeklySessions,
@@ -680,8 +680,11 @@ class _TodayStartDock extends StatelessWidget {
           )
         : resolveWorkoutCardColor(workout!, colorOverrides);
 
-    return ColoredBox(
-      color: colors.background,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(top: BorderSide(color: colors.divider)),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
         child: Semantics(

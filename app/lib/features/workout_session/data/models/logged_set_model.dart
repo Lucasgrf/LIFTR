@@ -177,7 +177,7 @@ class LoggedSetModel {
       notes: durationParsed.cleanNotes,
       dropSets: resolvedDrops,
       completedAt: json['completed_at'] != null
-          ? DateTime.tryParse(json['completed_at'] as String)
+          ? DateTime.tryParse(json['completed_at'] as String)?.toLocal()
           : null,
     );
   }
@@ -199,7 +199,8 @@ class LoggedSetModel {
       if (notes != null) 'notes': notes,
       if (dropSets.isNotEmpty)
         'drop_sets': dropSets.map((d) => d.toJson()).toList(),
-      if (completedAt != null) 'completed_at': completedAt!.toIso8601String(),
+      if (completedAt != null)
+        'completed_at': completedAt!.toUtc().toIso8601String(),
     };
   }
 

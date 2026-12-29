@@ -105,28 +105,61 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
       if (e.id == currentId) return false;
       if (_query.isEmpty) return true;
       final q = _query.toLowerCase();
+      final musclePt = ExerciseCard.getMuscleLabel(
+        e.primaryMuscleGroup,
+      ).toLowerCase();
+      final equipmentPt = formatEquipmentPtBr(e.equipment).toLowerCase();
       return e.name.toLowerCase().contains(q) ||
-          e.primaryMuscleGroup.toLowerCase().contains(q);
+          e.primaryMuscleGroup.toLowerCase().contains(q) ||
+          musclePt.contains(q) ||
+          (e.equipment?.toLowerCase().contains(q) ?? false) ||
+          equipmentPt.contains(q);
     }).toList();
 
-    final usedList = filtered
-        .where((e) => usedExercisesById.containsKey(e.id))
-        .toList();
-    final usedIds = usedList.map((e) => e.id).toSet();
-
-    final suggestedList = filtered
+    final sameMuscleUsed = filtered
         .where(
           (e) =>
-              !usedIds.contains(e.id) &&
               currentMuscle.isNotEmpty &&
-              e.primaryMuscleGroup.toLowerCase() == currentMuscle,
+              e.primaryMuscleGroup.toLowerCase() == currentMuscle &&
+              usedExercisesById.containsKey(e.id),
         )
         .toList();
+    final sameMuscleOther = filtered
+        .where(
+          (e) =>
+              currentMuscle.isNotEmpty &&
+              e.primaryMuscleGroup.toLowerCase() == currentMuscle &&
+              !usedExercisesById.containsKey(e.id),
+        )
+        .toList();
+    final suggestedList = [...sameMuscleUsed, ...sameMuscleOther];
     final suggestedIds = suggestedList.map((e) => e.id).toSet();
 
-    final catalogList = filtered
-        .where((e) => !usedIds.contains(e.id) && !suggestedIds.contains(e.id))
+    final usedOtherList = filtered
+        .where(
+          (e) =>
+              !suggestedIds.contains(e.id) &&
+              usedExercisesById.containsKey(e.id),
+        )
         .toList();
+    final usedOtherIds = usedOtherList.map((e) => e.id).toSet();
+
+    final catalogList = filtered
+        .where((e) => !suggestedIds.contains(e.id) && !usedOtherIds.contains(e.id))
+        .toList();
+
+    String subtitleFor(Exercise ex, {String? fallback}) {
+      final parts = <String>[];
+      final lastWeight = lastWeightByExerciseId[ex.id];
+      if (lastWeight != null) {
+        parts.add('Última: ${formatWeightKgPtBr(lastWeight)}');
+      } else if (fallback != null && fallback.isNotEmpty) {
+        parts.add(fallback);
+      }
+      final equip = formatEquipmentPtBr(ex.equipment);
+      if (equip.isNotEmpty) parts.add(equip);
+      return parts.join(' · ');
+    }
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,7 +195,7 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
           controller: _searchController,
           onChanged: (value) => setState(() => _query = value.trim()),
           decoration: InputDecoration(
-            hintText: 'Buscar exercício...',
+            hintText: 'Buscar exercício, músculo ou tipo...',
             prefixIcon: Padding(
               padding: const EdgeInsets.all(14),
               child: LiftrIcon(
@@ -192,14 +225,12 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
           child: ListView(
             padding: EdgeInsets.only(top: 4, bottom: widget.embedded ? 0 : 24),
             children: [
-              if (usedList.isNotEmpty) ...[
-                const _SheetSectionLabel('Já usados por você'),
-                ...usedList.map(
+              if (suggestedList.isNotEmpty) ...[
+                const _SheetSectionLabel('Mesmo grupo muscular'),
+                ...suggestedList.map(
                   (ex) => _SwapOptionRow(
                     exercise: ex,
-                    subtitle: lastWeightByExerciseId[ex.id] != null
-                        ? 'Última carga: ${formatWeightKgPtBr(lastWeightByExerciseId[ex.id]!)}'
-                        : 'Última carga: -- kg',
+                    subtitle: subtitleFor(ex, fallback: 'Mesmo grupo muscular'),
                     onTap: () {
                       HapticFeedback.selectionClick();
                       widget.onSelect(ex);
@@ -209,12 +240,17 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (suggestedList.isNotEmpty) ...[
-                const _SheetSectionLabel('Sugeridos para o mesmo grupo'),
-                ...suggestedList.map(
+              if (usedOtherList.isNotEmpty) ...[
+                const _SheetSectionLabel('Outros usados por você'),
+                ...usedOtherList.map(
                   (ex) => _SwapOptionRow(
                     exercise: ex,
-                    subtitle: 'Mesmo grupo muscular',
+                    subtitle: subtitleFor(
+                      ex,
+                      fallback: ExerciseCard.getMuscleLabel(
+                        ex.primaryMuscleGroup,
+                      ),
+                    ),
                     onTap: () {
                       HapticFeedback.selectionClick();
                       widget.onSelect(ex);
@@ -229,8 +265,11 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
                 ...catalogList.map(
                   (ex) => _SwapOptionRow(
                     exercise: ex,
-                    subtitle: ExerciseCard.getMuscleLabel(
-                      ex.primaryMuscleGroup,
+                    subtitle: subtitleFor(
+                      ex,
+                      fallback: ExerciseCard.getMuscleLabel(
+                        ex.primaryMuscleGroup,
+                      ),
                     ),
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -240,8 +279,8 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
                   ),
                 ),
               ],
-              if (usedList.isEmpty &&
-                  suggestedList.isEmpty &&
+              if (suggestedList.isEmpty &&
+                  usedOtherList.isEmpty &&
                   catalogList.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),

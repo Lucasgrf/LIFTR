@@ -335,7 +335,33 @@ String? _matchByNormalizedName(
       _hasWord(norm, ['ez', 'w']) ||
       equipment == 'barbell';
 
-  // 1. Core / Abs (checked before bicicleta/elevacao/cabo)
+  // 1. Core / Abs / Isometric holds (checked before bicicleta/elevacao/cabo)
+  if (_containsAny(norm, [
+    'pegada estatica',
+    'dead hang',
+    'suspensao na barra',
+    'suspensao',
+    'bar hang',
+    'pendurado',
+  ])) {
+    return _gifBarraFixa;
+  }
+  if (_containsAny(norm, [
+    'wall sit',
+    'cadeirinha isometrica',
+    'cadeirinha',
+  ])) {
+    return _gifAgachamentoLivreBarra;
+  }
+  if (_containsAny(norm, [
+    'farmer walk',
+    'farmers walk',
+    'passeio do fazendeiro',
+    'caminhada do fazendeiro',
+    'suitcase carry',
+  ])) {
+    return _gifPassadaAfundoHalteres;
+  }
   if (_containsAny(norm, [
     'prancha',
     'plank',
@@ -345,6 +371,9 @@ String? _matchByNormalizedName(
     'bird dog',
     'vacuum',
     'pallof',
+    'l sit',
+    'superman',
+    'ponte isometrica',
   ])) {
     return _gifPranchaIsometrica;
   }
@@ -467,6 +496,8 @@ String? _matchByNormalizedName(
     'peitoral maquina',
   ])) {
     if (_containsAny(norm, ['inclinad', 'incline'])) {
+      if (isMachine) return _gifSupinoMaquina;
+      if (isBarbell && !isDumbbell) return _gifSupinoRetoBarra;
       return _gifSupinoInclinadoHalteres;
     }
     if (isMachine) return _gifSupinoMaquina;
@@ -491,6 +522,9 @@ String? _matchByNormalizedName(
     'french press',
     'pushdown',
   ])) {
+    if (_containsAny(norm, ['coice', 'kickback'])) {
+      return _gifTricepsPoliaCorda;
+    }
     if (_containsAny(norm, [
       'testa',
       'frances',
@@ -507,6 +541,9 @@ String? _matchByNormalizedName(
   if (_containsAny(norm, ['rosca', 'biceps', 'bicep']) ||
       (_hasWord(norm, ['curl']) &&
           !_containsAny(norm, ['leg', 'hamstring', 'nordic', 'flexora']))) {
+    if (_containsAny(norm, ['punho', 'antebraco', 'wrist'])) {
+      return _gifRoscaDiretaBarra;
+    }
     if (_containsAny(norm, ['martelo', 'hammer', 'braquial', 'neutr'])) {
       return _gifRoscaMarteloHalteres;
     }
@@ -547,6 +584,9 @@ String? _matchByNormalizedName(
     }
     return _gifDesenvolvimentoHalteres;
   }
+  if (_containsAny(norm, ['encolhimento', 'shrug'])) {
+    return _gifLevantamentoTerra;
+  }
   if (_containsAny(norm, [
     'elevacao lateral',
     'elevacao frontal',
@@ -555,8 +595,6 @@ String? _matchByNormalizedName(
     'abducao de ombro',
     'remada alta',
     'upright row',
-    'encolhimento',
-    'shrug',
     'trapezio',
   ])) {
     return _gifElevacaoLateralHalteres;
@@ -715,7 +753,14 @@ String? _matchByNormalizedName(
   ])) {
     return _gifGluteoCaboCoice;
   }
-  if (_containsAny(norm, ['panturrilha', 'gemeos', 'soleo', 'calf', 'calves'])) {
+  if (_containsAny(norm, [
+    'panturrilha',
+    'flexao plantar',
+    'gemeos',
+    'soleo',
+    'calf',
+    'calves',
+  ])) {
     if (_containsAny(norm, ['sentad', 'soleo', 'seated'])) {
       return _gifPanturrilhaSentadoMaquina;
     }

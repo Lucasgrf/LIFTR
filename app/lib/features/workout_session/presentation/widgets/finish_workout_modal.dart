@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
@@ -10,7 +11,6 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
-import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
@@ -219,10 +219,7 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
                   child: _FinishMetricItem(
                     value: cardioSeconds > 0
                         ? formatCardioSeconds(cardioSeconds)
-                        : formatWeightKgPtBr(
-                            widget.session.totalVolumeKg,
-                            decimals: 0,
-                          ),
+                        : '${NumberFormat('#,##0', 'pt_BR').format(widget.session.totalVolumeKg.round())} kg',
                     label: cardioSeconds > 0 ? 'Cardio' : 'Volume',
                   ),
                 ),

@@ -10,10 +10,14 @@ import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/fitness_colors.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_number_utils.dart';
-import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/widgets/rest_timer_widget.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/widgets/set_row/logged_set_compact_row.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/widgets/set_row/logged_set_timed_row.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/widgets/set_row/plate_calculator_sheet.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/widgets/set_row/tactile_stepper.dart';
 
 typedef LoggedSetRowGuard = ({
   bool Function({bool deferSetState}) prepareForCollapse,
@@ -26,15 +30,19 @@ class LoggedSetRow extends StatefulWidget {
   const LoggedSetRow({
     super.key,
     required this.setNumber,
+    this.displaySetNumber,
     this.initialType = SetType.working,
     this.loggedSet,
     this.defaultWeight = 0.0,
     this.defaultReps = 10,
     this.defaultDurationMinutes = 15,
+    this.defaultDurationSeconds = 45,
     this.defaultRir = 2,
     this.weightIncrement = 2.5,
     this.showRir = true,
     this.isCardio = false,
+    this.isTimedIsometric = false,
+    this.showPlateCalculator = false,
     this.isExpanded = true,
     this.syncToken = 0,
     required this.onSave,
@@ -49,15 +57,19 @@ class LoggedSetRow extends StatefulWidget {
   });
 
   final int setNumber;
+  final int? displaySetNumber;
   final SetType initialType;
   final LoggedSet? loggedSet;
   final double defaultWeight;
   final int defaultReps;
   final int defaultDurationMinutes;
+  final int defaultDurationSeconds;
   final int defaultRir;
   final double weightIncrement;
   final bool showRir;
   final bool isCardio;
+  final bool isTimedIsometric;
+  final bool showPlateCalculator;
   final bool isExpanded;
   final int syncToken;
   final Future<void> Function({
@@ -86,6 +98,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
   late double _weight;
   late int _reps;
   late int _durationMinutes;
+  late int _durationSeconds;
   late int? _rir;
   late SetType _setType;
   List<DropSetEntry> _dropSets = <DropSetEntry>[];
@@ -99,12 +112,20 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
   bool _isSaving = false;
 
   bool get _isCompleted => widget.loggedSet != null;
+  bool get _isTimedMode => widget.isCardio || widget.isTimedIsometric;
+  int get _effectiveDisplayNumber => widget.displaySetNumber ?? widget.setNumber;
+  String get _effectiveSetLabel => _setType == SetType.warmup
+      ? 'Aquecimento'
+      : 'Série $_effectiveDisplayNumber';
 
   bool get _hasUnsavedEdits {
     final logged = widget.loggedSet;
     if (logged == null) return false;
     if (widget.isCardio) {
       return _durationMinutes != _resolveDurationMinutes();
+    }
+    if (widget.isTimedIsometric) {
+      return _durationSeconds != _resolveDurationSeconds();
     }
     return _weightCleared ||
         _repsCleared ||
@@ -125,12 +146,26 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         : 15;
   }
 
+  int _resolveDurationSeconds() {
+    final logged = widget.loggedSet;
+    if (logged != null) {
+      if (logged.durationSeconds != null && logged.durationSeconds! > 0) {
+        return logged.durationSeconds!;
+      }
+      if (logged.repsCompleted > 0) return logged.repsCompleted;
+    }
+    return widget.defaultDurationSeconds > 0
+        ? widget.defaultDurationSeconds
+        : 45;
+  }
+
   @override
   void initState() {
     super.initState();
     _weight = widget.loggedSet?.weightKg ?? widget.defaultWeight;
     _reps = widget.loggedSet?.repsCompleted ?? widget.defaultReps;
     _durationMinutes = _resolveDurationMinutes();
+    _durationSeconds = _resolveDurationSeconds();
     _rir = widget.loggedSet?.rirActual ?? widget.defaultRir;
     _setType = widget.loggedSet?.setType ?? widget.initialType;
     final existingDrops = widget.loggedSet?.dropSets;
@@ -158,7 +193,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       );
 
   bool _hasInvalidUnsavedEdit() {
-    if (widget.isCardio || !_hasUnsavedEdits) return false;
+    if (_isTimedMode || !_hasUnsavedEdits) return false;
     final validation = _validateStrengthInputs();
     return validation.weightError != null || validation.repsError != null;
   }
@@ -217,7 +252,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
   }
 
   bool _handleBeforeCollapse({bool deferSetState = false}) {
-    if (widget.isCardio || !_hasUnsavedEdits || _isSaving) return true;
+    if (_isTimedMode || !_hasUnsavedEdits || _isSaving) return true;
     final validation = _validateStrengthInputs();
     if (validation.weightError != null || validation.repsError != null) {
       void applyErrors() {
@@ -275,6 +310,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       _weight = widget.loggedSet!.weightKg;
       _reps = widget.loggedSet!.repsCompleted;
       _durationMinutes = _resolveDurationMinutes();
+      _durationSeconds = _resolveDurationSeconds();
       _rir = widget.loggedSet!.rirActual ?? widget.defaultRir;
       _setType = widget.loggedSet!.setType;
       _dropSets = List<DropSetEntry>.from(widget.loggedSet!.dropSets);
@@ -321,7 +357,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       final alreadyHandled = _collapseHandledByGuard;
       _collapseHandledByGuard = false;
       if (!alreadyHandled &&
-          !widget.isCardio &&
+          !_isTimedMode &&
           _hasUnsavedEdits &&
           !_isSaving) {
         final validation = _validateStrengthInputs();
@@ -388,10 +424,18 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     widget.onDraftChanged?.call(_weight, _reps);
   }
 
-  void _stepDuration(int delta) {
+  void _stepTimedDurationSeconds(int deltaSeconds) {
     HapticFeedback.selectionClick();
     setState(() {
-      _durationMinutes = (_durationMinutes + delta).clamp(1, 300);
+      if (widget.isCardio) {
+        final deltaMin = (deltaSeconds / 60).round();
+        _durationMinutes =
+            (_durationMinutes +
+                    (deltaMin == 0 ? (deltaSeconds > 0 ? 1 : -1) : deltaMin))
+                .clamp(1, 300);
+      } else {
+        _durationSeconds = (_durationSeconds + deltaSeconds).clamp(5, 3600);
+      }
     });
   }
 
@@ -526,10 +570,11 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     required ValueChanged<String> onConfirm,
     List<int>? quickRepsOptions,
     List<double>? quickWeightDeltas,
+    ValueChanged<double>? onOpenPlateCalculator,
   }) async {
     final result = await showDialog<String>(
       context: context,
-      builder: (_) => _NumericEditDialog(
+      builder: (_) => NumericEditDialog(
         title: title,
         initialValue: initialValue,
         decimal: decimal,
@@ -540,6 +585,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         maxValue: decimal ? 1000.0 : null,
         rangeErrorMessage:
             decimal ? 'Informe uma carga entre 0 e 1000 kg' : null,
+        onOpenPlateCalculator: onOpenPlateCalculator,
       ),
     );
     if (result != null) {
@@ -557,9 +603,10 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     await _handleSave();
   }
 
-  Future<void> _handleSave() async {
+  Future<void> _handleSave({int? overrideDurationSeconds}) async {
     if (widget.isCardio) {
-      if (_durationMinutes <= 0) {
+      final totalSeconds = overrideDurationSeconds ?? (_durationMinutes * 60);
+      if (totalSeconds <= 0) {
         context.showSnackBar(
           'Informe o tempo do cardio em minutos.',
           isError: true,
@@ -572,9 +619,39 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         await widget.onSave(
           weightKg: 0.0,
           repsCompleted: 0,
-          durationSeconds: _durationMinutes * 60,
+          durationSeconds: totalSeconds,
           rirActual: null,
           setType: SetType.working,
+          dropSets: const <DropSetEntry>[],
+          existingSetId: widget.loggedSet?.id,
+        );
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
+      return;
+    }
+
+    if (widget.isTimedIsometric) {
+      final totalSeconds = overrideDurationSeconds ?? _durationSeconds;
+      if (totalSeconds <= 0) {
+        context.showSnackBar(
+          'Informe o tempo da série em segundos.',
+          isError: true,
+        );
+        return;
+      }
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _durationSeconds = totalSeconds;
+        _isSaving = true;
+      });
+      try {
+        await widget.onSave(
+          weightKg: _weight,
+          repsCompleted: 0,
+          durationSeconds: totalSeconds,
+          rirActual: null,
+          setType: _setType,
           dropSets: const <DropSetEntry>[],
           existingSetId: widget.loggedSet?.id,
         );
@@ -663,7 +740,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         border = isActive ? null : colors.borderSubtle;
         break;
       case SetType.working:
-        label = '${widget.setNumber}';
+        label = '$_effectiveDisplayNumber';
         if (isActive && !_isCompleted) {
           bg = colors.textPrimary;
           fg = colors.background;
@@ -727,7 +804,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
           ? 'Série de aquecimento. Toque para alternar tipo'
           : _setType == SetType.dropSet
               ? 'Série drop-set. Toque para alternar tipo'
-              : 'Série ${widget.setNumber}. Toque para alternar aquecimento ou drop-set',
+              : 'Série $_effectiveDisplayNumber. Toque para alternar aquecimento ou drop-set',
       button: true,
       excludeSemantics: true,
       child: Material(
@@ -756,9 +833,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (!widget.isCardio && _setType != SetType.dropSet)
+            if (!_isTimedMode && _setType != SetType.dropSet)
               Semantics(
-                label: 'Adicionar drop-set na série ${widget.setNumber}',
+                label: 'Adicionar drop-set na $_effectiveSetLabel',
                 button: true,
                 child: Material(
                   type: MaterialType.transparency,
@@ -856,7 +933,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                   ),
                 ),
               ),
-            if (!widget.isCardio && widget.onApplyToRemaining != null)
+            if (!_isTimedMode && widget.onApplyToRemaining != null)
               Semantics(
                 label: 'Aplicar carga e repetições às séries restantes',
                 button: true,
@@ -980,167 +1057,73 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     final isDone = _isCompleted;
     final hasPendingEdit = isDone && _hasUnsavedEdits;
 
-    if (widget.isCardio) {
-      final cardioBadge = Semantics(
-        label: 'Bloco de cardio ${widget.setNumber}',
-        child: Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            color: Colors.transparent,
-          ),
-          child: LiftrIcon(
-            LiftrIconName.timer,
-            size: 18,
-            color: isDone ? colors.primary : colors.textSecondary,
-          ),
-        ),
-      );
-      final cardioStepper = _TactileStepper(
-        valueText: '$_durationMinutes min',
-        isPenInk: isDone,
-        valueLabel: 'Editar tempo de cardio: $_durationMinutes min',
-        decrementLabel: 'Diminuir tempo de cardio',
-        incrementLabel: 'Aumentar tempo de cardio',
-        onDecrement: () => _stepDuration(-5),
-        onIncrement: () => _stepDuration(5),
-        onTapValue: () => _editNumericDialog(
-          title: 'Tempo de cardio (min)',
-          initialValue: '$_durationMinutes',
+    if (_isTimedMode) {
+      final currentSeconds = widget.isCardio
+          ? _durationMinutes * 60
+          : _durationSeconds;
+      final targetSeconds = widget.isCardio
+          ? (widget.defaultDurationMinutes > 0
+                ? widget.defaultDurationMinutes * 60
+                : 900)
+          : (widget.defaultDurationSeconds > 0
+                ? widget.defaultDurationSeconds
+                : 45);
+      return LoggedSetTimedRow(
+        setNumber: _effectiveDisplayNumber,
+        isCardio: widget.isCardio,
+        isDone: isDone,
+        hasPendingEdit: hasPendingEdit,
+        isSaving: _isSaving,
+        durationSeconds: currentSeconds,
+        targetSeconds: targetSeconds,
+        weightKg: _weight,
+        onDurationChanged: (elapsedSeconds) {
+          setState(() {
+            if (widget.isCardio) {
+              _durationMinutes = ((elapsedSeconds + 59) ~/ 60).clamp(1, 300);
+            } else {
+              _durationSeconds = elapsedSeconds.clamp(1, 3600);
+            }
+          });
+        },
+        onStepDuration: _stepTimedDurationSeconds,
+        onEditDurationDialog: () => _editNumericDialog(
+          title: widget.isCardio
+              ? 'Tempo de cardio (min)'
+              : 'Tempo da série (segundos)',
+          initialValue: widget.isCardio
+              ? '$_durationMinutes'
+              : '$_durationSeconds',
           decimal: false,
-          quickRepsOptions: const [10, 15, 20, 30, 45],
+          quickRepsOptions: widget.isCardio
+              ? const [10, 15, 20, 30, 45]
+              : const [20, 30, 45, 60, 90],
           onConfirm: (val) {
             final parsed = int.tryParse(val.trim());
             if (parsed != null && parsed > 0) {
               setState(() {
-                _durationMinutes = parsed.clamp(1, 300);
+                if (widget.isCardio) {
+                  _durationMinutes = parsed.clamp(1, 300);
+                } else {
+                  _durationSeconds = parsed.clamp(1, 3600);
+                }
               });
             }
           },
         ),
-      );
-      final cardioCheckButton = Semantics(
-        label: isDone && !hasPendingEdit
-            ? 'Desfazer bloco de cardio ${widget.setNumber}'
-            : 'Marcar bloco de cardio ${widget.setNumber} como concluído',
-        button: true,
-        selected: isDone,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: _isSaving ? null : _handleCheckPressed,
-            onLongPress: isDone ? widget.onDelete : null,
-            borderRadius: BorderRadius.circular(radius.medium),
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Center(
-                child: Ink(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: isDone ? colors.primary : colors.textPrimary,
-                    borderRadius: BorderRadius.circular(radius.full),
-                  ),
-                  child: _isSaving
-                      ? Padding(
-                          padding: EdgeInsets.all(context.appSpacing.space8),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: isDone
-                                ? colors.onPrimary
-                                : colors.background,
-                          ),
-                        )
-                      : Center(
-                          child: LiftrIcon(
-                            LiftrIconName.check,
-                            size: 20,
-                            color: isDone
-                                ? colors.onPrimary
-                                : colors.background,
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final isDarkCardio = Theme.of(context).brightness == Brightness.dark;
-      return Container(
-        constraints: const BoxConstraints(minHeight: 58),
-        margin: const EdgeInsets.symmetric(vertical: 3),
-        padding: EdgeInsets.symmetric(
-          horizontal: context.appSpacing.space8,
-          vertical: context.appSpacing.space8,
-        ),
-        decoration: BoxDecoration(
-          color: isDone
-              ? colors.primary.withValues(alpha: isDarkCardio ? 0.14 : 0.08)
-              : colors.background,
-          borderRadius: BorderRadius.circular(radius.small),
-          border: Border.all(
-            color: isDone
-                ? colors.primary.withValues(alpha: 0.35)
-                : colors.borderSubtle,
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 272.0) {
-                  return Row(
-                    children: [
-                      cardioBadge,
-                      AppSpacing.horizontalGap8,
-                      Expanded(child: cardioStepper),
-                      AppSpacing.horizontalGap8,
-                      cardioCheckButton,
-                    ],
-                  );
-                }
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        cardioBadge,
-                        AppSpacing.horizontalGap8,
-                        Expanded(
-                          child: Text(
-                            'Bloco ${widget.setNumber}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.textTheme.labelMedium?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        AppSpacing.horizontalGap8,
-                        cardioCheckButton,
-                      ],
-                    ),
-                    AppSpacing.verticalGap8,
-                    cardioStepper,
-                  ],
-                );
-              },
-            ),
-            if (isDone) _buildCompletedActionsStrip(context),
-          ],
-        ),
+        onCheckPressed: _handleCheckPressed,
+        onCompleteWithDuration: (finalSeconds) {
+          _handleSave(overrideDurationSeconds: finalSeconds);
+        },
+        onLongPressCheck: isDone ? widget.onDelete : null,
+        completedActionsStrip:
+            isDone ? _buildCompletedActionsStrip(context) : null,
       );
     }
 
     final isDropSet = _setType == SetType.dropSet;
 
-    final weightStepper = _TactileStepper(
+    final weightStepper = TactileStepper(
       valueText: _weightCleared ? '—' : _formatWeight(_weight),
       unitLabel: _weightCleared ? null : 'kg',
       isPenInk: _isCompleted || _userEditedWeight,
@@ -1157,6 +1140,12 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         initialValue: _weightCleared ? '' : _formatWeight(_weight),
         decimal: true,
         quickWeightDeltas: const [-5.0, -2.5, 2.5, 5.0],
+        onOpenPlateCalculator: widget.showPlateCalculator
+            ? (weight) => showPlateCalculatorSheet(
+                context,
+                targetWeightKg: weight,
+              )
+            : null,
         onConfirm: (val) {
           final trimmed = val.trim();
           if (trimmed.isEmpty) {
@@ -1181,7 +1170,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       ),
     );
 
-    final repsStepper = _TactileStepper(
+    final repsStepper = TactileStepper(
       valueText: _repsCleared ? '—' : '$_reps',
       unitLabel: _repsCleared ? null : 'reps',
       isPenInk: _isCompleted || _userEditedReps,
@@ -1386,125 +1375,19 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     Widget buildCompactRow() {
       final weightText = _weightCleared ? '—' : _formatWeight(_weight);
       final repsText = _repsCleared ? '—' : '$_reps';
-      final stateWord = isDone ? 'concluída' : 'pendente';
-      final compactSemanticLabel = isDropSet && _dropSets.isNotEmpty
-          ? 'Série ${widget.setNumber}, drop-set, $weightText kg, $repsText repetições, drop ${_dropSets.map((d) => '${_formatWeight(d.weightKg)} kg por ${d.repsCompleted} repetições').join(', ')}, $stateWord. Toque duas vezes para editar'
-          : 'Série ${widget.setNumber}, $weightText kg, $repsText repetições, $stateWord. Toque duas vezes para editar';
-
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              button: true,
-              label: compactSemanticLabel,
-              onTapHint: 'expandir para editar',
-              onTap: widget.onRequestExpand,
-              child: ExcludeSemantics(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: widget.onRequestExpand,
-                    borderRadius: BorderRadius.circular(radius.small),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              _buildBadgeBox(context),
-                              AppSpacing.horizontalGap8,
-                              Expanded(
-                                flex: 12,
-                                child: _CompactValueCell(
-                                  valueText: weightText,
-                                  isCompleted: isDone,
-                                ),
-                              ),
-                              AppSpacing.horizontalGap8,
-                              Expanded(
-                                flex: 10,
-                                child: _CompactValueCell(
-                                  valueText: repsText,
-                                  isCompleted: isDone,
-                                ),
-                              ),
-                              if (widget.showRir) ...[
-                                AppSpacing.horizontalGap8,
-                                SizedBox(
-                                  width: 52,
-                                  child: _CompactValueCell(
-                                    valueText:
-                                        'RIR ${_rir ?? widget.defaultRir}',
-                                    isCompleted: isDone,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (isDropSet && _dropSets.isNotEmpty)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                top: context.appSpacing.space4,
-                                left: context.appSpacing.space4,
-                              ),
-                              child: Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: context.appSpacing.space8,
-                                  vertical: context.appSpacing.space2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: fitnessColors.dropSetTag
-                                      .withValues(alpha: 0.06),
-                                  borderRadius:
-                                      BorderRadius.circular(radius.xs),
-                                  border: Border(
-                                    left: BorderSide(
-                                      color: fitnessColors.dropSetTag,
-                                      width: 2.5,
-                                    ),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    LiftrIcon(
-                                      LiftrIconName.chevron,
-                                      size: 13,
-                                      color: fitnessColors.dropSetTag,
-                                    ),
-                                    AppSpacing.horizontalGap4,
-                                    Expanded(
-                                      child: Text(
-                                        '↳ ${_dropSets.map((d) => '${_formatWeight(d.weightKg)} kg × ${d.repsCompleted}').join(' · ')}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: context.textTheme.labelSmall
-                                            ?.copyWith(
-                                          color: fitnessColors.dropSetTag,
-                                          fontWeight: FontWeight.w600,
-                                          fontFeatures:
-                                              AppTypography.tabularFeatures,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AppSpacing.horizontalGap8,
-          compactCheckButton,
-        ],
+      return LoggedSetCompactRow(
+        displayLabel: _effectiveSetLabel,
+        badgeBox: _buildBadgeBox(context),
+        weightText: weightText,
+        repsText: repsText,
+        rirText: 'RIR ${_rir ?? widget.defaultRir}',
+        showRir: widget.showRir,
+        isDone: isDone,
+        isDropSet: isDropSet,
+        dropSets: _dropSets,
+        formatWeight: _formatWeight,
+        compactCheckButton: compactCheckButton,
+        onRequestExpand: widget.onRequestExpand,
       );
     }
 
@@ -1767,7 +1650,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                             ],
                           ),
                         );
-                        final dropWeightStepper = _TactileStepper(
+                        final dropWeightStepper = TactileStepper(
                           valueText: _formatWeight(_dropSets[i].weightKg),
                           unitLabel: 'kg',
                           valueLabel:
@@ -1797,7 +1680,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
                             },
                           ),
                         );
-                        final dropRepsStepper = _TactileStepper(
+                        final dropRepsStepper = TactileStepper(
                           valueText: '+${_dropSets[i].repsCompleted}',
                           unitLabel: 'reps',
                           valueLabel:
@@ -2021,21 +1904,29 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       rowMargin = EdgeInsets.zero;
     }
 
-    final rowContainer = GestureDetector(
-      behavior: widget.isExpanded
-          ? HitTestBehavior.opaque
-          : HitTestBehavior.deferToChild,
-      onTap: widget.isExpanded ? () {} : null,
-      onLongPress: widget.isExpanded ? _showSetTypePicker : null,
-      excludeFromSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 58),
-        margin: rowMargin,
-        padding: rowPadding,
-        decoration: rowDecoration,
-        child: animatedBody,
-      ),
-    );
+    final rowContainer = widget.isExpanded
+        ? TapRegion(
+            groupId: kExpandedSetTapGroup,
+            child: GestureDetector(
+              behavior: HitTestBehavior.deferToChild,
+              onLongPress: _showSetTypePicker,
+              excludeFromSemantics: true,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 58),
+                margin: rowMargin,
+                padding: rowPadding,
+                decoration: rowDecoration,
+                child: animatedBody,
+              ),
+            ),
+          )
+        : Container(
+            constraints: const BoxConstraints(minHeight: 58),
+            margin: rowMargin,
+            padding: rowPadding,
+            decoration: rowDecoration,
+            child: animatedBody,
+          );
 
     if (widget.focusNode != null) {
       return Focus(
@@ -2044,391 +1935,5 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       );
     }
     return rowContainer;
-  }
-}
-
-class _CompactValueCell extends StatelessWidget {
-  const _CompactValueCell({
-    required this.valueText,
-    required this.isCompleted,
-  });
-
-  final String valueText;
-  final bool isCompleted;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 48),
-      alignment: Alignment.center,
-      padding: EdgeInsets.symmetric(horizontal: context.appSpacing.space4),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          valueText,
-          maxLines: 1,
-          softWrap: false,
-          style: context.textTheme.titleSmall?.copyWith(
-            fontWeight: isCompleted ? FontWeight.w700 : FontWeight.w500,
-            color: isCompleted ? colors.primary : colors.textSecondary,
-            fontFeatures: AppTypography.tabularFeatures,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TactileStepper extends StatelessWidget {
-  const _TactileStepper({
-    required this.valueText,
-    this.unitLabel,
-    this.valueLabel,
-    this.hasError = false,
-    this.isPenInk = false,
-    required this.decrementLabel,
-    required this.incrementLabel,
-    required this.onDecrement,
-    required this.onIncrement,
-    required this.onTapValue,
-  });
-
-  final String valueText;
-  final String? unitLabel;
-  final String? valueLabel;
-  final bool hasError;
-  final bool isPenInk;
-  final String decrementLabel;
-  final String incrementLabel;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
-  final VoidCallback onTapValue;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final radius = context.appRadius;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 48),
-      decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(radius.small),
-        border: Border.all(
-          color: hasError ? colors.danger : colors.border,
-          width: hasError ? 1.5 : 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Semantics(
-            label: decrementLabel,
-            button: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onDecrement,
-                borderRadius: BorderRadius.horizontal(
-                  left: Radius.circular(radius.small),
-                ),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: LiftrIcon(
-                      LiftrIconName.minus,
-                      size: 16,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AppSpacing.horizontalGap4,
-          Container(width: 1, height: 24, color: colors.divider),
-          AppSpacing.horizontalGap4,
-          Expanded(
-            child: Semantics(
-              label: valueLabel ??
-                  'Editar $valueText${unitLabel != null ? ' $unitLabel' : ''}',
-              button: true,
-              excludeSemantics: true,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: onTapValue,
-                  borderRadius: BorderRadius.circular(radius.small),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.appSpacing.space4,
-                      ),
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                valueText,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: context.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: isPenInk
-                                      ? colors.primary
-                                      : colors.textPrimary,
-                                  fontFeatures: AppTypography.tabularFeatures,
-                                ),
-                              ),
-                              if (unitLabel != null) ...[
-                                AppSpacing.horizontalGap4,
-                                Text(
-                                  unitLabel!,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style:
-                                      context.textTheme.labelSmall?.copyWith(
-                                    color: colors.textSecondary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AppSpacing.horizontalGap4,
-          Container(width: 1, height: 24, color: colors.divider),
-          AppSpacing.horizontalGap4,
-          Semantics(
-            label: incrementLabel,
-            button: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onIncrement,
-                borderRadius: BorderRadius.horizontal(
-                  right: Radius.circular(radius.small),
-                ),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: LiftrIcon(
-                      LiftrIconName.plus,
-                      size: 16,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NumericEditDialog extends StatefulWidget {
-  const _NumericEditDialog({
-    required this.title,
-    required this.initialValue,
-    required this.decimal,
-    required this.formatWeight,
-    this.quickRepsOptions,
-    this.quickWeightDeltas,
-    this.minValue,
-    this.maxValue,
-    this.rangeErrorMessage,
-  });
-
-  final String title;
-  final String initialValue;
-  final bool decimal;
-  final String Function(double) formatWeight;
-  final List<int>? quickRepsOptions;
-  final List<double>? quickWeightDeltas;
-  final double? minValue;
-  final double? maxValue;
-  final String? rangeErrorMessage;
-
-  @override
-  State<_NumericEditDialog> createState() => _NumericEditDialogState();
-}
-
-class _NumericEditDialogState extends State<_NumericEditDialog> {
-  late final TextEditingController _controller;
-  String? _errorText;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialValue);
-    _controller.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: widget.initialValue.length,
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _confirm() {
-    final text = _controller.text;
-    final trimmed = text.trim();
-    final min = widget.minValue;
-    final max = widget.maxValue;
-    if (trimmed.isNotEmpty && min != null && max != null) {
-      final parsed = parsePtBrDouble(trimmed);
-      if (parsed == null || parsed < min || parsed > max) {
-        setState(() {
-          _errorText =
-              widget.rangeErrorMessage ?? 'Informe um valor entre $min e $max';
-        });
-        return;
-      }
-    }
-    Navigator.pop(context, text);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final quickReps = widget.quickRepsOptions;
-    final quickDeltas = widget.quickWeightDeltas;
-
-    return AlertDialog(
-      backgroundColor: colors.surface,
-      title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            style: context.textTheme.titleLarge?.copyWith(
-              color: colors.primary,
-              fontFeatures: AppTypography.tabularFeatures,
-            ),
-            keyboardType: TextInputType.numberWithOptions(
-              decimal: widget.decimal,
-            ),
-            inputFormatters: [
-              if (widget.decimal)
-                PtBrDecimalInputFormatter(maxDecimalDigits: 2)
-              else
-                FilteringTextInputFormatter.digitsOnly,
-            ],
-            decoration: InputDecoration(
-              errorText: _errorText,
-              filled: false,
-              border: UnderlineInputBorder(
-                borderSide: BorderSide(color: colors.divider),
-              ),
-              enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: colors.divider),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: colors.primary, width: 1.5),
-              ),
-            ),
-            onChanged: (_) {
-              if (_errorText != null) {
-                setState(() => _errorText = null);
-              }
-            },
-            onSubmitted: (_) => _confirm(),
-          ),
-          if (quickReps != null && quickReps.isNotEmpty) ...[
-            AppSpacing.verticalGap12,
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: quickReps.map((val) {
-                return ActionChip(
-                  label: Text(
-                    '$val',
-                    style: context.textTheme.labelMedium?.copyWith(
-                      fontFeatures: AppTypography.tabularFeatures,
-                    ),
-                  ),
-                  backgroundColor: colors.surfaceSubtle,
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  onPressed: () => Navigator.pop(context, '$val'),
-                );
-              }).toList(),
-            ),
-          ],
-          if (quickDeltas != null && quickDeltas.isNotEmpty) ...[
-            AppSpacing.verticalGap12,
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: quickDeltas.map((delta) {
-                final sign = delta > 0 ? '+' : '';
-                final label = delta == delta.toInt()
-                    ? '$sign${delta.toInt()} kg'
-                    : '$sign${delta.toStringAsFixed(1).replaceAll('.', ',')} kg';
-                return ActionChip(
-                  label: Text(
-                    label,
-                    style: context.textTheme.labelSmall?.copyWith(
-                      fontFeatures: AppTypography.tabularFeatures,
-                    ),
-                  ),
-                  backgroundColor: colors.surfaceSubtle,
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  onPressed: () {
-                    final currentVal =
-                        parsePtBrDouble(_controller.text) ?? 0.0;
-                    final nextVal = (currentVal + delta).clamp(0.0, 1000.0);
-                    setState(() => _errorText = null);
-                    _controller.text = widget.formatWeight(nextVal);
-                    _controller.selection = TextSelection(
-                      baseOffset: 0,
-                      extentOffset: _controller.text.length,
-                    );
-                  },
-                );
-              }).toList(),
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        AppButton.text(
-          label: 'Cancelar',
-          onPressed: () => Navigator.pop(context),
-        ),
-        AppButton.primary(
-          label: 'Aplicar',
-          compact: true,
-          onPressed: _confirm,
-        ),
-      ],
-    );
   }
 }

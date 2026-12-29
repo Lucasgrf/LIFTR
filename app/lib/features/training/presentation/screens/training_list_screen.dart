@@ -440,11 +440,9 @@ class _WorkoutDeckCard extends StatelessWidget {
         child: LiftrWorkoutCard(
           color: color,
           onTap: onTap,
-          padding: EdgeInsets.fromLTRB(16, isFirst ? 16 : 8, 16, 8),
+          padding: EdgeInsets.fromLTRB(16, isFirst ? 12 : 8, 16, isFirst ? 20 : 8),
           child: Row(
-            crossAxisAlignment: isFirst
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               SizedBox(
                 width: 24,

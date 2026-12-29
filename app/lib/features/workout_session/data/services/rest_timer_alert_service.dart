@@ -60,10 +60,16 @@ class RestTimerAlertService {
     }
   }
 
-  Future<void> playCompletionFeedback() async {
-    if (!_isAndroid) return;
+  Future<void> playCompletionFeedback({
+    bool soundEnabled = true,
+    bool vibrationEnabled = true,
+  }) async {
+    if (!_isAndroid || (!soundEnabled && !vibrationEnabled)) return;
     try {
-      await _channel.invokeMethod<void>('playCompletionFeedback');
+      await _channel.invokeMethod<void>('playCompletionFeedback', {
+        'soundEnabled': soundEnabled,
+        'vibrationEnabled': vibrationEnabled,
+      });
     } on MissingPluginException {
       // Test environment — ignore.
     } catch (_) {
