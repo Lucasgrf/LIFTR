@@ -517,8 +517,9 @@ class _SwitchProgramSheetState extends ConsumerState<SwitchProgramSheet> {
             ],
           ),
         ),
+        Divider(height: 1, color: colors.divider),
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: 12),
           child: AppButton.secondary(
             label: 'Criar programa personalizado',
             liftrIcon: LiftrIconName.plus,

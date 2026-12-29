@@ -12,6 +12,7 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
+import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_completion_stamp.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
@@ -373,6 +374,24 @@ class SessionSummaryScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    border: Border(top: BorderSide(color: colors.divider)),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      child: ResponsiveContainer(
+                        child: AppButton.primary(
+                          label: 'Voltar para Hoje',
+                          onPressed: handleBack,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           );
@@ -428,6 +447,20 @@ class _SessionExerciseLine extends StatelessWidget {
         sets.isNotEmpty && sets.map((s) => s.weightKg).toSet().length > 1;
     final setsSummary = exercise.isCardio
         ? formatCardioSeconds(exercise.totalCardioDurationSeconds)
+        : exercise.isTimedIsometric
+        ? sets.isEmpty
+              ? null
+              : sets
+                    .map((s) {
+                      final secs = s.durationSeconds != null &&
+                              s.durationSeconds! > 0
+                          ? s.durationSeconds!
+                          : s.repsCompleted;
+                      return s.weightKg > 0
+                          ? '${_weight(s.weightKg)} kg × ${secs}s'
+                          : '${secs}s';
+                    })
+                    .join(', ')
         : sets.isEmpty
         ? null
         : isMixedLoads
@@ -436,6 +469,16 @@ class _SessionExerciseLine extends StatelessWidget {
               .join(', ')
         : '${_weight(sets.first.weightKg)} × ${sets.map((s) => s.repsCompleted).join(', ')}';
     final total = exercise.totalVolumeKg.round();
+    final totalIsometricSeconds = exercise.isTimedIsometric
+        ? sets.fold<int>(
+            0,
+            (sum, s) =>
+                sum +
+                ((s.durationSeconds != null && s.durationSeconds! > 0)
+                    ? s.durationSeconds!
+                    : s.repsCompleted),
+          )
+        : 0;
 
     return Container(
       padding: const EdgeInsets.only(top: 10, bottom: 10),
@@ -463,6 +506,8 @@ class _SessionExerciseLine extends StatelessWidget {
               Text(
                 exercise.isCardio
                     ? formatCardioSeconds(exercise.totalCardioDurationSeconds)
+                    : exercise.isTimedIsometric
+                    ? formatCardioSeconds(totalIsometricSeconds)
                     : '${NumberFormat('#,##0', 'pt_BR').format(total)} kg',
                 style: context.textTheme.bodyMedium?.copyWith(
                   color: primaryInk,

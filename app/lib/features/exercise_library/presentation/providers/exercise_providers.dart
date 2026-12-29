@@ -7,6 +7,7 @@ import 'package:personal_fitness_os/core/demo/demo_remote_datasources.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/datasources/exercise_local_datasource.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/datasources/exercise_remote_datasource.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/models/exercise_model.dart';
@@ -217,7 +218,10 @@ List<Exercise> filterExercises(
         (m) => m.toLowerCase().contains(normalizedQuery),
       );
       final matchesEquipment = exercise.equipment != null &&
-          exercise.equipment!.toLowerCase().contains(normalizedQuery);
+          (exercise.equipment!.toLowerCase().contains(normalizedQuery) ||
+              formatEquipmentPtBr(
+                exercise.equipment,
+              ).toLowerCase().contains(normalizedQuery));
 
       if (!matchesName &&
           !matchesPrimary &&

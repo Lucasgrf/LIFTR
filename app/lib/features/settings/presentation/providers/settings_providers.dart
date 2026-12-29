@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/storage/shared_preferences_provider.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,6 +142,9 @@ class UserSettingsState {
     this.dumbbellIncrementKg = 2.0,
     this.machineIncrementKg = 5.0,
     this.onboardingCompleted = false,
+    this.keepScreenAwake = true,
+    this.restTimerSoundEnabled = true,
+    this.restTimerVibrationEnabled = true,
   });
 
   final String? displayName;
@@ -161,6 +165,9 @@ class UserSettingsState {
   final double dumbbellIncrementKg;
   final double machineIncrementKg;
   final bool onboardingCompleted;
+  final bool keepScreenAwake;
+  final bool restTimerSoundEnabled;
+  final bool restTimerVibrationEnabled;
 
   double incrementForEquipment(String? equipment) {
     if (equipment == null) return barbellIncrementKg;
@@ -198,6 +205,9 @@ class UserSettingsState {
     double? dumbbellIncrementKg,
     double? machineIncrementKg,
     bool? onboardingCompleted,
+    bool? keepScreenAwake,
+    bool? restTimerSoundEnabled,
+    bool? restTimerVibrationEnabled,
   }) {
     return UserSettingsState(
       displayName: displayName ?? this.displayName,
@@ -220,6 +230,11 @@ class UserSettingsState {
       dumbbellIncrementKg: dumbbellIncrementKg ?? this.dumbbellIncrementKg,
       machineIncrementKg: machineIncrementKg ?? this.machineIncrementKg,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
+      restTimerSoundEnabled:
+          restTimerSoundEnabled ?? this.restTimerSoundEnabled,
+      restTimerVibrationEnabled:
+          restTimerVibrationEnabled ?? this.restTimerVibrationEnabled,
     );
   }
 
@@ -243,6 +258,9 @@ class UserSettingsState {
       'dumbbellIncrementKg': dumbbellIncrementKg,
       'machineIncrementKg': machineIncrementKg,
       'onboardingCompleted': onboardingCompleted,
+      'keepScreenAwake': keepScreenAwake,
+      'restTimerSoundEnabled': restTimerSoundEnabled,
+      'restTimerVibrationEnabled': restTimerVibrationEnabled,
     };
   }
 
@@ -300,6 +318,12 @@ class UserSettingsState {
               defaults.machineIncrementKg,
       onboardingCompleted:
           json['onboardingCompleted'] as bool? ?? defaults.onboardingCompleted,
+      keepScreenAwake:
+          json['keepScreenAwake'] as bool? ?? defaults.keepScreenAwake,
+      restTimerSoundEnabled: json['restTimerSoundEnabled'] as bool? ??
+          defaults.restTimerSoundEnabled,
+      restTimerVibrationEnabled: json['restTimerVibrationEnabled'] as bool? ??
+          defaults.restTimerVibrationEnabled,
     );
   }
 }
@@ -334,7 +358,12 @@ class UserSettingsNotifier extends StateNotifier<UserSettingsState> {
       if (decoded is Map) {
         return UserSettingsState.fromJson(Map<String, dynamic>.from(decoded));
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      appErrorLogger(
+        error,
+        stackTrace: stackTrace,
+        context: 'UserSettingsNotifier._load',
+      );
       return const UserSettingsState();
     }
     return const UserSettingsState();
@@ -439,6 +468,21 @@ class UserSettingsNotifier extends StateNotifier<UserSettingsState> {
 
   void completeOnboarding() {
     state = state.copyWith(onboardingCompleted: true);
+    _persist();
+  }
+
+  void setKeepScreenAwake(bool value) {
+    state = state.copyWith(keepScreenAwake: value);
+    _persist();
+  }
+
+  void setRestTimerSoundEnabled(bool value) {
+    state = state.copyWith(restTimerSoundEnabled: value);
+    _persist();
+  }
+
+  void setRestTimerVibrationEnabled(bool value) {
+    state = state.copyWith(restTimerVibrationEnabled: value);
     _persist();
   }
 }

@@ -106,9 +106,9 @@ class WorkoutSessionModel {
       userId: json['user_id'] as String,
       workoutId: json['workout_id'] as String?,
       workoutName: name,
-      startedAt: DateTime.parse(json['started_at'] as String),
+      startedAt: DateTime.parse(json['started_at'] as String).toLocal(),
       completedAt: json['completed_at'] != null
-          ? DateTime.tryParse(json['completed_at'] as String)
+          ? DateTime.tryParse(json['completed_at'] as String)?.toLocal()
           : null,
       durationSeconds: json['duration_seconds'] as int? ?? 0,
       status: json['status'] as String? ?? 'in_progress',
@@ -119,7 +119,7 @@ class WorkoutSessionModel {
       readinessScore: json['readiness_score'] as int?,
       exercises: exercises,
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'] as String)
+          ? DateTime.tryParse(json['created_at'] as String)?.toLocal()
           : null,
     );
   }
@@ -129,8 +129,9 @@ class WorkoutSessionModel {
       'id': id,
       'user_id': userId,
       if (workoutId != null) 'workout_id': workoutId,
-      'started_at': startedAt.toIso8601String(),
-      if (completedAt != null) 'completed_at': completedAt!.toIso8601String(),
+      'started_at': startedAt.toUtc().toIso8601String(),
+      if (completedAt != null)
+        'completed_at': completedAt!.toUtc().toIso8601String(),
       'duration_seconds': durationSeconds,
       'status': status,
       if (perceivedExertion != null) 'perceived_exertion': perceivedExertion,
@@ -138,7 +139,7 @@ class WorkoutSessionModel {
       if (mood != null) 'mood': mood,
       if (notes != null) 'notes': notes,
       if (readinessScore != null) 'readiness_score': readinessScore,
-      if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+      if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
     };
   }
 

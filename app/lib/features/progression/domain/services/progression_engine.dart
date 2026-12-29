@@ -9,7 +9,7 @@ class ProgressionEngine {
 
   /// Number of consecutive qualifying sessions hitting the rep ceiling
   /// required before unlocking a load increase.
-  static const int requiredCeilingHitsForIncrease = 2;
+  static const int requiredCeilingHitsForIncrease = 1;
 
   static double defaultWeightIncrement(String? equipment) {
     if (equipment == null) return 2.5;
@@ -173,7 +173,7 @@ class ProgressionEngine {
         requiredCeilingHits: requiredCeilingHitsForIncrease,
         previousWorkingSets: workingSets,
         rationale:
-            'Meta consolidada ($consecutiveCeilingHits/$requiredCeilingHitsForIncrease)! Todas as séries bateram o topo ($targetRepsMax reps) em $requiredCeilingHitsForIncrease sessões seguidas com boa execução. Suba para ${formatWeightKgPtBr(newWeight)} (+${formatWeightKgPtBr(delta)}).',
+            'Topo da faixa ($targetRepsMax reps) atingido em todas as séries com boa execução. Suba para ${formatWeightKgPtBr(newWeight)} (+${formatWeightKgPtBr(delta)}).',
         previousSummary: history.summaryString,
         targetRepsMin: targetRepsMin,
         targetRepsMax: targetRepsMax,

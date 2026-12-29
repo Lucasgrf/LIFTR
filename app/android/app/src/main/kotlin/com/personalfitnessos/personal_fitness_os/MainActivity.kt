@@ -16,6 +16,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,6 +27,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.personalfitnessos.liftr/app_updater"
         private const val REST_TIMER_CHANNEL = "com.personalfitnessos.liftr/rest_timer_alert"
+        private const val KEEP_AWAKE_CHANNEL = "com.personalfitnessos.liftr/device_keep_awake"
         private const val REQ_POST_NOTIFICATIONS = 4202
     }
 
@@ -55,7 +57,33 @@ class MainActivity : FlutterActivity() {
                         result = result,
                     )
                     "cancelCompletionAlert" -> handleCancelCompletionAlert(result)
-                    "playCompletionFeedback" -> handlePlayCompletionFeedback(result)
+                    "playCompletionFeedback" -> handlePlayCompletionFeedback(
+                        soundEnabled = call.argument<Boolean>("soundEnabled") ?: true,
+                        vibrationEnabled = call.argument<Boolean>("vibrationEnabled") ?: true,
+                        result = result,
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KEEP_AWAKE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setKeepScreenAwake" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            try {
+                                if (enabled) {
+                                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                } else {
+                                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                }
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.error("KEEP_AWAKE_FAILED", e.message, null)
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -166,28 +194,25 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun handlePlayCompletionFeedback(result: MethodChannel.Result) {
+    private fun handlePlayCompletionFeedback(
+        soundEnabled: Boolean,
+        vibrationEnabled: Boolean,
+        result: MethodChannel.Result,
+    ) {
         try {
-            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            if (soundUri != null) {
-                val ringtone = RingtoneManager.getRingtone(applicationContext, soundUri)
-                ringtone?.play()
+            if (soundEnabled) {
+                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                if (soundUri != null) {
+                    val ringtone = RingtoneManager.getRingtone(applicationContext, soundUri)
+                    ringtone?.play()
+                }
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vibratorManager =
-                    getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vibratorManager?.defaultVibrator?.vibrate(
-                    VibrationEffect.createWaveform(
-                        RestTimerAlarmReceiver.VIBRATION_PATTERN,
-                        -1,
-                    ),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator?.vibrate(
+            if (vibrationEnabled) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val vibratorManager =
+                        getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                    vibratorManager?.defaultVibrator?.vibrate(
                         VibrationEffect.createWaveform(
                             RestTimerAlarmReceiver.VIBRATION_PATTERN,
                             -1,
@@ -195,7 +220,18 @@ class MainActivity : FlutterActivity() {
                     )
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator?.vibrate(RestTimerAlarmReceiver.VIBRATION_PATTERN, -1)
+                    val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator?.vibrate(
+                            VibrationEffect.createWaveform(
+                                RestTimerAlarmReceiver.VIBRATION_PATTERN,
+                                -1,
+                            ),
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator?.vibrate(RestTimerAlarmReceiver.VIBRATION_PATTERN, -1)
+                    }
                 }
             }
             result.success(true)

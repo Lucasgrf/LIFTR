@@ -215,7 +215,7 @@ void main() {
       expect(capturedPayload['id'], 'set-drop-1');
       expect(
         capturedPayload['completed_at'],
-        DateTime(2026, 11, 26, 10, 15, 30).toIso8601String(),
+        DateTime(2026, 11, 26, 10, 15, 30).toUtc().toIso8601String(),
       );
       expect(capturedPayload['rpe_actual'], 8.5);
       expect(capturedPayload['rir_actual'], 1);
@@ -336,7 +336,7 @@ void main() {
       expect(ops.single.payload['id'], logged.id);
       expect(
         ops.single.payload['completed_at'],
-        logged.completedAt!.toIso8601String(),
+        logged.completedAt!.toUtc().toIso8601String(),
       );
       expect(ops.single.payload['rpe_actual'], 8.5);
       expect(ops.single.payload['rir_actual'], 1);
@@ -470,7 +470,7 @@ void main() {
       expect(ops.single.payload['id'], originalDropSet.id);
       expect(
         ops.single.payload['completed_at'],
-        originalDropSet.completedAt!.toIso8601String(),
+        originalDropSet.completedAt!.toUtc().toIso8601String(),
       );
       expect(ops.single.payload['rpe_actual'], 8.5);
       expect(ops.single.payload['drop_sets'], hasLength(2));

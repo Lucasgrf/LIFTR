@@ -9,6 +9,7 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/theme/workout_card_palette.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
@@ -763,11 +764,23 @@ class _ExercisePrescription extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('$index. $exerciseName', style: nameStyle),
-                          if (restSeconds > 0)
+                          if (formatEquipmentPtBr(
+                                    exercise.exercise?.equipment,
+                                  ).isNotEmpty ||
+                              restSeconds > 0)
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                'descanso ${_restLabel(restSeconds)}',
+                                [
+                                  if (formatEquipmentPtBr(
+                                    exercise.exercise?.equipment,
+                                  ).isNotEmpty)
+                                    formatEquipmentPtBr(
+                                      exercise.exercise?.equipment,
+                                    ),
+                                  if (restSeconds > 0)
+                                    'descanso ${_restLabel(restSeconds)}',
+                                ].join(' · '),
                                 style: context.textTheme.bodySmall?.copyWith(
                                   color: WorkoutCardPalette.secondaryInk,
                                 ),
@@ -834,11 +847,16 @@ class _ExercisePrescription extends StatelessWidget {
   String _repsLabel(SetTemplate template) {
     final min = template.targetRepsMin;
     final max = template.targetRepsMax;
+    final suffix = exercise.isCardio
+        ? ' min'
+        : exercise.isTimedIsometric
+        ? 's'
+        : '';
     if (min == null && max == null) return '—';
-    if (min == max) return '$min';
-    if (min == null) return 'até $max';
-    if (max == null) return '$min+';
-    return '$min–$max';
+    if (min == max) return '$min$suffix';
+    if (min == null) return 'até $max$suffix';
+    if (max == null) return '$min+$suffix';
+    return '$min–$max$suffix';
   }
 
   String _loadLabel(SetTemplate template) {

@@ -12,12 +12,14 @@ class SetTemplateRow extends StatelessWidget {
   const SetTemplateRow({
     required this.template,
     this.isCardio = false,
+    this.isTimedIsometric = false,
     this.onDelete,
     super.key,
   });
 
   final SetTemplate template;
   final bool isCardio;
+  final bool isTimedIsometric;
   final VoidCallback? onDelete;
 
   static String getSetTypeBadge(SetTemplate template) {
@@ -172,13 +174,17 @@ class SetTemplateRow extends StatelessWidget {
                     Text(
                       isCardio
                           ? '${template.repRangeText} min'
+                          : isTimedIsometric
+                          ? '${template.repRangeText}s'
                           : '${template.repRangeText} reps',
                       style: context.textTheme.bodyMedium?.copyWith(
                         color: context.appColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (!isCardio && template.targetRirMin != null)
+                    if (!isCardio &&
+                        !isTimedIsometric &&
+                        template.targetRirMin != null)
                       Text(
                         'RIR ${template.rirRangeText}',
                         style: context.textTheme.labelSmall?.copyWith(

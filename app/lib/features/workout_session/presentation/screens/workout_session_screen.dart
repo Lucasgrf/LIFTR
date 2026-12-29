@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
-import 'package:personal_fitness_os/core/constants/supabase_config.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
@@ -31,6 +30,7 @@ import 'package:personal_fitness_os/features/settings/presentation/providers/set
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
+import 'package:personal_fitness_os/features/workout_session/data/services/keep_awake_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -58,18 +58,39 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   bool _leavingSession = false;
   bool _isAbandoning = false;
   bool _popHandled = false;
+  KeepAwakeService? _keepAwake;
   final Map<String, Exercise> _swappedExercises = {};
   final Map<String, SessionExerciseGuard> _exerciseGuards = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _keepAwake = ref.read(keepAwakeServiceProvider);
+    final keepAwakeEnabled = ref.read(userSettingsProvider).keepScreenAwake;
+    if (keepAwakeEnabled) {
+      _keepAwake?.setEnabled(true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _keepAwake?.setEnabled(false);
+    super.dispose();
+  }
 
   bool get _hasPendingInvalidEdit =>
       _exerciseGuards.values.any((g) => g.hasInvalidUnsavedEdit());
 
   void _showActiveSessionRemainingSnackBar() {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
-        content: Text('Treino continua ativo. Você pode retomá-lo em "Hoje".'),
-      ),
-    );
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Treino continua ativo. Você pode retomá-lo em "Hoje".',
+          ),
+        ),
+      );
   }
 
   Future<bool> _resolveInvalidEditsBeforeLeave(
@@ -261,16 +282,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
           ref.read(restTimerNotifierProvider.notifier).stop();
         }
         if (deletedSet != null) {
-          final messenger = ScaffoldMessenger.maybeOf(context);
-          messenger?.hideCurrentSnackBar();
-          messenger?.showSnackBar(
-            SnackBar(
-              content: Text('Série ${deletedSet.setNumber} desmarcada'),
-              action: SnackBarAction(
-                label: 'Desfazer',
-                onPressed: () => _handleRestoreSet(deletedSet),
-              ),
-            ),
+          final isWarmup =
+              deletedSet.isWarmup || deletedSet.setType == SetType.warmup;
+          final label = isWarmup
+              ? 'Aquecimento desmarcado'
+              : 'Série ${deletedSet.setNumber} desmarcada';
+          context.showUndoSnackBar(
+            label,
+            onUndo: () => _handleRestoreSet(deletedSet),
           );
         } else {
           context.showSnackBar('Série desfeita.');
@@ -348,6 +367,60 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     );
   }
 
+  Future<void> _openSessionMenu(WorkoutSession session) async {
+    final colors = context.appColors;
+    final keepAwakeEnabled = ref.read(userSettingsProvider).keepScreenAwake;
+    await showLiftrSheet<void>(
+      context: context,
+      title: session.workoutName,
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: LiftrIcon(
+              LiftrIconName.settings,
+              color: colors.textSecondary,
+            ),
+            title: const Text('Manter tela acesa'),
+            subtitle: Text(
+              keepAwakeEnabled ? 'Ativado durante o treino' : 'Desativado',
+            ),
+            trailing: Switch.adaptive(
+              value: keepAwakeEnabled,
+              activeTrackColor: colors.textPrimary,
+              onChanged: (next) {
+                ref
+                    .read(userSettingsProvider.notifier)
+                    .setKeepScreenAwake(next);
+                _keepAwake?.setEnabled(next);
+                Navigator.pop(ctx);
+              },
+            ),
+          ),
+          Divider(height: 1, color: colors.divider),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: LiftrIcon(LiftrIconName.trash, color: colors.danger),
+            title: Text(
+              'Descartar treino',
+              style: TextStyle(
+                color: colors.danger,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: const Text('Remove as séries registradas nesta sessão'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _confirmAbandonSession();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _confirmAbandonSession() async {
     if (_isAbandoning) return;
     final confirmed = await showLiftrConfirmDialog(
@@ -421,10 +494,9 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     final pendingSyncCount = ref.watch(pendingSyncCountProvider);
     final sessionAsync = ref.watch(liveSessionDetailProvider(widget.sessionId));
     final colorOverrides = ref.watch(workoutCardColorsProvider);
-    final cachedPlans = SupabaseConfig.isConfigured
-        ? (ref.watch(trainingPlansStateProvider).asData?.value ??
-            const <TrainingPlan>[])
-        : const <TrainingPlan>[];
+    final cachedPlans =
+        ref.watch(trainingPlansStateProvider).asData?.value ??
+        const <TrainingPlan>[];
     final restVisible = ref.watch(
       restTimerNotifierProvider.select((s) => s.isVisible),
     );
@@ -517,6 +589,8 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                         );
                     final compactHeaderAction =
                         MediaQuery.textScalerOf(context).scale(16) >= 24;
+                    final isNarrowScreen =
+                        MediaQuery.sizeOf(context).width < 360;
 
                     final fichaColor = resolveWorkoutCardColorById(
                       workoutId: session.workoutId,
@@ -538,24 +612,42 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                 padding: EdgeInsets.fromLTRB(
                                   spacing.space4,
                                   spacing.space8,
-                                  spacing.space12,
+                                  isNarrowScreen
+                                      ? spacing.space4
+                                      : spacing.space12,
                                   spacing.space8,
                                 ),
                                 child: Row(
                                   children: [
                                     IconButton(
-                                      onPressed: _confirmAbandonSession,
-                                      tooltip: 'Descartar treino',
+                                      onPressed: () {
+                                        if (!_hasPendingInvalidEdit) {
+                                          _showActiveSessionRemainingSnackBar();
+                                          _popHandled = true;
+                                          if (context.canPop()) {
+                                            context.pop();
+                                          } else {
+                                            context.go('/');
+                                          }
+                                          return;
+                                        }
+                                        _handlePopWithInvalidEdits(
+                                          session.exercises,
+                                        );
+                                      },
+                                      tooltip: 'Voltar mantendo treino ativo',
                                       constraints: const BoxConstraints(
                                         minWidth: 48,
                                         minHeight: 48,
                                       ),
                                       icon: LiftrIcon(
-                                        LiftrIconName.close,
-                                        color: colors.textSecondary,
+                                        LiftrIconName.back,
+                                        color: colors.textPrimary,
                                       ),
                                     ),
-                                    SizedBox(width: spacing.space4),
+                                    SizedBox(
+                                      width: isNarrowScreen ? 0 : spacing.space4,
+                                    ),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -616,7 +708,11 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                         ],
                                       ),
                                     ),
-                                    SizedBox(width: spacing.space8),
+                                    SizedBox(
+                                      width: isNarrowScreen
+                                          ? spacing.space4
+                                          : spacing.space8,
+                                    ),
                                     Semantics(
                                       label: 'Finalizar treino',
                                       button: true,
@@ -652,7 +748,9 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                               padding: EdgeInsets.symmetric(
                                                 horizontal: compactHeaderAction
                                                     ? 0
-                                                    : spacing.space12,
+                                                    : (isNarrowScreen
+                                                        ? spacing.space8
+                                                        : spacing.space12),
                                               ),
                                               child: Center(
                                                 widthFactor: 1,
@@ -685,6 +783,22 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                             ),
                                           ),
                                         ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: isNarrowScreen ? 0 : spacing.space4,
+                                    ),
+                                    IconButton(
+                                      onPressed: () =>
+                                          _openSessionMenu(session),
+                                      tooltip: 'Mais opções da sessão',
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      icon: Icon(
+                                        Icons.more_vert_rounded,
+                                        color: colors.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -724,7 +838,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                             ),
                                             const SizedBox(height: 16),
                                             AppButton.primary(
-                                              label: 'Adicionar Exercício',
+                                              label: 'Adicionar exercício',
                                               liftrIcon: LiftrIconName.plus,
                                               onPressed: () =>
                                                   SwapExerciseSheet.show(
@@ -809,7 +923,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                   ),
                                                   child: AppButton.secondary(
                                                     label:
-                                                        'Adicionar Exercício',
+                                                        'Adicionar exercício',
                                                     liftrIcon:
                                                         LiftrIconName.plus,
                                                     onPressed: () =>

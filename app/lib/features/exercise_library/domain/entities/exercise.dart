@@ -56,6 +56,91 @@ class Exercise {
         lowerName.contains('caminhada');
   }
 
+  /// Normalizes PT-BR accents and punctuation for keyword checks.
+  static String _normalizeForMatch(String input) {
+    final lower = input.toLowerCase().trim();
+    const map = <String, String>{
+      'á': 'a',
+      'à': 'a',
+      'â': 'a',
+      'ã': 'a',
+      'ä': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ê': 'e',
+      'ë': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'î': 'i',
+      'ï': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ô': 'o',
+      'õ': 'o',
+      'ö': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'û': 'u',
+      'ü': 'u',
+      'ç': 'c',
+    };
+    final buf = StringBuffer();
+    for (var i = 0; i < lower.length; i++) {
+      final ch = lower[i];
+      buf.write(map[ch] ?? ch);
+    }
+    return buf
+        .toString()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  /// Identifies isometric, static hold, and carry exercises tracked in seconds
+  /// rather than repetitions (e.g., plank, dead hang, static grip, wall sit,
+  /// farmer's walk).
+  bool get isTimedIsometric {
+    if (isCardio) return false;
+    final pattern = _normalizeForMatch(movementPattern ?? '');
+    if (pattern == 'carry' || pattern == 'isometric' || pattern == 'timed') {
+      return true;
+    }
+    final normName = _normalizeForMatch(name);
+    const terms = <String>[
+      'prancha',
+      'plank',
+      'pegada estatica',
+      'dead hang',
+      'suspensao na barra',
+      'pendurado',
+      'bar hang',
+      'farmer walk',
+      'farmers walk',
+      'passeio do fazendeiro',
+      'caminhada do fazendeiro',
+      'suitcase carry',
+      'wall sit',
+      'cadeirinha isometrica',
+      'isometria',
+      'isometrico',
+      'isometrica',
+      'hollow',
+      'l sit',
+      'superman',
+      'ponte isometrica',
+      'sustentacao',
+      'static hold',
+    ];
+    for (final term in terms) {
+      if (normName.contains(term)) return true;
+    }
+    final tokens = normName.split(' ');
+    return tokens.contains('hold');
+  }
+
+  /// Any exercise tracked by time (cardio in minutes or isometric in seconds).
+  bool get isTimed => isCardio || isTimedIsometric;
+
   Exercise copyWith({
     String? id,
     String? userId,

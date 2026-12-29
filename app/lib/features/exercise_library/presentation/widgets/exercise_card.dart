@@ -57,6 +57,14 @@ class ExerciseCard extends StatelessWidget {
         return 'Lombar';
       case 'traps':
         return 'Trapézio';
+      case 'legs':
+        return 'Pernas';
+      case 'arms':
+        return 'Braços';
+      case 'cardio':
+        return 'Cardio';
+      case 'full_body':
+        return 'Corpo inteiro';
       default:
         return raw;
     }

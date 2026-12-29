@@ -69,13 +69,14 @@ void main() {
         equipment: 'barbell',
       );
 
-      expect(rec.type, ProgressionType.maintain);
-      expect(rec.isIncrease, isFalse);
-      expect(rec.suggestedWeightKg, 80.0);
-      expect(rec.weightDeltaKg, 0.0);
+      expect(rec.type, ProgressionType.increase);
+      expect(rec.isIncrease, isTrue);
+      expect(rec.suggestedWeightKg, 82.5);
+      expect(rec.weightDeltaKg, 2.5);
       expect(rec.consecutiveCeilingHits, 1);
-      expect(rec.requiredCeilingHits, 2);
-      expect(rec.rationale, contains('1/2'));
+      expect(rec.requiredCeilingHits, 1);
+      expect(rec.rationale, contains('Topo da faixa'));
+      expect(rec.rationale, contains('Suba para 82,5 kg'));
     });
 
     test('should recommend INCREASE when ceiling is hit 2 consecutive sessions at >= same weight', () {
@@ -147,7 +148,8 @@ void main() {
       expect(rec.suggestedWeightKg, 82.5);
       expect(rec.weightDeltaKg, 2.5);
       expect(rec.consecutiveCeilingHits, 2);
-      expect(rec.rationale, contains('Meta consolidada (2/2)'));
+      expect(rec.rationale, contains('Topo da faixa'));
+      expect(rec.rationale, contains('Suba para 82,5 kg'));
     });
 
     test('should NOT recommend increase if previous ceiling was at lower weight', () {
@@ -194,9 +196,9 @@ void main() {
         equipment: 'barbell',
       );
 
-      expect(rec.type, ProgressionType.maintain);
+      expect(rec.type, ProgressionType.increase);
       expect(rec.consecutiveCeilingHits, 1);
-      expect(rec.suggestedWeightKg, 82.5);
+      expect(rec.suggestedWeightKg, 85.0);
     });
 
     test('should recommend MAINTAIN when max reps hit but execution quality is poor', () {
@@ -399,8 +401,12 @@ void main() {
 
   group('CalculateProgressionUseCase', () {
     test('should return default start recommendation when history is null/empty', () async {
-      when(() => mockRepo.getRecentExercisePerformances('ex-new', limit: 2))
-          .thenAnswer((_) async => const Success([]));
+      when(
+        () => mockRepo.getRecentExercisePerformances(
+          'ex-new',
+          limit: ProgressionEngine.requiredCeilingHitsForIncrease,
+        ),
+      ).thenAnswer((_) async => const Success([]));
 
       final result = await useCase.execute(
         exerciseId: 'ex-new',
@@ -415,8 +421,12 @@ void main() {
     });
 
     test('should propagate failure when repository fails', () async {
-      when(() => mockRepo.getRecentExercisePerformances('ex-err', limit: 2))
-          .thenAnswer((_) async => const Err(ServerFailure('Query error')));
+      when(
+        () => mockRepo.getRecentExercisePerformances(
+          'ex-err',
+          limit: ProgressionEngine.requiredCeilingHitsForIncrease,
+        ),
+      ).thenAnswer((_) async => const Err(ServerFailure('Query error')));
 
       final result = await useCase.execute(
         exerciseId: 'ex-err',

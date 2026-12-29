@@ -40,7 +40,10 @@ class _FakeRestTimerAlertService extends RestTimerAlertService {
   }
 
   @override
-  Future<void> playCompletionFeedback() async {
+  Future<void> playCompletionFeedback({
+    bool soundEnabled = true,
+    bool vibrationEnabled = true,
+  }) async {
     feedbackPlayedCount++;
   }
 }

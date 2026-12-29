@@ -35,7 +35,7 @@ void main() {
       );
 
       expect(find.text('Supino Reto com Barra'), findsOneWidget);
-      expect(find.text('Peito · Barra'), findsOneWidget);
+      expect(find.text('Peito · Livre (barra)'), findsOneWidget);
     });
 
     testWidgets('should call onTap callback when tapped', (tester) async {

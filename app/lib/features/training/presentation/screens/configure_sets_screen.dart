@@ -114,14 +114,25 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
   void _addSet(
     SetType type, {
     bool isCardio = false,
+    bool isTimedIsometric = false,
     String? movementPattern,
     String? primaryMuscleGroup,
     String? equipment,
   }) {
-    final repsMin = isCardio ? 15 : (type == SetType.warmup ? 12 : 8);
-    final repsMax = isCardio ? 20 : (type == SetType.warmup ? 15 : 12);
+    final repsMin = isCardio
+        ? 15
+        : isTimedIsometric
+        ? 30
+        : (type == SetType.warmup ? 12 : 8);
+    final repsMax = isCardio
+        ? 20
+        : isTimedIsometric
+        ? 60
+        : (type == SetType.warmup ? 15 : 12);
     final rest = isCardio
         ? 0
+        : isTimedIsometric
+        ? 60
         : RestDurationResolver.resolve(
             targetRepsMin: repsMin,
             targetRepsMax: repsMax,
@@ -141,12 +152,14 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
           targetRepsMin: repsMin,
           targetRepsMax: repsMax,
           targetWeight: type == SetType.working ? lastWorkingWeight : null,
-          targetRirMin:
-              !isCardio && (type == SetType.working || type == SetType.dropSet)
+          targetRirMin: !isCardio &&
+                  !isTimedIsometric &&
+                  (type == SetType.working || type == SetType.dropSet)
               ? 1
               : null,
-          targetRirMax:
-              !isCardio && (type == SetType.working || type == SetType.dropSet)
+          targetRirMax: !isCardio &&
+                  !isTimedIsometric &&
+                  (type == SetType.working || type == SetType.dropSet)
               ? 2
               : null,
           restSeconds: rest,
@@ -160,33 +173,41 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
     });
   }
 
+  String _setDisplayLabel(int index) {
+    final template = _sets[index];
+    if (template.setType == SetType.warmup) {
+      return 'Aquecimento (AQ)';
+    }
+    var workingNumber = 0;
+    for (var i = 0; i <= index; i++) {
+      if (_sets[i].setType != SetType.warmup) {
+        workingNumber++;
+      }
+    }
+    return 'Série $workingNumber';
+  }
+
   void _removeSet(int index) {
     final removed = _sets[index];
+    final removedLabel = _setDisplayLabel(index);
     final removedWeightText = _weightControllers[index].text;
     setState(() {
       _sets.removeAt(index);
       _weightControllers.removeAt(index).dispose();
     });
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text('Série ${index + 1} removida'),
-        action: SnackBarAction(
-          label: 'Desfazer',
-          onPressed: () {
-            if (!mounted) return;
-            setState(() {
-              final targetIndex = index.clamp(0, _sets.length);
-              _sets.insert(targetIndex, removed);
-              _weightControllers.insert(
-                targetIndex,
-                TextEditingController(text: removedWeightText),
-              );
-            });
-          },
-        ),
-      ),
+    context.showUndoSnackBar(
+      '$removedLabel removida',
+      onUndo: () {
+        if (!mounted) return;
+        setState(() {
+          final targetIndex = index.clamp(0, _sets.length);
+          _sets.insert(targetIndex, removed);
+          _weightControllers.insert(
+            targetIndex,
+            TextEditingController(text: removedWeightText),
+          );
+        });
+      },
     );
   }
 
@@ -413,6 +434,7 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
 
             _initSets(exercise.setTemplates);
             final isCardio = exercise.isCardio;
+            final isTimedIsometric = exercise.isTimedIsometric;
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(0, 8, 0, 40),
@@ -467,7 +489,7 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                                       runSpacing: 4,
                                       children: [
                                         Text(
-                                          'Série ${idx + 1}',
+                                          _setDisplayLabel(idx),
                                           style: context.textTheme.titleMedium
                                               ?.copyWith(
                                                 color: colors.textPrimary,
@@ -532,7 +554,57 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                                 ],
                               ),
                               AppSpacing.verticalGap8,
-                              if (isCardio)
+                                if (isTimedIsometric)
+                                  _buildInputPair(
+                                    context,
+                                    first: AppNumericInput(
+                                      label: 'Tempo mín.',
+                                      value: (template.targetRepsMin ?? 30)
+                                          .toDouble(),
+                                      min: 5,
+                                      max: 600,
+                                      unit: 's',
+                                      onChanged: (v) {
+                                        final nextMin = v.round();
+                                        setState(() {
+                                          final cur = _sets[idx];
+                                          final curMax =
+                                              cur.targetRepsMax ?? nextMin;
+                                          final nextMax = nextMin > curMax
+                                              ? nextMin
+                                              : curMax;
+                                          _sets[idx] = cur.copyWith(
+                                            targetRepsMin: nextMin,
+                                            targetRepsMax: nextMax,
+                                          );
+                                        });
+                                      },
+                                    ),
+                                    second: AppNumericInput(
+                                      label: 'Tempo máx.',
+                                      value: (template.targetRepsMax ?? 60)
+                                          .toDouble(),
+                                      min: 5,
+                                      max: 600,
+                                      unit: 's',
+                                      onChanged: (v) {
+                                        final nextMax = v.round();
+                                        setState(() {
+                                          final cur = _sets[idx];
+                                          final curMin =
+                                              cur.targetRepsMin ?? nextMax;
+                                          final nextMin = nextMax < curMin
+                                              ? nextMax
+                                              : curMin;
+                                          _sets[idx] = cur.copyWith(
+                                            targetRepsMin: nextMin,
+                                            targetRepsMax: nextMax,
+                                          );
+                                        });
+                                      },
+                                    ),
+                                  )
+                                else if (isCardio)
                                 _buildInputPair(
                                   context,
                                   first: AppNumericInput(
@@ -766,19 +838,20 @@ class _ConfigureSetsScreenState extends ConsumerState<ConfigureSetsScreen> {
                             compact: true,
                             onPressed: () => _addSet(SetType.warmup),
                           ),
-                          second: AppButton.secondary(
-                            label: 'Série válida',
-                            liftrIcon: LiftrIconName.plus,
-                            compact: true,
-                            onPressed: () => _addSet(
-                              SetType.working,
-                              movementPattern:
-                                  exercise.exercise?.movementPattern,
-                              primaryMuscleGroup:
-                                  exercise.exercise?.primaryMuscleGroup,
-                              equipment: exercise.exercise?.equipment,
-                            ),
-                          ),
+                                  second: AppButton.secondary(
+                                    label: 'Série válida',
+                                    liftrIcon: LiftrIconName.plus,
+                                    compact: true,
+                                    onPressed: () => _addSet(
+                                      SetType.working,
+                                      isTimedIsometric: isTimedIsometric,
+                                      movementPattern:
+                                          exercise.exercise?.movementPattern,
+                                      primaryMuscleGroup:
+                                          exercise.exercise?.primaryMuscleGroup,
+                                      equipment: exercise.exercise?.equipment,
+                                    ),
+                                  ),
                         ),
                       const SizedBox(height: 32),
                       AppButton.primary(

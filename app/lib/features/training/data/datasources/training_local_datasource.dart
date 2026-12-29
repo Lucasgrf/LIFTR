@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/features/training/data/models/training_plan_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,7 +45,12 @@ class TrainingLocalDataSource {
         }
       }
       return result;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      appErrorLogger(
+        error,
+        stackTrace: stackTrace,
+        context: 'TrainingLocalDataSource._readPlansMap',
+      );
       return {};
     }
   }
@@ -96,7 +102,13 @@ class TrainingLocalDataSource {
         if (_belongsToActiveUser(model) && model.deletedAt == null) {
           plans.add(model);
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        appErrorLogger(
+          error,
+          stackTrace: stackTrace,
+          context: 'TrainingLocalDataSource.getAllPlans',
+        );
+      }
     }
     plans.sort((a, b) {
       if (a.isActive != b.isActive) {
@@ -122,7 +134,12 @@ class TrainingLocalDataSource {
       final model = TrainingPlanModel.fromJson(json);
       if (!_belongsToActiveUser(model) || model.deletedAt != null) return null;
       return model;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      appErrorLogger(
+        error,
+        stackTrace: stackTrace,
+        context: 'TrainingLocalDataSource.getPlanById',
+      );
       return null;
     }
   }

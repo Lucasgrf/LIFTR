@@ -166,7 +166,7 @@ class SessionRepositoryImpl implements SessionRepository {
             'id': sessionId,
             if (workoutId != null) 'workout_id': workoutId,
             if (workoutName != null) 'workout_name': workoutName,
-            'started_at': now.toIso8601String(),
+            'started_at': now.toUtc().toIso8601String(),
             'status': 'in_progress',
           },
           'exercises': exercises
@@ -412,7 +412,7 @@ class SessionRepositoryImpl implements SessionRepository {
       final sessionData = {
         if (workoutId != null) 'workout_id': workoutId,
         if (workoutName != null) 'workout_name': workoutName,
-        'started_at': DateTime.now().toIso8601String(),
+        'started_at': DateTime.now().toUtc().toIso8601String(),
         'status': 'in_progress',
       };
 
@@ -621,7 +621,7 @@ class SessionRepositoryImpl implements SessionRepository {
         'drop_sets': dropSets.map((d) => d.toJson()).toList()
       else if (existingSetId != null)
         'drop_sets': const <Map<String, dynamic>>[],
-      'completed_at': now.toIso8601String(),
+      'completed_at': now.toUtc().toIso8601String(),
     };
 
     final localFallbackModel = LoggedSetModel(
@@ -763,7 +763,7 @@ class SessionRepositoryImpl implements SessionRepository {
       if (set.dropSets.isNotEmpty)
         'drop_sets': set.dropSets.map((d) => d.toJson()).toList(),
       if (set.completedAt != null)
-        'completed_at': set.completedAt!.toIso8601String(),
+        'completed_at': set.completedAt!.toUtc().toIso8601String(),
     };
 
     Future<Result<LoggedSet, Failure>> restoreOffline() async {
@@ -1026,7 +1026,7 @@ class SessionRepositoryImpl implements SessionRepository {
     final completedAt = DateTime.now();
     final data = {
       'status': 'completed',
-      'completed_at': completedAt.toIso8601String(),
+      'completed_at': completedAt.toUtc().toIso8601String(),
       'duration_seconds': durationSeconds,
       if (perceivedExertion != null) 'perceived_exertion': perceivedExertion,
       if (executionScore != null) 'execution_score': executionScore,
@@ -1110,7 +1110,7 @@ class SessionRepositoryImpl implements SessionRepository {
     final now = DateTime.now();
     final data = {
       'status': 'abandoned',
-      'completed_at': now.toIso8601String(),
+      'completed_at': now.toUtc().toIso8601String(),
     };
 
     Future<void> saveAbandonOffline() async {

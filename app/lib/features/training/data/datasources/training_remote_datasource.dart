@@ -211,7 +211,7 @@ class SupabaseTrainingRemoteDataSource implements TrainingRemoteDataSource {
   Future<void> softDeleteTrainingPlan(String planId) async {
     await _supabaseClient
         .from('training_plans')
-        .update({'deleted_at': DateTime.now().toIso8601String()})
+        .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
         .eq('id', planId);
   }
 

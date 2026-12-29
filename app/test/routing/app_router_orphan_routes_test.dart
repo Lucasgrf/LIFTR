@@ -377,8 +377,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(WorkoutSessionScreen), findsOneWidget);
 
-        // Tap top-left X ('Descartar treino') and confirm discard.
-        await tester.tap(find.byTooltip('Descartar treino'));
+        // Open session overflow menu and discard workout.
+        await tester.tap(find.byTooltip('Mais opções da sessão'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Descartar treino'));
         await tester.pumpAndSettle();
         expect(find.text('Descartar treino?'), findsOneWidget);
 

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/features/nutrition/data/datasources/nutrition_remote_datasource.dart';
 import 'package:personal_fitness_os/features/nutrition/data/models/food_model.dart';
 import 'package:personal_fitness_os/features/nutrition/domain/entities/daily_nutrition.dart';
@@ -29,7 +30,12 @@ class NutritionRepositoryImpl implements NutritionRepository {
       return Err(ServerFailure(e.message, stack));
     } on SocketException catch (_, stack) {
       return Err(NetworkFailure('Sem conexão com a internet.', stack));
-    } catch (_, stack) {
+    } catch (error, stack) {
+      appErrorLogger(
+        error,
+        stackTrace: stack,
+        context: 'NutritionRepositoryImpl._guard',
+      );
       return Err(UnexpectedFailure(fallbackMessage, stack));
     }
   }

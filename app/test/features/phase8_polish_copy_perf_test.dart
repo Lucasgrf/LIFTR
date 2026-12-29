@@ -158,11 +158,11 @@ void main() {
         expect(formatMovementPatternPtBr('vertical_pull'), 'Puxar vertical');
         expect(formatMovementPatternPtBr(null), 'Não informado');
 
-        expect(formatEquipmentPtBr('barbell'), 'Barra');
-        expect(formatEquipmentPtBr('dumbbell'), 'Halteres');
+        expect(formatEquipmentPtBr('barbell'), 'Livre (barra)');
+        expect(formatEquipmentPtBr('dumbbell'), 'Livre (halteres)');
         expect(formatEquipmentPtBr('cable'), 'Polia');
         expect(formatEquipmentPtBr('bodyweight'), 'Peso corporal');
-        expect(formatEquipmentPtBr('ez_bar'), 'Barra W');
+        expect(formatEquipmentPtBr('ez_bar'), 'Livre (barra W)');
         expect(formatEquipmentPtBr(null), '');
 
         expect(formatBiologicalSexPtBr('M'), 'Masculino');

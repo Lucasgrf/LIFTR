@@ -11,9 +11,12 @@ import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
+import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_card.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
 import 'package:personal_fitness_os/features/progression/presentation/providers/progression_providers.dart';
@@ -433,11 +436,40 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
     final radius = context.appRadius;
     final se = widget.sessionExercise;
     final isCardio = se.isCardio;
+    final isTimedIsometric = se.isTimedIsometric;
+    final isTimed = isCardio || isTimedIsometric;
     final exerciseName = se.exercise?.name ?? 'Exercício';
     final muscle = se.exercise?.primaryMuscleGroup;
+    final muscleLabel = muscle != null && muscle.trim().isNotEmpty
+        ? ExerciseCard.getMuscleLabel(muscle)
+        : null;
+    final equipmentLabel = formatEquipmentPtBr(se.exercise?.equipment);
+    final isBarbellLike = const {
+      'barbell',
+      'smith',
+      'smith_machine',
+      'smithmachine',
+      'ez_bar',
+    }.contains(se.exercise?.equipment?.toLowerCase().trim() ?? '');
     final isAllDone = isCardio
         ? se.totalCardioDurationSeconds >= math.max(1, se.targetRepsMin) * 60
         : se.completedWorkingSetsCount >= se.targetSetsCount;
+    final ProgressionRecommendation? collapsedRec = isTimed
+        ? null
+        : ref
+              .watch(
+                exerciseProgressionProvider(
+                  ExerciseProgressionParams(
+                    exerciseId: se.exerciseId,
+                    targetRepsMin: se.targetRepsMin,
+                    targetRepsMax: se.targetRepsMax,
+                    targetRir: se.targetRir,
+                    equipment: se.exercise?.equipment,
+                  ),
+                ),
+              )
+              .asData
+              ?.value;
 
     if (!widget.isExpanded) {
       final idxLabel = ((widget.exerciseIndex ?? 0) + 1).toString().padLeft(
@@ -571,6 +603,34 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                                   ),
                                 ),
                               ),
+                              if (!isAllDone &&
+                                  collapsedRec != null &&
+                                  collapsedRec.isIncrease) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.primary,
+                                    borderRadius: BorderRadius.circular(
+                                      radius.xs,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '↑ +${_formatWeight(collapsedRec.weightDeltaKg)} kg',
+                                    style: context.textTheme.labelSmall
+                                        ?.copyWith(
+                                          color: colors.onPrimary,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                          fontFeatures:
+                                              AppTypography.tabularFeatures,
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ],
@@ -590,25 +650,10 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
     }
 
     final settings = ref.watch(userSettingsProvider);
-    final ProgressionRecommendation? rec = isCardio
-        ? null
-        : ref
-              .watch(
-                exerciseProgressionProvider(
-                  ExerciseProgressionParams(
-                    exerciseId: se.exerciseId,
-                    targetRepsMin: se.targetRepsMin,
-                    targetRepsMax: se.targetRepsMax,
-                    targetRir: se.targetRir,
-                    equipment: se.exercise?.equipment,
-                  ),
-                ),
-              )
-              .asData
-              ?.value;
+    final ProgressionRecommendation? rec = collapsedRec;
 
     final hasHistoryWeight = rec != null && rec.suggestedWeightKg > 0;
-    final estimatedInitial = (!isCardio && !hasHistoryWeight)
+    final estimatedInitial = (!isTimed && !hasHistoryWeight)
         ? InitialWeightEstimator.estimate(
             exercise: se.exercise,
             experience: settings.experience,
@@ -649,21 +694,62 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
               : 'Cardio')
         : '${se.completedWorkingSetsCount}/${se.targetSetsCount} séries';
 
-    final firstPending = isCardio ? null : _firstPendingSetNumber();
-    final expandedSetNumber = isCardio
+    final firstPending = isTimed ? null : _firstPendingSetNumber();
+    final expandedSetNumber = isTimed
         ? null
         : (_manuallyExpandedSetNumber ?? firstPending);
     final hasCompactRow =
-        !isCardio && (_totalRowsCount > 1 || expandedSetNumber == null);
+        !isTimed && (_totalRowsCount > 1 || expandedSetNumber == null);
 
     final innerHorizontalPadding =
         MediaQuery.sizeOf(context).width < 360 ? 8.0 : 12.0;
     final accentColor = widget.fichaColor ?? colors.primary;
 
+    void openExercisePreviewSheet() {
+      showLiftrSheet<void>(
+        context: context,
+        title: exerciseName,
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: ExerciseMovementPreview(
+                exerciseName: exerciseName,
+                exercise: se.exercise,
+                size: 220,
+                animate: true,
+              ),
+            ),
+            if (muscleLabel != null || equipmentLabel.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                [?muscleLabel, if (equipmentLabel.isNotEmpty) equipmentLabel]
+                    .join(' · '),
+                textAlign: TextAlign.center,
+                style: sheetCtx.textTheme.labelMedium?.copyWith(
+                  color: sheetCtx.appColors.textSecondary,
+                ),
+              ),
+            ],
+            if (se.exercise?.instructions?.trim().isNotEmpty ?? false) ...[
+              const SizedBox(height: 12),
+              Text(
+                se.exercise!.instructions!.trim(),
+                style: sheetCtx.textTheme.bodyMedium?.copyWith(
+                  color: sheetCtx.appColors.textPrimary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
-      onTap: isCardio ? null : _clearManualExpandedSet,
+      onTap: isTimed ? null : _clearManualExpandedSet,
       child: Container(
         decoration: BoxDecoration(
           color: colors.surfaceSubtle,
@@ -689,6 +775,24 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Semantics(
+                  button: true,
+                  label: 'Ver demonstração de $exerciseName',
+                  child: InkWell(
+                    onTap: openExercisePreviewSheet,
+                    borderRadius: BorderRadius.circular(radius.small),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 10, top: 2),
+                      child: ExerciseMovementPreview(
+                        exerciseName: exerciseName,
+                        exercise: se.exercise,
+                        size: 48,
+                        animate: false,
+                        excludeSemantics: true,
+                      ),
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: Material(
                     type: MaterialType.transparency,
@@ -698,28 +802,25 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (widget.exerciseIndex != null &&
-                                  widget.totalExercises != null)
-                                LiftrEyebrow(
-                                  'Exercício ${widget.exerciseIndex! + 1} de ${widget.totalExercises}',
-                                ),
-                              if (muscle != null)
-                                Text(
-                                  muscle.toUpperCase(),
-                                  style: context.textTheme.labelSmall?.copyWith(
-                                    color: colors.textTertiary,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
+                          if (widget.exerciseIndex != null &&
+                              widget.totalExercises != null)
+                            LiftrEyebrow(
+                              'Exercício ${widget.exerciseIndex! + 1} de ${widget.totalExercises}',
+                            ),
+                          if (muscleLabel != null || equipmentLabel.isNotEmpty)
+                            Text(
+                              [
+                                ?muscleLabel,
+                                if (equipmentLabel.isNotEmpty) equipmentLabel,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          const SizedBox(height: 4),
                           Text(
                             exerciseName,
                             style: context.textTheme.titleLarge,
@@ -728,6 +829,8 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                           Text(
                             isCardio
                                 ? 'Meta: $cardioRangeLabel · registro por tempo'
+                                : isTimedIsometric
+                                ? 'Meta: ${se.targetRepsMin == se.targetRepsMax ? '${se.targetRepsMin}s' : '${se.targetRepsMin}–${se.targetRepsMax}s'} · ${se.targetRestSeconds}s descanso'
                                 : 'Alvo: $targetWeightText${se.targetRepsMin}–${se.targetRepsMax} reps · ${se.targetRestSeconds}s',
                             style: context.textTheme.bodySmall?.copyWith(
                               color: colors.textSecondary,
@@ -893,59 +996,76 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final maxAllowed = constraints.maxWidth.isFinite
-                    ? constraints.maxWidth
-                    : 196.0;
-                final previewSize = math.min(
-                  maxAllowed,
-                  math.min(196.0, math.max(152.0, maxAllowed * 0.62)),
-                );
-                return Center(
-                  child: ExerciseMovementPreview(
-                    exerciseName: exerciseName,
-                    exercise: se.exercise,
-                    size: previewSize,
-                    animate: true,
-                    excludeSemantics: true,
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            if (!isTimed && rec != null && rec.isIncrease) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(radius.small),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.trending_up_rounded,
+                      size: 20,
+                      color: colors.onPrimary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Subir carga hoje: ${_formatWeight(rec.suggestedWeightKg - rec.weightDeltaKg)}\u00A0kg → ${_formatWeight(rec.suggestedWeightKg)}\u00A0kg (+${_formatWeight(rec.weightDeltaKg)}\u00A0kg)',
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: colors.onPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: AppTypography.tabularFeatures,
+                            ),
+                          ),
+                          Text(
+                            'Você bateu o topo de repetições na última sessão.',
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: colors.onPrimary.withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Text(
               isCardio
                   ? (cardioLoggedMin >= cardioTargetMin
                         ? 'Meta de cardio concluída ($cardioLoggedMin min)!'
                         : '$cardioLoggedMin/$cardioTargetMin min registrados')
+                  : isTimedIsometric
+                  ? 'Use o botão Start para cronometrar cada série (${se.targetRepsMin == se.targetRepsMax ? '${se.targetRepsMin}s' : '${se.targetRepsMin}–${se.targetRepsMax}s'}).'
                   : (repsRemaining == 0
-                        ? ((rec?.consecutiveCeilingHits ?? 0) >= 1
-                              ? 'Topo consolidado (2/2) · subida de carga liberada!'
-                              : 'Topo da faixa batido (1/2) · repita na próxima sessão para subir carga')
-                        : (!isCardio &&
-                              rec != null &&
-                              rec.consecutiveCeilingHits == 1 &&
-                              !rec.isIncrease)
-                        ? 'Teto 1/2 · repita hoje para liberar +${_formatWeight(widget.weightIncrement)} kg'
+                        ? 'Topo batido! Próxima sessão: +${_formatWeight(widget.weightIncrement)} kg'
                         : '$loggedWorkingReps/$totalTargetReps reps · faltam $repsRemaining para o topo da faixa'),
               style: context.textTheme.labelSmall?.copyWith(
                 color:
                     (isCardio
                         ? isAllDone
-                        : (repsRemaining == 0 &&
-                              (rec?.consecutiveCeilingHits ?? 0) >= 1))
-                    ? colors.primary
-                    : (!isCardio &&
-                          ((rec?.consecutiveCeilingHits ?? 0) == 1 ||
-                              repsRemaining == 0))
+                        : (!isTimedIsometric && repsRemaining == 0))
                     ? colors.primary
                     : colors.textSecondary,
+                fontWeight: (!isTimed && repsRemaining == 0)
+                    ? FontWeight.w700
+                    : null,
                 fontFeatures: AppTypography.tabularFeatures,
               ),
             ),
-            if (!isCardio &&
+            if (!isTimed &&
                 [
                   for (var n = 1; n <= _totalRowsCount; n++)
                     if (_findLoggedSetForNumber(n) == null) n,
@@ -1097,7 +1217,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
             // Column Labels
             LayoutBuilder(
               builder: (context, constraints) {
-                if (!isCardio &&
+                if (!isTimed &&
                     !hasCompactRow &&
                     constraints.maxWidth < (widget.showRir ? 520.0 : 448.0)) {
                   return const SizedBox.shrink();
@@ -1108,16 +1228,16 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                     right: context.appSpacing.space4,
                     bottom: context.appSpacing.space8,
                   ),
-                  child: isCardio
+                  child: isTimed
                       ? Row(
                           children: [
                             SizedBox(
                               width: 34,
                               child: Semantics(
-                                label: 'Bloco',
+                                label: isCardio ? 'Bloco' : 'Série',
                                 excludeSemantics: true,
                                 child: Text(
-                                  'BL.',
+                                  isCardio ? 'BL.' : 'SÉR.',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
@@ -1131,7 +1251,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                             AppSpacing.horizontalGap8,
                             Expanded(
                               child: Text(
-                                'TEMPO (MIN)',
+                                isCardio ? 'TEMPO (MIN)' : 'TEMPO (S)',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -1240,110 +1360,128 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
               },
             ),
 
-            // Set Rows
-            ...List.generate(_totalRowsCount, (idx) {
-              final setNumber = idx + 1;
-              final LoggedSet? logged = _findLoggedSetForNumber(setNumber);
+            // Set Rows (AQ warmups do not count as working set #1)
+            ...() {
+              var workingCounter = 0;
+              return List.generate(_totalRowsCount, (idx) {
+                final setNumber = idx + 1;
+                final LoggedSet? logged = _findLoggedSetForNumber(setNumber);
 
-              final resolvedDefaults = _resolveDefaultsForSet(
-                setNumber: setNumber,
-                defaultWeight: defaultWeight,
-              );
-              final hasRemainingUnlogged = [
-                for (var n = setNumber + 1; n <= _totalRowsCount; n++)
-                  if (_findLoggedSetForNumber(n) == null) n,
-              ].isNotEmpty;
-
-              final initialType =
-                  _extraRowTypes[setNumber] ??
-                  (idx < se.prescribedSetTypes.length
-                      ? se.prescribedSetTypes[idx]
-                      : SetType.working);
-
-              return KeyedSubtree(
-                key: _rowKeyForSet(setNumber),
-                child: LoggedSetRow(
-                  key: ValueKey('set_${se.id}_$setNumber'),
+                final resolvedDefaults = _resolveDefaultsForSet(
                   setNumber: setNumber,
-                  initialType: initialType,
-                  loggedSet: logged,
-                  defaultWeight: resolvedDefaults.weightKg,
-                  defaultReps: resolvedDefaults.reps,
-                  defaultDurationMinutes: se.targetRepsMin > 0
-                      ? se.targetRepsMin
-                      : 15,
-                  defaultRir: se.targetRir,
-                  weightIncrement: widget.weightIncrement,
-                  showRir: widget.showRir,
-                  isCardio: isCardio,
-                  isExpanded: isCardio || expandedSetNumber == setNumber,
-                  syncToken: _syncToken,
-                  focusNode: isCardio ? null : _focusNodeForSet(setNumber),
-                  onRequestExpand: isCardio
-                      ? null
-                      : () => _expandSet(setNumber),
-                  onRegisterRowGuard: isCardio
-                      ? null
-                      : (guard) {
-                          if (guard == null) {
-                            _rowGuards.remove(setNumber);
-                          } else {
-                            _rowGuards[setNumber] = guard;
+                  defaultWeight: defaultWeight,
+                );
+                final hasRemainingUnlogged = [
+                  for (var n = setNumber + 1; n <= _totalRowsCount; n++)
+                    if (_findLoggedSetForNumber(n) == null) n,
+                ].isNotEmpty;
+
+                final initialType =
+                    _extraRowTypes[setNumber] ??
+                    (idx < se.prescribedSetTypes.length
+                        ? se.prescribedSetTypes[idx]
+                        : SetType.working);
+                final effectiveType = logged?.setType ?? initialType;
+                final isWarmupRow =
+                    effectiveType == SetType.warmup ||
+                    (logged?.isWarmup ?? false);
+                final displaySetNumber =
+                    isWarmupRow ? 0 : (++workingCounter);
+
+                return KeyedSubtree(
+                  key: _rowKeyForSet(setNumber),
+                  child: LoggedSetRow(
+                    key: ValueKey('set_${se.id}_$setNumber'),
+                    setNumber: setNumber,
+                    displaySetNumber: isWarmupRow ? null : displaySetNumber,
+                    initialType: initialType,
+                    loggedSet: logged,
+                    defaultWeight: resolvedDefaults.weightKg,
+                    defaultReps: resolvedDefaults.reps,
+                    defaultDurationMinutes: se.targetRepsMin > 0
+                        ? se.targetRepsMin
+                        : 15,
+                    defaultDurationSeconds: se.targetRepsMin > 0
+                        ? se.targetRepsMin
+                        : 45,
+                    defaultRir: se.targetRir,
+                    weightIncrement: widget.weightIncrement,
+                    showRir: widget.showRir,
+                    isCardio: isCardio,
+                    isTimedIsometric: isTimedIsometric,
+                    showPlateCalculator: !isTimed && isBarbellLike,
+                    isExpanded: isTimed || expandedSetNumber == setNumber,
+                    syncToken: _syncToken,
+                    focusNode: isTimed ? null : _focusNodeForSet(setNumber),
+                    onRequestExpand: isTimed
+                        ? null
+                        : () => _expandSet(setNumber),
+                    onRegisterRowGuard: isTimed
+                        ? null
+                        : (guard) {
+                            if (guard == null) {
+                              _rowGuards.remove(setNumber);
+                            } else {
+                              _rowGuards[setNumber] = guard;
+                            }
+                          },
+                    onDiscardEdits: isTimed
+                        ? null
+                        : () {
+                            if (_manuallyExpandedSetNumber == setNumber) {
+                              setState(() => _manuallyExpandedSetNumber = null);
+                            }
+                          },
+                    onApplyToRemaining: (!isTimed && hasRemainingUnlogged)
+                        ? (w, r) => _applyToRemainingSets(setNumber, w, r)
+                        : null,
+                    onDraftChanged: isTimed
+                        ? null
+                        : (w, r) {
+                            _draftBySetNumber[setNumber] = (
+                              weightKg: w,
+                              reps: r,
+                            );
+                          },
+                    onSave:
+                        ({
+                          required double weightKg,
+                          required int repsCompleted,
+                          int? durationSeconds,
+                          int? rirActual,
+                          required SetType setType,
+                          List<DropSetEntry> dropSets = const [],
+                          String? existingSetId,
+                        }) {
+                          if (!isTimed && logged == null) {
+                            _pendingCompletedSetForAutoFocus = setNumber;
+                            if (_manuallyExpandedSetNumber == setNumber) {
+                              setState(() => _manuallyExpandedSetNumber = null);
+                            }
                           }
+                          return widget.onLogSet(
+                            sessionExerciseId: se.id,
+                            setNumber: setNumber,
+                            setType: setType,
+                            weightKg: weightKg,
+                            repsCompleted: repsCompleted,
+                            durationSeconds: durationSeconds,
+                            rirActual: rirActual,
+                            restSeconds: isCardio ? 0 : se.targetRestSeconds,
+                            dropSets: dropSets,
+                            existingSetId: existingSetId,
+                          );
                         },
-                  onDiscardEdits: isCardio
-                      ? null
-                      : () {
-                          if (_manuallyExpandedSetNumber == setNumber) {
-                            setState(() => _manuallyExpandedSetNumber = null);
-                          }
-                        },
-                  onApplyToRemaining: (!isCardio && hasRemainingUnlogged)
-                      ? (w, r) => _applyToRemainingSets(setNumber, w, r)
-                      : null,
-                  onDraftChanged: isCardio
-                      ? null
-                      : (w, r) {
-                          _draftBySetNumber[setNumber] = (weightKg: w, reps: r);
-                        },
-                  onSave:
-                      ({
-                        required double weightKg,
-                        required int repsCompleted,
-                        int? durationSeconds,
-                        int? rirActual,
-                        required SetType setType,
-                        List<DropSetEntry> dropSets = const [],
-                        String? existingSetId,
-                      }) {
-                        if (!isCardio && logged == null) {
-                          _pendingCompletedSetForAutoFocus = setNumber;
-                          if (_manuallyExpandedSetNumber == setNumber) {
-                            setState(() => _manuallyExpandedSetNumber = null);
-                          }
-                        }
-                        return widget.onLogSet(
-                          sessionExerciseId: se.id,
-                          setNumber: setNumber,
-                          setType: setType,
-                          weightKg: weightKg,
-                          repsCompleted: repsCompleted,
-                          durationSeconds: durationSeconds,
-                          rirActual: rirActual,
-                          restSeconds: isCardio ? 0 : se.targetRestSeconds,
-                          dropSets: dropSets,
-                          existingSetId: existingSetId,
-                        );
-                      },
-                  onDelete: logged != null && widget.onDeleteSet != null
-                      ? () => widget.onDeleteSet!(logged.id)
-                      : null,
-                ),
-              );
-            }),
+                    onDelete: logged != null && widget.onDeleteSet != null
+                        ? () => widget.onDeleteSet!(logged.id)
+                        : null,
+                  ),
+                );
+              });
+            }(),
 
             const SizedBox(height: 6),
-            if (!isCardio) ...[
+            if (!isTimed) ...[
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
@@ -1408,7 +1546,9 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
               ),
             ] else ...[
               AppButton.text(
-                label: 'Adicionar bloco de cardio',
+                label: isCardio
+                    ? 'Adicionar bloco de cardio'
+                    : 'Adicionar série',
                 liftrIcon: LiftrIconName.plus,
                 onPressed: () {
                   HapticFeedback.lightImpact();

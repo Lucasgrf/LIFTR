@@ -11,6 +11,7 @@ import 'package:personal_fitness_os/features/body/data/repositories/weight_repos
 import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_local_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_remote_datasource.dart';
@@ -18,6 +19,7 @@ import 'package:personal_fitness_os/features/workout_session/data/models/logged_
 import 'package:personal_fitness_os/features/workout_session/data/models/session_exercise_model.dart';
 import 'package:personal_fitness_os/features/workout_session/data/models/workout_session_model.dart';
 import 'package:personal_fitness_os/features/workout_session/data/repositories/session_repository_impl.dart';
+import 'package:personal_fitness_os/features/workout_session/data/services/keep_awake_service.dart';
 import 'package:personal_fitness_os/features/workout_session/data/services/rest_timer_alert_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/repositories/session_repository.dart';
@@ -249,6 +251,10 @@ final abandonWorkoutSessionUseCaseProvider =
 
 // --- Rest Timer State & Notifier ---
 
+final keepAwakeServiceProvider = Provider<KeepAwakeService>((ref) {
+  return const KeepAwakeService();
+});
+
 final restTimerAlertServiceProvider = Provider<RestTimerAlertService>((ref) {
   return const RestTimerAlertService();
 });
@@ -328,12 +334,20 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
   RestTimerNotifier({
     DateTime Function()? now,
     RestTimerAlertService? alertService,
+    bool Function()? isSoundEnabled,
+    bool Function()? isVibrationEnabled,
   })  : _now = now ?? DateTime.now,
         _alertService = alertService ?? const RestTimerAlertService(),
+        _isSoundEnabled = isSoundEnabled ?? _alwaysTrue,
+        _isVibrationEnabled = isVibrationEnabled ?? _alwaysTrue,
         super(const RestTimerState());
+
+  static bool _alwaysTrue() => true;
 
   final DateTime Function() _now;
   final RestTimerAlertService _alertService;
+  final bool Function() _isSoundEnabled;
+  final bool Function() _isVibrationEnabled;
   bool _permissionRequested = false;
 
   Timer? _timer;
@@ -439,7 +453,12 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     _autoDismissTimer?.cancel();
     unawaited(_alertService.cancelCompletionAlert());
     if (!completedInBackground) {
-      unawaited(_alertService.playCompletionFeedback());
+      unawaited(
+        _alertService.playCompletionFeedback(
+          soundEnabled: _isSoundEnabled(),
+          vibrationEnabled: _isVibrationEnabled(),
+        ),
+      );
     }
     state = state.copyWith(
       status: RestTimerStatus.completed,
@@ -546,6 +565,9 @@ final restTimerNotifierProvider =
     StateNotifierProvider<RestTimerNotifier, RestTimerState>((ref) {
   return RestTimerNotifier(
     alertService: ref.watch(restTimerAlertServiceProvider),
+    isSoundEnabled: () => ref.read(userSettingsProvider).restTimerSoundEnabled,
+    isVibrationEnabled: () =>
+        ref.read(userSettingsProvider).restTimerVibrationEnabled,
   );
 });
 
