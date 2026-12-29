@@ -103,7 +103,7 @@ void main() {
 
         for (final file in dartFiles) {
           final content = file.readAsStringSync();
-          if (file.path.endsWith('core/widgets/liftr_sheet.dart')) {
+          if (file.path.replaceAll('\\', '/').endsWith('core/widgets/liftr_sheet.dart')) {
             expect(content.contains('showModalBottomSheet'), isTrue);
           } else {
             expect(
@@ -771,7 +771,15 @@ void main() {
         final initialSimulatedOffline = container.read(
           simulatedOfflineProvider,
         );
-        await tester.tap(find.text('Simular modo offline'));
+        final offlineFinder = find.text('Simular modo offline');
+        await tester.scrollUntilVisible(
+          offlineFinder,
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(offlineFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(offlineFinder);
         await tester.pumpAndSettle();
         expect(
           container.read(simulatedOfflineProvider),

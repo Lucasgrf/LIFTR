@@ -1107,8 +1107,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1/2 ceiling consolidation message (since only 1 previous session hit 10 reps)
-        expect(find.textContaining('Teto 1/2'), findsOneWidget);
+        // 1x ceiling hit rule: recommends immediate load increase with prominent banner
+        expect(find.textContaining('Subir carga hoje'), findsOneWidget);
         expect(find.text('Repetir última'), findsOneWidget);
         expect(find.text('Concluir restantes'), findsOneWidget);
 
@@ -1123,13 +1123,13 @@ void main() {
         await tester.ensureVisible(find.text('Aplicar às restantes'));
         await tester.tap(find.text('Aplicar às restantes'));
         await tester.pump();
-        expect(find.text('62.5'), findsNWidgets(3));
+        expect(find.text('65'), findsNWidgets(3));
 
-        // Tap 'Repetir última' -> restores 60kg x 10 reps on all pending sets
+        // Tap 'Repetir última' -> under 1x rule, restores recommended 62.5kg on all pending sets
         await tester.ensureVisible(find.text('Repetir última'));
         await tester.tap(find.text('Repetir última'));
         await tester.pump();
-        expect(find.text('60'), findsNWidgets(3));
+        expect(find.text('62.5'), findsNWidgets(3));
 
         // Expand compact Set 2 and edit inline before bulk complete -> draft must be respected
         await tester.ensureVisible(find.bySemanticsLabel(RegExp(r'^Série 2,')));
@@ -1138,17 +1138,17 @@ void main() {
         await tester.ensureVisible(find.bySemanticsLabel('Aumentar carga'));
         await tester.tap(find.bySemanticsLabel('Aumentar carga'));
         await tester.pump();
-        expect(find.text('62.5'), findsOneWidget);
+        expect(find.text('65'), findsOneWidget);
 
         // Tap 'Concluir restantes' -> logs all 3 sets preserving Set 2 draft
         await tester.ensureVisible(find.text('Concluir restantes'));
         await tester.tap(find.text('Concluir restantes'));
         await tester.pumpAndSettle();
         expect(loggedCalls.length, 3);
-        expect(loggedCalls[0].weightKg, 60);
-        expect(loggedCalls[1].weightKg, 62.5);
-        expect(loggedCalls[2].weightKg, 60);
-        expect(loggedCalls.every((c) => c.reps == 10), isTrue);
+        expect(loggedCalls[0].weightKg, 62.5);
+        expect(loggedCalls[1].weightKg, 65);
+        expect(loggedCalls[2].weightKg, 62.5);
+        expect(loggedCalls.every((c) => c.reps == 8), isTrue);
         expect(tester.takeException(), isNull);
       },
     );

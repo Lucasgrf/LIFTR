@@ -99,7 +99,7 @@ void main() {
       );
 
       expect(find.text('Supino Reto com Barra'), findsOneWidget);
-      expect(find.text('CHEST'), findsOneWidget);
+      expect(find.textContaining('Peito'), findsOneWidget);
       expect(find.text('1/3 séries'), findsOneWidget);
     });
 

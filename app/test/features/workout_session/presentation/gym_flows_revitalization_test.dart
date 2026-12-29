@@ -192,7 +192,14 @@ void main() {
     testWidgets(
       'supports idle -> running -> paused -> resumed -> completed -> dismissed',
       (tester) async {
-        final container = ProviderContainer();
+        var fakeNow = DateTime(2026, 12, 29, 12, 0, 0);
+        final container = ProviderContainer(
+          overrides: [
+            restTimerNotifierProvider.overrideWith(
+              (_) => RestTimerNotifier(now: () => fakeNow),
+            ),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(
@@ -265,6 +272,7 @@ void main() {
               .read(restTimerNotifierProvider.notifier)
               .start(2, exerciseName: 'Supino Reto', setNumber: 2);
           await tester.pump();
+          fakeNow = fakeNow.add(const Duration(seconds: 2));
           await tester.pump(const Duration(seconds: 2));
 
           // 5. Completed -> shows feedback and OK button

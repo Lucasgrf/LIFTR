@@ -348,6 +348,8 @@ void main() {
           150,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.text('Supino Reto com Barra'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Supino Reto com Barra'));
         await tester.pumpAndSettle();
         await tester.tap(

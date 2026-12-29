@@ -6,6 +6,7 @@ import 'package:personal_fitness_os/features/progression/data/datasources/progre
 import 'package:personal_fitness_os/features/progression/data/repositories/progression_repository_impl.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/exercise_performance_history.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
+import 'package:personal_fitness_os/features/progression/domain/services/progression_engine.dart';
 import 'package:personal_fitness_os/features/progression/domain/usecases/calculate_progression.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_remote_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/models/logged_set_model.dart';
@@ -125,7 +126,7 @@ void main() {
       when(
         () => mockProgressionDataSource.fetchRecentExercisePerformances(
           'ex-bench',
-          limit: 2,
+          limit: ProgressionEngine.requiredCeilingHitsForIncrease,
         ),
       ).thenAnswer((_) async => [pastHistory, olderHistory]);
 
@@ -143,8 +144,9 @@ void main() {
       expect(recommendation.type, ProgressionType.increase);
       expect(recommendation.suggestedWeightKg, 82.5);
       expect(recommendation.weightDeltaKg, 2.5);
-      expect(recommendation.consecutiveCeilingHits, 2);
-      expect(recommendation.rationale, contains('Meta consolidada (2/2)'));
+      expect(recommendation.consecutiveCeilingHits, 1);
+      expect(recommendation.rationale, contains('Topo da faixa'));
+      expect(recommendation.rationale, contains('Suba para 82,5 kg'));
 
       // 3. User begins new session and logs first set with the recommended weight (82.5kg x 10 reps)
       const tLoggedSetModel = LoggedSetModel(

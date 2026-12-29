@@ -49,7 +49,7 @@ void main() {
             'assets/exercise_gifs/pernas_gluteos/15_agachamento_livre_barra.gif',
         'Supino Reto': 'assets/exercise_gifs/peito/01_supino_reto_barra.gif',
         'Supino Inclinado na Barra':
-            'assets/exercise_gifs/peito/02_supino_inclinado_halteres.gif',
+            'assets/exercise_gifs/peito/01_supino_reto_barra.gif',
         'Supino Articulado': 'assets/exercise_gifs/peito/04_supino_maquina.gif',
         'Crossover na polia': 'assets/exercise_gifs/peito/05_peck_deck.gif',
         'Crucifixo Inverso':

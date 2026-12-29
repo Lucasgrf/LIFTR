@@ -226,14 +226,20 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
-        final addButton = find.text('Adicionar Exercício');
+        final addButton = find.text('Adicionar exercício');
         expect(addButton, findsOneWidget);
 
         await tester.tap(addButton);
         await tester.pumpAndSettle();
 
         expect(find.byType(SwapExerciseSheet), findsOneWidget);
-        expect(find.text('Adicionar exercício'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SwapExerciseSheet),
+            matching: find.text('Adicionar exercício'),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Catálogo de exercícios'), findsOneWidget);
         expect(find.text('CATÁLOGO'), findsNothing);
 
