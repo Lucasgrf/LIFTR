@@ -26,8 +26,8 @@ file_size_limit = "50MiB"
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-# ADR-005: sessão imediata no onboarding (RLS com auth.uid() sem tela de login).
-enable_anonymous_sign_ins = true
+# Disable anonymous sign-ins so authenticated Edge Function calls require real accounts.
+enable_anonymous_sign_ins = false
 
 [edge_runtime]
 enabled = true

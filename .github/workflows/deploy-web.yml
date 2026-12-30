@@ -8,12 +8,20 @@ on:
         type: boolean
         default: true
 
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     name: Build Flutter Web Demo & Deploy to Vercel
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: subosito/flutter-action@v2
         with:
@@ -31,6 +39,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
+          for var in SUPABASE_URL SUPABASE_ANON_KEY; do
+            if [ -z "${!var:-}" ]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
           flutter build web --release \
             --dart-define=DEMO_MODE=true \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
@@ -48,5 +62,5 @@ jobs:
               exit 1
             fi
           done
-          npx --yes vercel@latest pull --yes --environment=${{ inputs.production && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
-          npx --yes vercel@latest deploy --prebuilt ${{ inputs.production && '--prod' || '' }} --yes --token="$VERCEL_TOKEN"
+          npx --yes vercel@41 pull --yes --environment=${{ inputs.production && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
+          npx --yes vercel@41 deploy --prebuilt ${{ inputs.production && '--prod' || '' }} --yes --token="$VERCEL_TOKEN"
