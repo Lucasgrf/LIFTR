@@ -83,6 +83,14 @@ class SessionExercise {
   double get totalVolumeKg =>
       isCardio ? 0.0 : sets.fold(0.0, (sum, set) => sum + set.volumeKg);
 
+  /// Effective exercise volume accounting for unilateral (`×2` per side) load.
+  double effectiveVolumeKg({bool isPerSide = false}) => isCardio
+      ? 0.0
+      : sets.fold(
+          0.0,
+          (sum, set) => sum + set.effectiveVolumeKg(isPerSide: isPerSide),
+        );
+
   SessionExercise copyWith({
     String? id,
     String? sessionId,

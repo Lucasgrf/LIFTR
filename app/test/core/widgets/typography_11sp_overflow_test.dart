@@ -320,6 +320,7 @@ void main() {
                       durationSeconds,
                       rirActual,
                       restSeconds = 90,
+                      isFailure = false,
                       dropSets = const [],
                       existingSetId,
                     }) async {},

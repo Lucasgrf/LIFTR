@@ -60,6 +60,18 @@ class WorkoutSession {
       .where((e) => !e.isCardio)
       .fold(0.0, (sum, e) => sum + e.totalVolumeKg);
 
+  /// Total session volume accounting for exercises logged per side (`×2`).
+  double totalVolumeKgWithUnilateral(Set<String> perSideExerciseIds) =>
+      exercises
+          .where((e) => !e.isCardio)
+          .fold(
+            0.0,
+            (sum, e) => sum +
+                e.effectiveVolumeKg(
+                  isPerSide: perSideExerciseIds.contains(e.exerciseId),
+                ),
+          );
+
   String get formattedDuration {
     final minutes = durationSeconds ~/ 60;
     final seconds = durationSeconds % 60;

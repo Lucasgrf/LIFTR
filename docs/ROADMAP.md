@@ -30,7 +30,7 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
 
 ## Próximas Versões (`1.x` — Evolução Incremental)
 
-### `v1.3.0` — Recordes (PRs) & Tipos avançados de série
+### `v1.3.0` — Recordes (PRs) & Tipos avançados de série *(implementado)*
 - **Detecção de PR ao vivo:** identificar recorde de carga máxima, `1RM` estimado (aproveitando `bestEstimated1Rm`) e volume da série; exibir meta contextual (*"faça X reps para novo PR"*).
 - **Resumo de PRs pós-treino:** selo discreto de PRs batidos na `SessionSummaryScreen`.
 - **Novos tipos de série no seletor rápido:** expor **Falha (`F`)** e **Myo-Reps / Rest-Pause** (enum `SetType.myoRep` já existente).

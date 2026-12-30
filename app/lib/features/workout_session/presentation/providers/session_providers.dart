@@ -22,6 +22,8 @@ import 'package:personal_fitness_os/features/workout_session/data/repositories/s
 import 'package:personal_fitness_os/features/workout_session/data/services/keep_awake_service.dart';
 import 'package:personal_fitness_os/features/workout_session/data/services/rest_timer_alert_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/personal_record_service.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/providers/unilateral_load_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/repositories/session_repository.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/abandon_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/add_exercise_to_session.dart';
@@ -648,3 +650,41 @@ final sessionPreviousWeightsProvider = FutureProvider.autoDispose
   }
   return weightsByExercise;
 });
+
+/// Computes historical personal-record baselines per `exerciseId` from
+/// completed sessions prior to [currentSessionId] (online + local cache).
+final sessionPrBaselinesProvider = FutureProvider.autoDispose
+    .family<Map<String, ExercisePrBaseline>, String>(
+  (ref, currentSessionId) async {
+    final perSideIds = ref.watch(unilateralLoadProvider);
+    final sessions = <WorkoutSession>[];
+
+    try {
+      final historyRepo = ref.watch(historyRepositoryProvider);
+      final result = await historyRepo.getCompletedSessions(limit: 50);
+      result.fold(sessions.addAll, (_) {});
+    } catch (_) {}
+
+    try {
+      final local = ref.watch(sessionLocalDataSourceProvider);
+      if (local != null) {
+        final cached = local
+            .getAllCachedSessions()
+            .where((s) => s.status == 'completed')
+            .map((m) => m.toDomain());
+        final seenIds = sessions.map((s) => s.id).toSet();
+        for (final s in cached) {
+          if (seenIds.add(s.id)) {
+            sessions.add(s);
+          }
+        }
+      }
+    } catch (_) {}
+
+    return PersonalRecordService.computeBaselines(
+      sessions,
+      excludeSessionId: currentSessionId,
+      perSideExerciseIds: perSideIds,
+    );
+  },
+);

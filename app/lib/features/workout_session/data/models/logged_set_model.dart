@@ -18,6 +18,7 @@ class LoggedSetModel {
     this.restSecondsActual,
     this.executionQuality,
     this.isWarmup = false,
+    this.isFailure = false,
     this.notes,
     this.dropSets = const [],
     this.completedAt,
@@ -25,6 +26,7 @@ class LoggedSetModel {
 
   static const String dropMarkerPrefix = '__DROPS__:';
   static const String durationMarkerPrefix = '__DUR_SEC__:';
+  static const String failureMarkerPrefix = '__FAIL__:';
 
   final String id;
   final String sessionExerciseId;
@@ -38,6 +40,7 @@ class LoggedSetModel {
   final int? restSecondsActual;
   final String? executionQuality;
   final bool isWarmup;
+  final bool isFailure;
   final String? notes;
   final List<DropSetEntry> dropSets;
   final DateTime? completedAt;
@@ -143,6 +146,49 @@ class LoggedSetModel {
     return '$trimmed\n$durationMarkerPrefix$durationSeconds';
   }
 
+  static ({String? cleanNotes, bool isFailure}) extractFailureFromNotes(
+    String? rawNotes,
+  ) {
+    if (rawNotes == null || rawNotes.isEmpty) {
+      return (cleanNotes: rawNotes, isFailure: false);
+    }
+    final markerIdx = rawNotes.indexOf(failureMarkerPrefix);
+    if (markerIdx == -1) {
+      return (cleanNotes: rawNotes, isFailure: false);
+    }
+    final before = rawNotes.substring(0, markerIdx).trimRight();
+    final afterMarker =
+        rawNotes.substring(markerIdx + failureMarkerPrefix.length);
+    final newlineIdx = afterMarker.indexOf('\n');
+    final flagPart =
+        (newlineIdx == -1 ? afterMarker : afterMarker.substring(0, newlineIdx))
+            .trim();
+    final trailing =
+        newlineIdx == -1 ? '' : afterMarker.substring(newlineIdx + 1).trim();
+    final combinedClean = [
+      if (before.isNotEmpty) before,
+      if (trailing.isNotEmpty) trailing,
+    ].join('\n');
+    return (
+      cleanNotes: combinedClean.isEmpty ? null : combinedClean,
+      isFailure: flagPart == '1' || flagPart.toLowerCase() == 'true',
+    );
+  }
+
+  static String? attachFailureMarkerToNotes(
+    String? cleanNotes,
+    bool isFailure,
+  ) {
+    final base = extractFailureFromNotes(cleanNotes).cleanNotes?.trim();
+    if (!isFailure) {
+      return (base == null || base.isEmpty) ? null : base;
+    }
+    if (base == null || base.isEmpty) {
+      return '${failureMarkerPrefix}1';
+    }
+    return '$base\n${failureMarkerPrefix}1';
+  }
+
   static List<DropSetEntry> _parseDropSets(dynamic raw) {
     if (raw is! List) return const [];
     return raw
@@ -155,6 +201,7 @@ class LoggedSetModel {
     final columnDrops = _parseDropSets(json['drop_sets']);
     final notesParsed = extractDropsFromNotes(json['notes'] as String?);
     final durationParsed = extractDurationFromNotes(notesParsed.cleanNotes);
+    final failureParsed = extractFailureFromNotes(durationParsed.cleanNotes);
     final resolvedDrops =
         columnDrops.isNotEmpty ? columnDrops : notesParsed.drops;
     final resolvedDuration =
@@ -174,7 +221,8 @@ class LoggedSetModel {
       restSecondsActual: json['rest_seconds_actual'] as int?,
       executionQuality: json['execution_quality'] as String?,
       isWarmup: json['is_warmup'] as bool? ?? false,
-      notes: durationParsed.cleanNotes,
+      isFailure: failureParsed.isFailure,
+      notes: failureParsed.cleanNotes,
       dropSets: resolvedDrops,
       completedAt: json['completed_at'] != null
           ? DateTime.tryParse(json['completed_at'] as String)?.toLocal()
@@ -183,6 +231,7 @@ class LoggedSetModel {
   }
 
   Map<String, dynamic> toJson() {
+    final encodedNotes = attachFailureMarkerToNotes(notes, isFailure);
     return {
       'id': id,
       'session_exercise_id': sessionExerciseId,
@@ -196,7 +245,7 @@ class LoggedSetModel {
       if (restSecondsActual != null) 'rest_seconds_actual': restSecondsActual,
       if (executionQuality != null) 'execution_quality': executionQuality,
       'is_warmup': isWarmup,
-      if (notes != null) 'notes': notes,
+      if (encodedNotes != null) 'notes': encodedNotes,
       if (dropSets.isNotEmpty)
         'drop_sets': dropSets.map((d) => d.toJson()).toList(),
       if (completedAt != null)
@@ -280,6 +329,7 @@ class LoggedSetModel {
       restSecondsActual: restSecondsActual,
       executionQuality: parseExecutionQuality(executionQuality),
       isWarmup: isWarmup,
+      isFailure: isFailure,
       notes: notes,
       dropSets: dropSets,
       completedAt: completedAt,
@@ -300,6 +350,7 @@ class LoggedSetModel {
       restSecondsActual: entity.restSecondsActual,
       executionQuality: executionQualityToString(entity.executionQuality),
       isWarmup: entity.isWarmup,
+      isFailure: entity.isFailure,
       notes: entity.notes,
       dropSets: entity.dropSets,
       completedAt: entity.completedAt,
@@ -319,6 +370,7 @@ class LoggedSetModel {
     int? restSecondsActual,
     String? executionQuality,
     bool? isWarmup,
+    bool? isFailure,
     String? notes,
     List<DropSetEntry>? dropSets,
     DateTime? completedAt,
@@ -336,6 +388,7 @@ class LoggedSetModel {
       restSecondsActual: restSecondsActual ?? this.restSecondsActual,
       executionQuality: executionQuality ?? this.executionQuality,
       isWarmup: isWarmup ?? this.isWarmup,
+      isFailure: isFailure ?? this.isFailure,
       notes: notes ?? this.notes,
       dropSets: dropSets ?? this.dropSets,
       completedAt: completedAt ?? this.completedAt,

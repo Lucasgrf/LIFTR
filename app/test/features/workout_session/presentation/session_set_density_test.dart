@@ -219,6 +219,7 @@ void main() {
       int? durationSeconds,
       int? rirActual,
       int restSeconds,
+      bool isFailure,
       List<DropSetEntry> dropSets,
       String? existingSetId,
     })
@@ -295,6 +296,7 @@ void main() {
                   durationSeconds,
                   rirActual,
                   restSeconds = 180,
+                  isFailure = false,
                   dropSets = const [],
                   existingSetId,
                 }) async {
@@ -402,6 +404,7 @@ void main() {
                       durationSeconds,
                       rirActual,
                       restSeconds = 180,
+                      isFailure = false,
                       dropSets = const [],
                       existingSetId,
                     }) async {
@@ -483,6 +486,7 @@ void main() {
                 durationSeconds,
                 rirActual,
                 restSeconds = 0,
+                isFailure = false,
                 dropSets = const [],
                 existingSetId,
               }) async {},
@@ -767,6 +771,7 @@ void main() {
                   durationSeconds,
                   rirActual,
                   restSeconds = 180,
+                  isFailure = false,
                   dropSets = const [],
                   existingSetId,
                 }) async {
@@ -899,6 +904,7 @@ void main() {
                   durationSeconds,
                   rirActual,
                   restSeconds = 180,
+                  isFailure = false,
                   dropSets = const [],
                   existingSetId,
                 }) async {

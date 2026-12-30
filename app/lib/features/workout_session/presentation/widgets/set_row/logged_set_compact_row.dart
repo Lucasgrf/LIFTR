@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
+import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_spacing.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
@@ -19,6 +20,7 @@ class LoggedSetCompactRow extends StatelessWidget {
     required this.rirText,
     required this.showRir,
     required this.isDone,
+    this.isPr = false,
     required this.isDropSet,
     required this.dropSets,
     required this.formatWeight,
@@ -33,6 +35,7 @@ class LoggedSetCompactRow extends StatelessWidget {
   final String rirText;
   final bool showRir;
   final bool isDone;
+  final bool isPr;
   final bool isDropSet;
   final List<DropSetEntry> dropSets;
   final String Function(double) formatWeight;
@@ -41,12 +44,14 @@ class LoggedSetCompactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final radius = context.appRadius;
     final fitnessColors = context.fitnessColors;
     final stateWord = isDone ? 'concluída' : 'pendente';
+    final prWord = isDone && isPr ? ', novo recorde pessoal' : '';
     final compactSemanticLabel = isDropSet && dropSets.isNotEmpty
-        ? '$displayLabel, drop-set, $weightText kg, $repsText repetições, drop ${dropSets.map((d) => '${formatWeight(d.weightKg)} kg por ${d.repsCompleted} repetições').join(', ')}, $stateWord. Toque duas vezes para editar'
-        : '$displayLabel, $weightText kg, $repsText repetições, $stateWord. Toque duas vezes para editar';
+        ? '$displayLabel, drop-set, $weightText kg, $repsText repetições, drop ${dropSets.map((d) => '${formatWeight(d.weightKg)} kg por ${d.repsCompleted} repetições').join(', ')}, $stateWord$prWord. Toque duas vezes para editar'
+        : '$displayLabel, $weightText kg, $repsText repetições, $stateWord$prWord. Toque duas vezes para editar';
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,6 +106,41 @@ class LoggedSetCompactRow extends StatelessWidget {
                             ],
                           ],
                         ),
+                        if (isDone && isPr)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: context.appSpacing.space2,
+                              left: 52,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withValues(alpha: 0.14),
+                                  borderRadius:
+                                      BorderRadius.circular(radius.xs),
+                                  border: Border.all(
+                                    color: colors.primary.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'PR',
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 10,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         if (isDropSet && dropSets.isNotEmpty)
                           Padding(
                             padding: EdgeInsets.only(

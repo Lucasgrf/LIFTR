@@ -42,6 +42,7 @@ class LoggedSetRow extends StatefulWidget {
     this.showRir = true,
     this.isCardio = false,
     this.isTimedIsometric = false,
+    this.isPr = false,
     this.showPlateCalculator = false,
     this.isExpanded = true,
     this.syncToken = 0,
@@ -69,6 +70,7 @@ class LoggedSetRow extends StatefulWidget {
   final bool showRir;
   final bool isCardio;
   final bool isTimedIsometric;
+  final bool isPr;
   final bool showPlateCalculator;
   final bool isExpanded;
   final int syncToken;
@@ -78,6 +80,7 @@ class LoggedSetRow extends StatefulWidget {
     int? durationSeconds,
     int? rirActual,
     required SetType setType,
+    bool isFailure,
     List<DropSetEntry> dropSets,
     String? existingSetId,
   }) onSave;
@@ -101,6 +104,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
   late int _durationSeconds;
   late int? _rir;
   late SetType _setType;
+  bool _isFailure = false;
   List<DropSetEntry> _dropSets = <DropSetEntry>[];
   bool _userEditedWeight = false;
   bool _userEditedReps = false;
@@ -116,7 +120,11 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
   int get _effectiveDisplayNumber => widget.displaySetNumber ?? widget.setNumber;
   String get _effectiveSetLabel => _setType == SetType.warmup
       ? 'Aquecimento'
-      : 'Série $_effectiveDisplayNumber';
+      : _isFailure
+          ? 'Série $_effectiveDisplayNumber (Falha)'
+          : _setType == SetType.myoRep
+              ? 'Série $_effectiveDisplayNumber (Myo-Reps)'
+              : 'Série $_effectiveDisplayNumber';
 
   bool get _hasUnsavedEdits {
     final logged = widget.loggedSet;
@@ -132,6 +140,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         _weight != logged.weightKg ||
         _reps != logged.repsCompleted ||
         _setType != logged.setType ||
+        _isFailure != logged.isFailure ||
         !listEquals(_dropSets, logged.dropSets);
   }
 
@@ -168,6 +177,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     _durationSeconds = _resolveDurationSeconds();
     _rir = widget.loggedSet?.rirActual ?? widget.defaultRir;
     _setType = widget.loggedSet?.setType ?? widget.initialType;
+    _isFailure = widget.loggedSet?.isFailure ?? false;
     final existingDrops = widget.loggedSet?.dropSets;
     if (existingDrops != null && existingDrops.isNotEmpty) {
       _dropSets = List<DropSetEntry>.from(existingDrops);
@@ -216,6 +226,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       _durationMinutes = _resolveDurationMinutes();
       _rir = logged.rirActual ?? widget.defaultRir;
       _setType = logged.setType;
+      _isFailure = logged.isFailure;
       _dropSets = List<DropSetEntry>.from(logged.dropSets);
       _userEditedWeight = false;
       _userEditedReps = false;
@@ -313,6 +324,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       _durationSeconds = _resolveDurationSeconds();
       _rir = widget.loggedSet!.rirActual ?? widget.defaultRir;
       _setType = widget.loggedSet!.setType;
+      _isFailure = widget.loggedSet!.isFailure;
       _dropSets = List<DropSetEntry>.from(widget.loggedSet!.dropSets);
       _userEditedWeight = false;
       _userEditedReps = false;
@@ -444,18 +456,30 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     setState(() {
       switch (_setType) {
         case SetType.working:
-          _setType = SetType.warmup;
+          if (_isFailure) {
+            _isFailure = false;
+            _setType = SetType.myoRep;
+          } else {
+            _setType = SetType.warmup;
+          }
           break;
         case SetType.warmup:
+          _isFailure = false;
           _setType = SetType.dropSet;
           if (_dropSets.isEmpty) {
             _dropSets = [_createSuggestedDrop(baseWeight: _weight, currentDrops: const [])];
           }
           break;
         case SetType.dropSet:
+          _setType = SetType.working;
+          _isFailure = true;
+          _rir = 0;
+          _dropSets = [];
+          break;
         case SetType.mobility:
         case SetType.rampUp:
         case SetType.myoRep:
+          _isFailure = false;
           _setType = SetType.working;
           _dropSets = [];
           break;
@@ -464,10 +488,14 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     widget.onToggleWarmup?.call();
   }
 
-  void _selectSetType(SetType nextType) {
+  void _selectSetType(SetType nextType, {bool isFailure = false}) {
     HapticFeedback.selectionClick();
     setState(() {
       _setType = nextType;
+      _isFailure = isFailure;
+      if (isFailure) {
+        _rir = 0;
+      }
       if (nextType == SetType.dropSet) {
         if (_dropSets.isEmpty) {
           _dropSets = [_createSuggestedDrop(baseWeight: _weight, currentDrops: const [])];
@@ -481,9 +509,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
 
   Future<void> _showSetTypePicker() async {
     final colors = context.appColors;
-    final chosen = await showLiftrSheet<SetType>(
+    final chosen = await showLiftrSheet<({SetType type, bool isFailure})>(
       context: context,
-      title: 'Tipo da série ${widget.setNumber}',
+      title: 'Tipo da série $_effectiveDisplayNumber',
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -492,10 +520,13 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Série válida'),
             subtitle: const Text('Conta para progressão e volume'),
-            trailing: _setType == SetType.working
+            trailing: _setType == SetType.working && !_isFailure
                 ? LiftrIcon(LiftrIconName.check, color: colors.primary)
                 : null,
-            onTap: () => Navigator.pop(ctx, SetType.working),
+            onTap: () => Navigator.pop(
+              ctx,
+              (type: SetType.working, isFailure: false),
+            ),
           ),
           Divider(height: 1, color: colors.divider),
           ListTile(
@@ -505,7 +536,10 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
             trailing: _setType == SetType.warmup
                 ? LiftrIcon(LiftrIconName.check, color: colors.primary)
                 : null,
-            onTap: () => Navigator.pop(ctx, SetType.warmup),
+            onTap: () => Navigator.pop(
+              ctx,
+              (type: SetType.warmup, isFailure: false),
+            ),
           ),
           Divider(height: 1, color: colors.divider),
           ListTile(
@@ -515,13 +549,42 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
             trailing: _setType == SetType.dropSet
                 ? LiftrIcon(LiftrIconName.check, color: colors.primary)
                 : null,
-            onTap: () => Navigator.pop(ctx, SetType.dropSet),
+            onTap: () => Navigator.pop(
+              ctx,
+              (type: SetType.dropSet, isFailure: false),
+            ),
+          ),
+          Divider(height: 1, color: colors.divider),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Falha (F)'),
+            subtitle: const Text('Série levada até a falha concêntrica (RIR 0)'),
+            trailing: _setType == SetType.working && _isFailure
+                ? LiftrIcon(LiftrIconName.check, color: colors.danger)
+                : null,
+            onTap: () => Navigator.pop(
+              ctx,
+              (type: SetType.working, isFailure: true),
+            ),
+          ),
+          Divider(height: 1, color: colors.divider),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Myo-Reps / Rest-Pause (MYO)'),
+            subtitle: const Text('Mini-séries curtas com pausas de 10–20s'),
+            trailing: _setType == SetType.myoRep
+                ? LiftrIcon(LiftrIconName.check, color: colors.primary)
+                : null,
+            onTap: () => Navigator.pop(
+              ctx,
+              (type: SetType.myoRep, isFailure: false),
+            ),
           ),
         ],
       ),
     );
     if (chosen != null && mounted) {
-      _selectSetType(chosen);
+      _selectSetType(chosen.type, isFailure: chosen.isFailure);
     }
   }
 
@@ -684,8 +747,11 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
       await widget.onSave(
         weightKg: _weight,
         repsCompleted: _reps,
-        rirActual: widget.showRir ? _rir : widget.loggedSet?.rirActual,
+        rirActual: _isFailure
+            ? 0
+            : (widget.showRir ? _rir : widget.loggedSet?.rirActual),
         setType: _setType,
+        isFailure: _isFailure && _setType != SetType.warmup,
         dropSets: List<DropSetEntry>.unmodifiable(validDrops),
         existingSetId: widget.loggedSet?.id,
       );
@@ -735,11 +801,22 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         break;
       case SetType.myoRep:
         label = 'MYO';
-        bg = isActive ? colors.textPrimary : colors.surfaceSubtle;
-        fg = isActive ? colors.background : colors.textSecondary;
-        border = isActive ? null : colors.borderSubtle;
+        bg = isActive
+            ? colors.primary
+            : colors.primary.withValues(alpha: isDark ? 0.22 : 0.14);
+        fg = isActive ? colors.onPrimary : colors.primary;
+        border = isActive ? null : colors.primary.withValues(alpha: 0.45);
         break;
       case SetType.working:
+        if (_isFailure) {
+          label = 'F';
+          bg = isActive
+              ? colors.danger
+              : colors.danger.withValues(alpha: isDark ? 0.24 : 0.14);
+          fg = isActive ? colors.background : colors.danger;
+          border = isActive ? null : colors.danger.withValues(alpha: 0.45);
+          break;
+        }
         label = '$_effectiveDisplayNumber';
         if (isActive && !_isCompleted) {
           bg = colors.textPrimary;
@@ -804,7 +881,11 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
           ? 'Série de aquecimento. Toque para alternar tipo'
           : _setType == SetType.dropSet
               ? 'Série drop-set. Toque para alternar tipo'
-              : 'Série $_effectiveDisplayNumber. Toque para alternar aquecimento ou drop-set',
+              : _setType == SetType.myoRep
+                  ? 'Série myo-reps. Toque para alternar tipo'
+                  : _isFailure
+                      ? 'Série até a falha. Toque para alternar tipo'
+                      : 'Série $_effectiveDisplayNumber. Toque para alternar tipo ou segure para mais opções',
       button: true,
       excludeSemantics: true,
       child: Material(
@@ -1383,6 +1464,7 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
         rirText: 'RIR ${_rir ?? widget.defaultRir}',
         showRir: widget.showRir,
         isDone: isDone,
+        isPr: widget.isPr,
         isDropSet: isDropSet,
         dropSets: _dropSets,
         formatWeight: _formatWeight,

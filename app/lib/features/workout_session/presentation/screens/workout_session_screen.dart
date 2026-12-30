@@ -174,6 +174,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     int? durationSeconds,
     int? rirActual,
     int restSeconds = AppConstants.defaultRestSeconds,
+    bool isFailure = false,
     List<DropSetEntry> dropSets = const [],
     String? existingSetId,
     String? exerciseName,
@@ -192,6 +193,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
       durationSeconds: durationSeconds,
       rirActual: rirActual,
       isWarmup: setType == SetType.warmup,
+      isFailure: isFailure,
       dropSets: dropSets,
       existingSetId: existingSetId,
     );
@@ -1206,6 +1208,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                 child: SessionExerciseCard(
                                                   sessionExercise: se,
                                                   fichaColor: fichaColor,
+                                                  prBaseline: ref
+                                                      .watch(
+                                                        sessionPrBaselinesProvider(
+                                                          widget.sessionId,
+                                                        ),
+                                                      )
+                                                      .asData
+                                                      ?.value[se.exerciseId],
                                                   isExpanded:
                                                       _expandedIndex == index,
                                                   exerciseIndex: index,
@@ -1278,6 +1288,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                         rirActual,
                                                         restSeconds = AppConstants
                                                             .defaultRestSeconds,
+                                                        isFailure = false,
                                                         dropSets = const [],
                                                         existingSetId,
                                                       }) {
@@ -1321,6 +1332,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                           rirActual: rirActual,
                                                           restSeconds:
                                                               resolvedRest,
+                                                          isFailure: isFailure,
                                                           dropSets: dropSets,
                                                           existingSetId:
                                                               existingSetId,

@@ -1,6 +1,7 @@
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
+import 'package:personal_fitness_os/features/workout_session/data/models/logged_set_model.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/repositories/session_repository.dart';
 
@@ -21,6 +22,7 @@ class LogSetUseCase {
     int? restSecondsActual,
     ExecutionQuality? executionQuality,
     bool isWarmup = false,
+    bool isFailure = false,
     String? notes,
     List<DropSetEntry> dropSets = const [],
     String? existingSetId,
@@ -46,6 +48,10 @@ class LogSetUseCase {
       );
     }
 
+    final encodedNotes = LoggedSetModel.attachFailureMarkerToNotes(
+      notes?.trim(),
+      isFailure,
+    );
     return _repository.logSet(
       sessionExerciseId: sessionExerciseId.trim(),
       setNumber: setNumber,
@@ -53,12 +59,12 @@ class LogSetUseCase {
       weightKg: weightKg,
       repsCompleted: repsCompleted,
       durationSeconds: durationSeconds,
-      rirActual: rirActual,
+      rirActual: isFailure ? (rirActual ?? 0) : rirActual,
       rpeActual: rpeActual,
       restSecondsActual: restSecondsActual,
       executionQuality: executionQuality,
       isWarmup: isWarmup,
-      notes: notes?.trim(),
+      notes: encodedNotes,
       dropSets: dropSets,
       existingSetId: existingSetId,
     );
