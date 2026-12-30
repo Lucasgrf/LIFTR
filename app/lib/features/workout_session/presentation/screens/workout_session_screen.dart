@@ -37,6 +37,7 @@ import 'package:personal_fitness_os/features/workout_session/domain/entities/log
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/rest_duration_resolver.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/superset_service.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/finish_workout_modal.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/rest_timer_widget.dart';
@@ -63,6 +64,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   KeepAwakeService? _keepAwake;
   final Map<String, Exercise> _swappedExercises = {};
   final Map<String, String> _exerciseNotesOverrides = {};
+  final Map<String, String?> _supersetOverrides = {};
   List<String>? _orderedExerciseIds;
   final Map<String, SessionExerciseGuard> _exerciseGuards = {};
 
@@ -201,7 +203,23 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     result.fold(
       (_) {
         ref.invalidate(liveSessionDetailProvider(widget.sessionId));
-        if (!isCardio && restSeconds > 0) {
+        final effectiveList = session != null
+            ? _effectiveExercises(session)
+            : const <SessionExercise>[];
+        final effectiveIdx = currentExercise != null
+            ? effectiveList.indexWhere((e) => e.id == currentExercise.id)
+            : (exerciseIndex ?? -1);
+        final postSet = (existingSetId == null &&
+                session != null &&
+                effectiveIdx >= 0)
+            ? SupersetService.resolvePostSetAction(
+                exercises: effectiveList,
+                currentIndex: effectiveIdx,
+                loggedSetType: setType,
+              )
+            : (shouldStartRestTimer: true, nextPartnerIndex: null);
+
+        if (!isCardio && restSeconds > 0 && postSet.shouldStartRestTimer) {
           ref
               .read(restTimerNotifierProvider.notifier)
               .start(
@@ -211,30 +229,31 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
               );
         }
 
-        // Auto-advance to the next incomplete exercise when the user finishes
-        // the last target set of the current exercise.
         if (mounted &&
             existingSetId == null &&
             session != null &&
             currentExercise != null &&
-            exerciseIndex != null &&
-            session.exercises.length > 1) {
-          final justCompletedExercise = isCardio
-              ? currentExercise.totalCardioDurationSeconds <= 0 &&
-                  (durationSeconds ?? 0) > 0
-              : setType != SetType.warmup &&
-                  currentExercise.targetSetsCount > 0 &&
-                  currentExercise.completedWorkingSetsCount <
-                      currentExercise.targetSetsCount &&
-                  (currentExercise.completedWorkingSetsCount + 1) >=
-                      currentExercise.targetSetsCount;
-          if (justCompletedExercise) {
-            final nextIdx = _findNextIncompleteExerciseIndex(
-              session.exercises,
-              exerciseIndex,
-            );
-            if (nextIdx != null) {
-              setState(() => _expandedIndex = nextIdx);
+            effectiveList.length > 1) {
+          if (postSet.nextPartnerIndex != null) {
+            setState(() => _expandedIndex = postSet.nextPartnerIndex!);
+          } else {
+            final justCompletedExercise = isCardio
+                ? currentExercise.totalCardioDurationSeconds <= 0 &&
+                    (durationSeconds ?? 0) > 0
+                : setType != SetType.warmup &&
+                    currentExercise.targetSetsCount > 0 &&
+                    currentExercise.completedWorkingSetsCount <
+                        currentExercise.targetSetsCount &&
+                    (currentExercise.completedWorkingSetsCount + 1) >=
+                        currentExercise.targetSetsCount;
+            if (justCompletedExercise) {
+              final nextIdx = _findNextIncompleteExerciseIndex(
+                effectiveList,
+                effectiveIdx >= 0 ? effectiveIdx : (exerciseIndex ?? 0),
+              );
+              if (nextIdx != null) {
+                setState(() => _expandedIndex = nextIdx);
+              }
             }
           }
         }
@@ -376,13 +395,20 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   List<SessionExercise> _effectiveExercises(WorkoutSession session) {
     final base = session.exercises.map((rawSe) {
       final swapped = _swappedExercises[rawSe.id];
-      final resolved = swapped != null
+      var resolved = swapped != null
           ? rawSe.copyWith(
               exerciseId: swapped.id,
               exercise: swapped,
               replacedExerciseId: rawSe.replacedExerciseId ?? rawSe.exerciseId,
             )
           : rawSe;
+      if (_supersetOverrides.containsKey(rawSe.id)) {
+        final nextGroup = _supersetOverrides[rawSe.id];
+        resolved = resolved.copyWith(
+          supersetGroupId: nextGroup,
+          clearSupersetGroup: nextGroup == null || nextGroup.trim().isEmpty,
+        );
+      }
       return resolved;
     }).toList();
 
@@ -586,6 +612,220 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     );
   }
 
+  Color _supersetColorFor(BuildContext context, String groupId) {
+    final colors = context.appColors;
+    const palette = <int>[0xFF1C3FAA, 0xFF9A5B13, 0xFF1B7A58, 0xFF7A2E6F];
+    final code = groupId.toUpperCase().codeUnits.firstOrNull ?? 65;
+    final idx = (code - 65).abs() % palette.length;
+    if (idx == 0) return colors.primary;
+    return Color(palette[idx]);
+  }
+
+  Future<void> _openSupersetSheet(WorkoutSession session) async {
+    final ordered = _effectiveExercises(session);
+    if (ordered.length < 2) return;
+    final existingGroups = ordered
+        .map((e) => e.supersetGroupId)
+        .whereType<String>()
+        .where((g) => g.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final selectedIds = <String>{};
+
+    final action = await showLiftrSheet<({String kind, String? groupId, Set<String> ids})>(
+      context: context,
+      title: 'Bi-sets e superséries',
+      subtitle: 'O descanso dispara só ao concluir o bloco',
+      isScrollable: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final sheetColors = ctx.appColors;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (existingGroups.isNotEmpty) ...[
+                for (final group in existingGroups)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sheetColors.surfaceSubtle,
+                          border: Border(
+                            left: BorderSide(
+                              color: _supersetColorFor(ctx, group),
+                              width: 4,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Bi-set $group (${ordered.where((e) => e.supersetGroupId == group).length} exercícios)',
+                                style: ctx.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(
+                                ctx,
+                                (
+                                  kind: 'unlink',
+                                  groupId: group,
+                                  ids: const <String>{},
+                                ),
+                              ),
+                              child: const Text('Desfazer'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Divider(height: 16, color: sheetColors.divider),
+              ],
+              Text(
+                'Selecione 2 ou mais exercícios para agrupar:',
+                style: ctx.textTheme.bodySmall?.copyWith(
+                  color: sheetColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final se in ordered)
+                if (!se.isCardio)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: selectedIds.contains(se.id),
+                    title: Text(
+                      se.exercise?.name ?? 'Exercício',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: se.supersetGroupId != null
+                        ? Text('Atualmente no Bi-set ${se.supersetGroupId}')
+                        : null,
+                    onChanged: (checked) => setSheetState(() {
+                      if (checked == true) {
+                        selectedIds.add(se.id);
+                      } else {
+                        selectedIds.remove(se.id);
+                      }
+                    }),
+                  ),
+              const SizedBox(height: 12),
+              AppButton.primary(
+                label: selectedIds.length >= 2
+                    ? 'Agrupar ${selectedIds.length} em bi-set'
+                    : 'Selecione pelo menos 2',
+                onPressed: selectedIds.length < 2
+                    ? null
+                    : () => Navigator.pop(
+                          ctx,
+                          (
+                            kind: 'group',
+                            groupId: null,
+                            ids: Set<String>.from(selectedIds),
+                          ),
+                        ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (action == null || !mounted) return;
+    final supersetUseCase = ref.read(updateSessionSupersetUseCaseProvider);
+    final reorderUseCase = ref.read(reorderSessionExercisesUseCaseProvider);
+
+    if (action.kind == 'unlink' && action.groupId != null) {
+      final changes = <String, String?>{
+        for (final se in ordered)
+          if (se.supersetGroupId == action.groupId) se.id: null,
+      };
+      setState(() => _supersetOverrides.addAll(changes));
+      final res = await supersetUseCase.execute(
+        sessionId: session.id,
+        supersetByExerciseId: changes,
+      );
+      if (!mounted) return;
+      res.fold(
+        (_) {
+          ref.invalidate(liveSessionDetailProvider(widget.sessionId));
+          context.showSnackBar('Bi-set ${action.groupId} desfeito.');
+        },
+        (f) => context.showSnackBar(
+          'Erro ao desfazer bi-set: ${f.message}',
+          isError: true,
+        ),
+      );
+      return;
+    }
+
+    if (action.kind == 'group' && action.ids.length >= 2) {
+      final groupId = SupersetService.nextAvailableGroupId(ordered);
+      final changes = <String, String?>{
+        for (final id in action.ids) id: groupId,
+      };
+
+      // Move grouped exercises adjacent right where the first selected sits.
+      final firstSelectedIdx =
+          ordered.indexWhere((e) => action.ids.contains(e.id));
+      final groupedItems =
+          ordered.where((e) => action.ids.contains(e.id)).toList();
+      final before = ordered
+          .take(firstSelectedIdx)
+          .where((e) => !action.ids.contains(e.id))
+          .toList();
+      final after = ordered
+          .skip(firstSelectedIdx)
+          .where((e) => !action.ids.contains(e.id))
+          .toList();
+      final newOrder = [
+        ...before,
+        ...groupedItems,
+        ...after,
+      ].map((e) => e.id).toList();
+
+      setState(() {
+        _supersetOverrides.addAll(changes);
+        _orderedExerciseIds = newOrder;
+        _expandedIndex = before.length;
+      });
+
+      final ssRes = await supersetUseCase.execute(
+        sessionId: session.id,
+        supersetByExerciseId: changes,
+      );
+      await reorderUseCase.execute(
+        sessionId: session.id,
+        orderedSessionExerciseIds: newOrder,
+      );
+      if (!mounted) return;
+      ssRes.fold(
+        (_) {
+          ref.invalidate(liveSessionDetailProvider(widget.sessionId));
+          context.showSnackBar(
+            'Bi-set $groupId criado (${action.ids.length} exercícios).',
+          );
+        },
+        (f) => context.showSnackBar(
+          'Erro ao criar bi-set: ${f.message}',
+          isError: true,
+        ),
+      );
+    }
+  }
+
   Future<void> _openSessionMenu(WorkoutSession session) async {
     final colors = context.appColors;
     final keepAwakeEnabled = ref.read(userSettingsProvider).keepScreenAwake;
@@ -597,6 +837,20 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (session.exercises.length > 1) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: LiftrIcon(
+                LiftrIconName.swap,
+                color: colors.textSecondary,
+              ),
+              title: const Text('Bi-sets / Superséries'),
+              subtitle: const Text('Agrupe exercícios com descanso ao final'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openSupersetSheet(session);
+              },
+            ),
+            Divider(height: 1, color: colors.divider),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: LiftrIcon(
@@ -1208,6 +1462,15 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                 child: SessionExerciseCard(
                                                   sessionExercise: se,
                                                   fichaColor: fichaColor,
+                                                  supersetGroupId:
+                                                      se.supersetGroupId,
+                                                  supersetAccentColor:
+                                                      se.supersetGroupId != null
+                                                          ? _supersetColorFor(
+                                                              context,
+                                                              se.supersetGroupId!,
+                                                            )
+                                                          : null,
                                                   prBaseline: ref
                                                       .watch(
                                                         sessionPrBaselinesProvider(

@@ -1,9 +1,7 @@
 package com.personalfitnessos.personal_fitness_os
 
 import android.Manifest
-import android.app.AlarmManager
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -11,7 +9,6 @@ import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -31,6 +28,8 @@ class MainActivity : FlutterActivity() {
         private const val REQ_POST_NOTIFICATIONS = 4202
     }
 
+    private var restTimerChannel: MethodChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -46,25 +45,44 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REST_TIMER_CHANNEL)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "requestNotificationPermission" -> handleRequestNotificationPermission(result)
-                    "scheduleCompletionAlert" -> handleScheduleCompletionAlert(
-                        delayMs = (call.argument<Number>("delayMs"))?.toLong() ?: 0L,
-                        title = call.argument<String>("title") ?: "Descanso concluído",
-                        body = call.argument<String>("body") ?: "Pronto para a próxima série",
-                        result = result,
-                    )
-                    "cancelCompletionAlert" -> handleCancelCompletionAlert(result)
-                    "playCompletionFeedback" -> handlePlayCompletionFeedback(
-                        soundEnabled = call.argument<Boolean>("soundEnabled") ?: true,
-                        vibrationEnabled = call.argument<Boolean>("vibrationEnabled") ?: true,
-                        result = result,
-                    )
-                    else -> result.notImplemented()
-                }
+        val timerChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REST_TIMER_CHANNEL)
+        restTimerChannel = timerChannel
+        RestTimerAlarmReceiver.onTimerActionListener = { action, endsAtEpochMs ->
+            runOnUiThread {
+                timerChannel.invokeMethod(
+                    "onNativeTimerAction",
+                    mapOf(
+                        "action" to action,
+                        "endsAtEpochMs" to endsAtEpochMs,
+                    ),
+                )
             }
+        }
+        timerChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "requestNotificationPermission" -> handleRequestNotificationPermission(result)
+                "scheduleCompletionAlert" -> handleScheduleCompletionAlert(
+                    delayMs = (call.argument<Number>("delayMs"))?.toLong() ?: 0L,
+                    title = call.argument<String>("title") ?: "Descanso concluído",
+                    body = call.argument<String>("body") ?: "Pronto para a próxima série",
+                    result = result,
+                )
+                "cancelCompletionAlert" -> handleCancelCompletionAlert(result)
+                "startOngoingTimer" -> handleStartOngoingTimer(
+                    endsAtEpochMs = (call.argument<Number>("endsAtEpochMs"))?.toLong() ?: 0L,
+                    exerciseName = call.argument<String>("exerciseName"),
+                    result = result,
+                )
+                "cancelOngoingTimer" -> handleCancelOngoingTimer(result)
+                "getNativeTimerState" -> handleGetNativeTimerState(result)
+                "playCompletionFeedback" -> handlePlayCompletionFeedback(
+                    soundEnabled = call.argument<Boolean>("soundEnabled") ?: true,
+                    vibrationEnabled = call.argument<Boolean>("vibrationEnabled") ?: true,
+                    result = result,
+                )
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KEEP_AWAKE_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -89,6 +107,12 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    override fun onDestroy() {
+        RestTimerAlarmReceiver.onTimerActionListener = null
+        restTimerChannel = null
+        super.onDestroy()
+    }
+
     private fun handleRequestNotificationPermission(result: MethodChannel.Result) {
         try {
             RestTimerAlarmReceiver.ensureNotificationChannel(this)
@@ -108,24 +132,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun buildRestTimerPendingIntent(title: String, body: String): PendingIntent {
-        val intent = Intent(this, RestTimerAlarmReceiver::class.java).apply {
-            putExtra(RestTimerAlarmReceiver.EXTRA_TITLE, title)
-            putExtra(RestTimerAlarmReceiver.EXTRA_BODY, body)
-        }
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        return PendingIntent.getBroadcast(
-            this,
-            RestTimerAlarmReceiver.NOTIFICATION_ID,
-            intent,
-            flags,
-        )
-    }
-
     private fun handleScheduleCompletionAlert(
         delayMs: Long,
         title: String,
@@ -137,42 +143,8 @@ class MainActivity : FlutterActivity() {
             return
         }
         try {
-            RestTimerAlarmReceiver.ensureNotificationChannel(this)
-            val alarmManager = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            if (alarmManager == null) {
-                result.success(false)
-                return
-            }
-            val triggerAt = SystemClock.elapsedRealtime() + delayMs
-            val pendingIntent = buildRestTimerPendingIntent(title, body)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerAt,
-                        pendingIntent,
-                    )
-                } else {
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerAt,
-                        pendingIntent,
-                    )
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerAt,
-                    pendingIntent,
-                )
-            } else {
-                alarmManager.setExact(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerAt,
-                    pendingIntent,
-                )
-            }
-            result.success(true)
+            val scheduled = RestTimerAlarmReceiver.scheduleAlarm(this, delayMs, title, body)
+            result.success(scheduled)
         } catch (e: Exception) {
             result.error("SCHEDULE_ALERT_ERROR", e.message, null)
         }
@@ -180,17 +152,47 @@ class MainActivity : FlutterActivity() {
 
     private fun handleCancelCompletionAlert(result: MethodChannel.Result) {
         try {
-            val alarmManager = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val pendingIntent = buildRestTimerPendingIntent("", "")
-            alarmManager?.cancel(pendingIntent)
-            pendingIntent.cancel()
-
-            val notificationManager =
-                getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            notificationManager?.cancel(RestTimerAlarmReceiver.NOTIFICATION_ID)
+            RestTimerAlarmReceiver.cancelAlarm(this)
             result.success(true)
         } catch (e: Exception) {
             result.error("CANCEL_ALERT_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleStartOngoingTimer(
+        endsAtEpochMs: Long,
+        exerciseName: String?,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            RestTimerAlarmReceiver.showOngoingTimerNotification(this, endsAtEpochMs, exerciseName)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("ONGOING_TIMER_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleCancelOngoingTimer(result: MethodChannel.Result) {
+        try {
+            RestTimerAlarmReceiver.cancelOngoingTimerNotification(this)
+            RestTimerAlarmReceiver.clearTimerState(this)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("CANCEL_ONGOING_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleGetNativeTimerState(result: MethodChannel.Result) {
+        try {
+            val (endsAtEpochMs, skipped) = RestTimerAlarmReceiver.readTimerState(this)
+            result.success(
+                mapOf(
+                    "endsAtEpochMs" to endsAtEpochMs,
+                    "skipped" to skipped,
+                ),
+            )
+        } catch (e: Exception) {
+            result.error("NATIVE_TIMER_STATE_ERROR", e.message, null)
         }
     }
 

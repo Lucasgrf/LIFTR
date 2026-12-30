@@ -68,6 +68,12 @@ abstract class SessionRepository {
     required List<String> orderedSessionExerciseIds,
   });
 
+  /// Persists superset/bi-set group IDs (null removes grouping) via notes markers.
+  Future<Result<void, Failure>> updateSessionExerciseSuperset({
+    required String sessionId,
+    required Map<String, String?> supersetByExerciseId,
+  });
+
   /// Finalizes the workout session, computing duration, exertion, execution score and mood.
   Future<Result<WorkoutSession, Failure>> finishSession({
     required String sessionId,

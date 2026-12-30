@@ -31,6 +31,7 @@ import 'package:personal_fitness_os/features/workout_session/domain/usecases/del
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/finish_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/get_active_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/reorder_session_exercises.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/usecases/update_session_superset.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/get_workout_session_by_id.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/log_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/restore_logged_set.dart';
@@ -247,6 +248,11 @@ final reorderSessionExercisesUseCaseProvider =
   return ReorderSessionExercisesUseCase(ref.watch(sessionRepositoryProvider));
 });
 
+final updateSessionSupersetUseCaseProvider =
+    Provider<UpdateSessionSupersetUseCase>((ref) {
+  return UpdateSessionSupersetUseCase(ref.watch(sessionRepositoryProvider));
+});
+
 final finishWorkoutSessionUseCaseProvider =
     Provider<FinishWorkoutSessionUseCase>((ref) {
   return FinishWorkoutSessionUseCase(ref.watch(sessionRepositoryProvider));
@@ -348,7 +354,52 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
         _alertService = alertService ?? const RestTimerAlertService(),
         _isSoundEnabled = isSoundEnabled ?? _alwaysTrue,
         _isVibrationEnabled = isVibrationEnabled ?? _alwaysTrue,
-        super(const RestTimerState());
+        super(const RestTimerState()) {
+    _alertService.setNativeActionHandler(_handleNativeAction);
+  }
+
+  void _handleNativeAction(String action, DateTime? newEndsAt) {
+    if (action == 'skip') {
+      stop();
+    } else if (action == 'add15' && newEndsAt != null) {
+      applyExternalEndsAt(newEndsAt);
+    }
+  }
+
+  void applyExternalEndsAt(DateTime newEndsAt) {
+    if (!state.isRunning && !state.isPaused) return;
+    final remaining = _remainingFromWallClock(newEndsAt).clamp(1, 600);
+    final nextTotal = math.max(state.totalSeconds, remaining);
+    state = state.copyWith(
+      status: RestTimerStatus.running,
+      remainingSeconds: remaining,
+      totalSeconds: nextTotal,
+      endsAt: newEndsAt,
+    );
+    _startTicker();
+  }
+
+  Future<void> syncWithNativeState() async {
+    if (!state.isRunning) return;
+    final native = await _alertService.getNativeTimerState();
+    if (native == null || !state.isRunning) return;
+    if (native.skipped) {
+      stop();
+      return;
+    }
+    final nativeEndsAt = native.endsAt;
+    if (nativeEndsAt != null &&
+        (state.endsAt == null ||
+            nativeEndsAt.difference(state.endsAt!).inMilliseconds.abs() >
+                1500)) {
+      final remainingMs = nativeEndsAt.difference(_now()).inMilliseconds;
+      if (remainingMs <= 0) {
+        _complete(completedInBackground: remainingMs < -2000);
+      } else {
+        applyExternalEndsAt(nativeEndsAt);
+      }
+    }
+  }
 
   static bool _alwaysTrue() => true;
 
@@ -372,6 +423,13 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
       _permissionRequested = true;
       unawaited(_alertService.requestPermissionIfNeeded());
     }
+    final endsAt = state.endsAt ?? _now().add(Duration(seconds: seconds));
+    unawaited(
+      _alertService.startOngoingTimer(
+        endsAt: endsAt,
+        exerciseName: exerciseName,
+      ),
+    );
     unawaited(
       _alertService.scheduleCompletionAlert(
         delay: Duration(seconds: seconds),
@@ -459,6 +517,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     _timer?.cancel();
     _timer = null;
     _autoDismissTimer?.cancel();
+    unawaited(_alertService.cancelOngoingTimer());
     unawaited(_alertService.cancelCompletionAlert());
     if (!completedInBackground) {
       unawaited(
@@ -481,6 +540,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     if (!state.isRunning) return;
     _timer?.cancel();
     _timer = null;
+    unawaited(_alertService.cancelOngoingTimer());
     unawaited(_alertService.cancelCompletionAlert());
     final snappedRemaining = state.endsAt != null
         ? math.min(state.remainingSeconds, _remainingFromWallClock(state.endsAt!))
@@ -548,6 +608,7 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     _timer = null;
     _autoDismissTimer?.cancel();
     _autoDismissTimer = null;
+    unawaited(_alertService.cancelOngoingTimer());
     unawaited(_alertService.cancelCompletionAlert());
     state = const RestTimerState(status: RestTimerStatus.dismissed);
   }
@@ -557,12 +618,14 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
     _timer = null;
     _autoDismissTimer?.cancel();
     _autoDismissTimer = null;
+    unawaited(_alertService.cancelOngoingTimer());
     unawaited(_alertService.cancelCompletionAlert());
     state = const RestTimerState();
   }
 
   @override
   void dispose() {
+    _alertService.setNativeActionHandler(null);
     _timer?.cancel();
     _autoDismissTimer?.cancel();
     super.dispose();

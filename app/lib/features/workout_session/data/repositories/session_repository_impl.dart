@@ -13,6 +13,7 @@ import 'package:personal_fitness_os/features/workout_session/domain/entities/log
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/repositories/session_repository.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/superset_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -1212,6 +1213,60 @@ class SessionRepositoryImpl implements SessionRepository {
         return Err(NetworkFailure('Sem conexão com a internet.', stack));
       }
       return Err(UnexpectedFailure('Erro ao reordenar exercícios: $e', stack));
+    }
+  }
+
+  @override
+  Future<Result<void, Failure>> updateSessionExerciseSuperset({
+    required String sessionId,
+    required Map<String, String?> supersetByExerciseId,
+  }) async {
+    final local = _localDataSource;
+    final encodedNotesById = <String, String?>{};
+
+    if (local != null) {
+      final cached = local.getSessionById(sessionId);
+      if (cached != null) {
+        final updatedExercises = cached.exercises.map((se) {
+          if (!supersetByExerciseId.containsKey(se.id)) return se;
+          final nextGroup = supersetByExerciseId[se.id];
+          encodedNotesById[se.id] =
+              SupersetService.attachSupersetMarkerToNotes(se.notes, nextGroup);
+          return se.copyWith(
+            supersetGroupId: nextGroup,
+            clearSupersetGroup: nextGroup == null || nextGroup.trim().isEmpty,
+          );
+        }).toList();
+        await local.saveSession(cached.copyWith(exercises: updatedExercises));
+      }
+    }
+
+    if (local != null && await _shouldUseOffline()) {
+      return const Success(null);
+    }
+
+    try {
+      for (final entry in supersetByExerciseId.entries) {
+        final encoded = encodedNotesById.containsKey(entry.key)
+            ? encodedNotesById[entry.key]
+            : SupersetService.attachSupersetMarkerToNotes(null, entry.value);
+        await _remoteDataSource.updateSessionExercise(
+          entry.key,
+          {'notes': encoded},
+        );
+      }
+      return const Success(null);
+    } on PostgrestException catch (e, stack) {
+      return Err(ServerFailure(e.message, stack));
+    } catch (e, stack) {
+      if (local != null && isNetworkError(e)) {
+        _onConnectivityFallback?.call(true);
+        return const Success(null);
+      }
+      if (e is SocketException) {
+        return Err(NetworkFailure('Sem conexão com a internet.', stack));
+      }
+      return Err(UnexpectedFailure('Erro ao atualizar bi-set: $e', stack));
     }
   }
 }

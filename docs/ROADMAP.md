@@ -36,7 +36,7 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
 - **Novos tipos de série no seletor rápido:** expor **Falha (`F`)** e **Myo-Reps / Rest-Pause** (enum `SetType.myoRep` já existente).
 - **Carga unilateral:** indicar se o peso registrado é *"por halter/lado"* ou *"total"*, com cálculo consistente de volume.
 
-### `v1.4.0` — Bi-sets & Descanso na tela de bloqueio
+### `v1.4.0` — Bi-sets & Descanso na tela de bloqueio *(implementado)*
 - **Bi-sets / Superséries agrupados:** agrupar 2+ exercícios com barra lateral colorida; descanso dispara apenas ao concluir o par/bloco.
 - **Notificação interativa do descanso (Android):** cronômetro ativo na tela de bloqueio com botões **`+15s`** e **`Pular`** para controlar sem desbloquear o celular.
 
