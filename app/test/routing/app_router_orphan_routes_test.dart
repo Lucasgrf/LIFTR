@@ -38,6 +38,12 @@ class _FakeAbandonSessionRepository implements SessionRepository {
     required List<String> orderedSessionExerciseIds,
   }) async =>
       const Success(null);
+  @override
+  Future<Result<void, Failure>> updateSessionExerciseSuperset({
+    required String sessionId,
+    required Map<String, String?> supersetByExerciseId,
+  }) async =>
+      const Success(null);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

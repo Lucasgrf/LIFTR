@@ -4,6 +4,7 @@ import 'package:personal_fitness_os/features/training/data/models/set_template_m
 import 'package:personal_fitness_os/features/workout_session/data/models/logged_set_model.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/rest_duration_resolver.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/superset_service.dart';
 
 /// DTO for `workout_session_exercises` table in Supabase.
 class SessionExerciseModel {
@@ -13,6 +14,7 @@ class SessionExerciseModel {
     required this.exerciseId,
     this.sortOrder = 0,
     this.notes,
+    this.supersetGroupId,
     this.replacedExerciseId,
     this.exercise,
     this.sets = const [],
@@ -30,6 +32,7 @@ class SessionExerciseModel {
   final String exerciseId;
   final int sortOrder;
   final String? notes;
+  final String? supersetGroupId;
   final String? replacedExerciseId;
   final ExerciseModel? exercise;
   final List<LoggedSetModel> sets;
@@ -120,12 +123,15 @@ class SessionExerciseModel {
       resolvedPrescribedTypes = const [];
     }
 
+    final parsedNotes =
+        SupersetService.parseSupersetFromNotes(json['notes'] as String?);
     return SessionExerciseModel(
       id: json['id'] as String,
       sessionId: json['session_id'] as String,
       exerciseId: json['exercise_id'] as String,
       sortOrder: json['sort_order'] as int? ?? 0,
-      notes: json['notes'] as String?,
+      notes: parsedNotes.cleanNotes,
+      supersetGroupId: parsedNotes.groupId,
       replacedExerciseId: json['replaced_exercise_id'] as String?,
       exercise: exerciseModel,
       sets: (json['logged_sets'] as List<dynamic>?)
@@ -145,12 +151,14 @@ class SessionExerciseModel {
   }
 
   Map<String, dynamic> toJson() {
+    final encodedNotes =
+        SupersetService.attachSupersetMarkerToNotes(notes, supersetGroupId);
     return {
       'id': id,
       'session_id': sessionId,
       'exercise_id': exerciseId,
       'sort_order': sortOrder,
-      if (notes != null) 'notes': notes,
+      if (encodedNotes != null) 'notes': encodedNotes,
       if (replacedExerciseId != null) 'replaced_exercise_id': replacedExerciseId,
       if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     };
@@ -182,6 +190,7 @@ class SessionExerciseModel {
       exerciseId: exerciseId,
       sortOrder: sortOrder,
       notes: notes,
+      supersetGroupId: supersetGroupId,
       replacedExerciseId: replacedExerciseId,
       exercise: exercise?.toDomain(),
       sets: sortedSets.map((s) => s.toDomain()).toList(),
@@ -202,6 +211,7 @@ class SessionExerciseModel {
       exerciseId: entity.exerciseId,
       sortOrder: entity.sortOrder,
       notes: entity.notes,
+      supersetGroupId: entity.supersetGroupId,
       replacedExerciseId: entity.replacedExerciseId,
       exercise: entity.exercise != null
           ? ExerciseModel.fromDomain(entity.exercise!)
@@ -223,6 +233,8 @@ class SessionExerciseModel {
     String? exerciseId,
     int? sortOrder,
     String? notes,
+    String? supersetGroupId,
+    bool clearSupersetGroup = false,
     String? replacedExerciseId,
     ExerciseModel? exercise,
     List<LoggedSetModel>? sets,
@@ -240,6 +252,8 @@ class SessionExerciseModel {
       exerciseId: exerciseId ?? this.exerciseId,
       sortOrder: sortOrder ?? this.sortOrder,
       notes: notes ?? this.notes,
+      supersetGroupId:
+          clearSupersetGroup ? null : (supersetGroupId ?? this.supersetGroupId),
       replacedExerciseId: replacedExerciseId ?? this.replacedExerciseId,
       exercise: exercise ?? this.exercise,
       sets: sets ?? this.sets,

@@ -68,6 +68,12 @@ class _RecordingFinishSessionRepo implements SessionRepository {
     required List<String> orderedSessionExerciseIds,
   }) async =>
       const Success(null);
+  @override
+  Future<Result<void, Failure>> updateSessionExerciseSuperset({
+    required String sessionId,
+    required Map<String, String?> supersetByExerciseId,
+  }) async =>
+      const Success(null);
 
   @override
   Future<Result<SessionExercise, Failure>> addExerciseToSession({

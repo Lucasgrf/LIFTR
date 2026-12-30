@@ -12,6 +12,7 @@ class SessionExercise {
     required this.exerciseId,
     this.sortOrder = 0,
     this.notes,
+    this.supersetGroupId,
     this.replacedExerciseId,
     this.exercise,
     this.sets = const [],
@@ -29,6 +30,7 @@ class SessionExercise {
   final String exerciseId;
   final int sortOrder;
   final String? notes;
+  final String? supersetGroupId;
   final String? replacedExerciseId;
   final Exercise? exercise;
   final List<LoggedSet> sets;
@@ -97,6 +99,8 @@ class SessionExercise {
     String? exerciseId,
     int? sortOrder,
     String? notes,
+    String? supersetGroupId,
+    bool clearSupersetGroup = false,
     String? replacedExerciseId,
     Exercise? exercise,
     List<LoggedSet>? sets,
@@ -114,6 +118,8 @@ class SessionExercise {
       exerciseId: exerciseId ?? this.exerciseId,
       sortOrder: sortOrder ?? this.sortOrder,
       notes: notes ?? this.notes,
+      supersetGroupId:
+          clearSupersetGroup ? null : (supersetGroupId ?? this.supersetGroupId),
       replacedExerciseId: replacedExerciseId ?? this.replacedExerciseId,
       exercise: exercise ?? this.exercise,
       sets: sets ?? this.sets,
@@ -136,6 +142,7 @@ class SessionExercise {
         other.exerciseId == exerciseId &&
         other.sortOrder == sortOrder &&
         other.notes == notes &&
+        other.supersetGroupId == supersetGroupId &&
         other.replacedExerciseId == replacedExerciseId &&
         other.exercise == exercise &&
         listEquals(other.sets, sets) &&
@@ -154,6 +161,7 @@ class SessionExercise {
         exerciseId,
         sortOrder,
         notes,
+        supersetGroupId,
         replacedExerciseId,
         exercise,
         Object.hashAll(sets),

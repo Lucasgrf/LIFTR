@@ -57,6 +57,8 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
     this.onRegisterExerciseGuard,
     this.fichaColor,
     this.prBaseline,
+    this.supersetGroupId,
+    this.supersetAccentColor,
   });
 
   final SessionExercise sessionExercise;
@@ -90,6 +92,8 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
   final void Function(SessionExerciseGuard? guard)? onRegisterExerciseGuard;
   final Color? fichaColor;
   final ExercisePrBaseline? prBaseline;
+  final String? supersetGroupId;
+  final Color? supersetAccentColor;
 
   @override
   ConsumerState<SessionExerciseCard> createState() =>
@@ -569,9 +573,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 ? '${se.completedWorkingSetsCount}/${se.targetSetsCount} concluídas'
                 : '${se.completedWorkingSetsCount}/${se.targetSetsCount} séries');
 
+      final effectiveSuperset = widget.supersetGroupId ?? se.supersetGroupId;
+      final hasSuperset =
+          effectiveSuperset != null && effectiveSuperset.trim().isNotEmpty;
+      final ssColor = widget.supersetAccentColor ?? colors.primary;
+
       return Semantics(
         button: true,
-        label: '$exerciseName, recolhido, $collapsedSubtitle. Toque para abrir',
+        label: '$exerciseName${hasSuperset ? ', bi-set $effectiveSuperset' : ''}, recolhido, $collapsedSubtitle. Toque para abrir',
         child: Material(
           color: colors.background,
           shape: RoundedRectangleBorder(
@@ -588,7 +597,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
               HapticFeedback.selectionClick();
               widget.onToggleExpand?.call();
             },
-            child: ConstrainedBox(
+            child: Container(
+              decoration: hasSuperset
+                  ? BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: ssColor, width: 4),
+                      ),
+                    )
+                  : null,
               constraints: const BoxConstraints(minHeight: 68),
               child: Padding(
                 padding: EdgeInsets.symmetric(
@@ -647,6 +663,18 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          if (hasSuperset) ...[
+                            Text(
+                              'BI-SET ${effectiveSuperset.toUpperCase()}',
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: ssColor,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 10,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                          ],
                           Text(
                             exerciseName,
                             maxLines: 1,
@@ -790,6 +818,10 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
     final innerHorizontalPadding =
         MediaQuery.sizeOf(context).width < 360 ? 8.0 : 12.0;
     final accentColor = widget.fichaColor ?? colors.primary;
+    final effectiveSuperset = widget.supersetGroupId ?? se.supersetGroupId;
+    final hasSuperset =
+        effectiveSuperset != null && effectiveSuperset.trim().isNotEmpty;
+    final ssColor = widget.supersetAccentColor ?? colors.primary;
 
     void openExercisePreviewSheet() {
       showLiftrSheet<void>(
@@ -843,10 +875,12 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
           border: Border.all(color: colors.borderSubtle),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
           children: [
-            Container(height: 4, color: accentColor),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(height: 4, color: accentColor),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 innerHorizontalPadding,
@@ -888,6 +922,13 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (hasSuperset) ...[
+                            LiftrEyebrow(
+                              'Bi-set ${effectiveSuperset.toUpperCase()}',
+                              color: ssColor,
+                            ),
+                            const SizedBox(height: 2),
+                          ],
                           if (widget.exerciseIndex != null &&
                               widget.totalExercises != null)
                             LiftrEyebrow(
@@ -1887,6 +1928,16 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
               ),
             ),
           ],
+        ),
+        if (hasSuperset)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            child: ColoredBox(color: ssColor),
+          ),
+        ],
         ),
       ),
     );

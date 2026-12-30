@@ -46,7 +46,9 @@ class _RestTimerWidgetState extends ConsumerState<RestTimerWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.read(restTimerNotifierProvider.notifier).syncWithClock();
+      final notifier = ref.read(restTimerNotifierProvider.notifier);
+      notifier.syncWithNativeState();
+      notifier.syncWithClock();
     }
   }
 
