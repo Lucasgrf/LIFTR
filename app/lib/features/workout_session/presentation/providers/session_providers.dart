@@ -28,6 +28,7 @@ import 'package:personal_fitness_os/features/workout_session/domain/usecases/add
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/delete_logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/finish_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/get_active_workout_session.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/usecases/reorder_session_exercises.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/get_workout_session_by_id.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/log_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/restore_logged_set.dart';
@@ -237,6 +238,11 @@ final addExerciseToSessionUseCaseProvider =
 final swapSessionExerciseUseCaseProvider =
     Provider<SwapSessionExerciseUseCase>((ref) {
   return SwapSessionExerciseUseCase(ref.watch(sessionRepositoryProvider));
+});
+
+final reorderSessionExercisesUseCaseProvider =
+    Provider<ReorderSessionExercisesUseCase>((ref) {
+  return ReorderSessionExercisesUseCase(ref.watch(sessionRepositoryProvider));
 });
 
 final finishWorkoutSessionUseCaseProvider =

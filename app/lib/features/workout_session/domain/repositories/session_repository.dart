@@ -62,6 +62,12 @@ abstract class SessionRepository {
     String? replacedExerciseId,
   });
 
+  /// Reorders the exercises within an active workout session.
+  Future<Result<void, Failure>> reorderSessionExercises({
+    required String sessionId,
+    required List<String> orderedSessionExerciseIds,
+  });
+
   /// Finalizes the workout session, computing duration, exertion, execution score and mood.
   Future<Result<WorkoutSession, Failure>> finishSession({
     required String sessionId,

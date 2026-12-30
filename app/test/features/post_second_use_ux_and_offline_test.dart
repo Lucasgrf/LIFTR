@@ -265,6 +265,12 @@ class _MutableSessionRepo implements SessionRepository {
   @override
   Future<Result<void, Failure>> abandonSession(String sessionId) async =>
       const Success(null);
+  @override
+  Future<Result<void, Failure>> reorderSessionExercises({
+    required String sessionId,
+    required List<String> orderedSessionExerciseIds,
+  }) async =>
+      const Success(null);
 
   @override
   Future<Result<SessionExercise, Failure>> addExerciseToSession({

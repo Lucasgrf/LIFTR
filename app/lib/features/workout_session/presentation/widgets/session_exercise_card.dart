@@ -13,6 +13,7 @@ import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
@@ -24,6 +25,7 @@ import 'package:personal_fitness_os/features/settings/presentation/providers/set
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/initial_weight_estimator.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/warmup_generator.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/logged_set_row.dart';
 
 typedef SessionExerciseGuard = ({
@@ -42,6 +44,9 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
     this.isExpanded = true,
     this.onToggleExpand,
     this.onSwapExercise,
+    this.onOpenHistory,
+    this.exerciseNoteOverride,
+    this.onSaveExerciseNote,
     this.exerciseIndex,
     this.totalExercises,
     this.weightIncrement = 2.5,
@@ -70,6 +75,9 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
   final bool isExpanded;
   final VoidCallback? onToggleExpand;
   final VoidCallback? onSwapExercise;
+  final VoidCallback? onOpenHistory;
+  final String? exerciseNoteOverride;
+  final Future<void> Function(String notes)? onSaveExerciseNote;
   final int? exerciseIndex;
   final int? totalExercises;
   final double weightIncrement;
@@ -90,6 +98,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
   final Map<int, ({double weightKg, int reps})> _draftBySetNumber = {};
   int _syncToken = 0;
   bool _isBulkCompleting = false;
+  bool _warmupsGenerated = false;
   int? _manuallyExpandedSetNumber;
   int? _pendingCompletedSetForAutoFocus;
   final Map<int, FocusNode> _rowFocusNodes = {};
@@ -176,6 +185,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
       _minRowCount = 0;
       _syncToken++;
       _isBulkCompleting = false;
+      _warmupsGenerated = false;
       _manuallyExpandedSetNumber = null;
       _pendingCompletedSetForAutoFocus = null;
       return;
@@ -309,6 +319,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
 
     LoggedSet? latestPrev;
     for (final s in widget.sessionExercise.sets) {
+      if (s.isWarmup || s.setType == SetType.warmup) continue;
       if (s.setNumber < setNumber &&
           (latestPrev == null || s.setNumber > latestPrev.setNumber)) {
         latestPrev = s;
@@ -320,6 +331,72 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
         ? latestPrev.repsCompleted
         : widget.sessionExercise.targetRepsMin;
     return (weightKg: prevWeight, reps: prevReps);
+  }
+
+  void _generateWarmupSets(double workingWeight) {
+    final se = widget.sessionExercise;
+    final ramp = generateWarmupRamp(
+      workingWeightKg: workingWeight,
+      weightIncrementKg: widget.weightIncrement,
+    );
+    if (ramp.isEmpty) {
+      if (mounted) {
+        context.showSnackBar(
+          'Defina uma carga de trabalho maior para gerar o aquecimento.',
+        );
+      }
+      return;
+    }
+
+    HapticFeedback.selectionClick();
+    final workingCount = se.targetSetsCount > 0 ? se.targetSetsCount : 3;
+    final targetReps = se.targetRepsMin > 0 ? se.targetRepsMin : 10;
+
+    setState(() {
+      _extraRowTypes.clear();
+      _prefilledBySetNumber.clear();
+      _draftBySetNumber.clear();
+      for (var i = 0; i < ramp.length; i++) {
+        final row = i + 1;
+        _extraRowTypes[row] = SetType.warmup;
+        _prefilledBySetNumber[row] = (
+          weightKg: ramp[i].weightKg,
+          reps: ramp[i].reps,
+        );
+      }
+      for (var j = 0; j < workingCount; j++) {
+        final row = ramp.length + j + 1;
+        _extraRowTypes[row] = SetType.working;
+        _prefilledBySetNumber[row] = (
+          weightKg: workingWeight,
+          reps: targetReps,
+        );
+      }
+      _minRowCount = ramp.length + workingCount;
+      _warmupsGenerated = true;
+      _manuallyExpandedSetNumber = 1;
+      _syncToken++;
+    });
+
+    if (mounted) {
+      final preview = ramp
+          .map((s) => '${_formatWeight(s.weightKg)}\u00A0kg×${s.reps}')
+          .join(', ');
+      context.showSnackBar('Aquecimento gerado: $preview');
+    }
+  }
+
+  Future<void> _openNoteEditorSheet(String currentNote) async {
+    final onSave = widget.onSaveExerciseNote;
+    if (onSave == null) return;
+    final result = await showLiftrSheet<String>(
+      context: context,
+      title: 'Nota e regulagem',
+      subtitle: widget.sessionExercise.exercise?.name,
+      builder: (_) => _ExerciseNoteEditorBody(initialNote: currentNote),
+    );
+    if (result == null || !mounted) return;
+    await onSave(result);
   }
 
   void _applyToRemainingSets(int fromSetNumber, double weightKg, int reps) {
@@ -1065,6 +1142,118 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                 fontFeatures: AppTypography.tabularFeatures,
               ),
             ),
+            () {
+              final effectiveNote = (widget.exerciseNoteOverride ??
+                      se.exercise?.personalNotes ??
+                      '')
+                  .trim();
+              final canGenerateAq = !isTimed &&
+                  se.sets.isEmpty &&
+                  !_warmupsGenerated &&
+                  defaultWeight > 0;
+              final hasQuickActions = widget.onOpenHistory != null ||
+                  widget.onSaveExerciseNote != null ||
+                  canGenerateAq;
+              if (effectiveNote.isEmpty && !hasQuickActions) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (effectiveNote.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Semantics(
+                      button: widget.onSaveExerciseNote != null,
+                      label: 'Nota do exercício: $effectiveNote',
+                      child: Material(
+                        color: colors.background,
+                        borderRadius: BorderRadius.circular(radius.small),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: widget.onSaveExerciseNote != null
+                              ? () => _openNoteEditorSheet(effectiveNote)
+                              : null,
+                          child: Container(
+                            width: double.infinity,
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(radius.small),
+                              border: Border.all(color: colors.borderSubtle),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 3,
+                                  height: 22,
+                                  decoration: BoxDecoration(
+                                    color: colors.primary,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    effectiveNote,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: colors.textPrimary,
+                                        ),
+                                  ),
+                                ),
+                                if (widget.onSaveExerciseNote != null) ...[
+                                  const SizedBox(width: 6),
+                                  LiftrIcon(
+                                    LiftrIconName.edit,
+                                    size: 16,
+                                    color: colors.textTertiary,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (hasQuickActions) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (widget.onOpenHistory != null)
+                          _CardQuickChip(
+                            label: 'Histórico',
+                            icon: Icons.history_rounded,
+                            onTap: widget.onOpenHistory!,
+                          ),
+                        if (widget.onSaveExerciseNote != null)
+                          _CardQuickChip(
+                            label:
+                                effectiveNote.isEmpty ? 'Nota' : 'Editar nota',
+                            icon: Icons.sticky_note_2_outlined,
+                            onTap: () => _openNoteEditorSheet(effectiveNote),
+                          ),
+                        if (canGenerateAq)
+                          _CardQuickChip(
+                            label: 'Gerar AQ',
+                            icon: Icons.local_fire_department_outlined,
+                            onTap: () => _generateWarmupSets(defaultWeight),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              );
+            }(),
             if (!isTimed &&
                 [
                   for (var n = 1; n <= _totalRowsCount; n++)
@@ -1571,5 +1760,136 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
   String _formatWeight(double w) {
     if (w == w.toInt()) return w.toInt().toString();
     return w.toStringAsFixed(1).replaceAll('.', ',');
+  }
+}
+
+class _ExerciseNoteEditorBody extends StatefulWidget {
+  const _ExerciseNoteEditorBody({required this.initialNote});
+
+  final String initialNote;
+
+  @override
+  State<_ExerciseNoteEditorBody> createState() =>
+      _ExerciseNoteEditorBodyState();
+}
+
+class _ExerciseNoteEditorBodyState extends State<_ExerciseNoteEditorBody> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialNote);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppInput(
+          label: 'Anotação fixa do exercício',
+          hint: 'Ex: Banco furo 4, polia altura 12, pegada neutra...',
+          controller: _controller,
+          maxLines: 3,
+          autofocus: true,
+          keyboardType: TextInputType.multiline,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            if (widget.initialNote.isNotEmpty) ...[
+              Expanded(
+                child: AppButton.secondary(
+                  label: 'Limpar',
+                  onPressed: () => Navigator.pop(context, ''),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: AppButton.primary(
+                label: 'Salvar',
+                onPressed: () => Navigator.pop(context, _controller.text.trim()),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _CardQuickChip extends StatelessWidget {
+  const _CardQuickChip({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = context.appRadius;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1,
+              child: Ink(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.appSpacing.space12,
+                  vertical: context.appSpacing.space8,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  borderRadius: BorderRadius.circular(radius.full),
+                  border: Border.all(color: colors.borderSubtle),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 15, color: colors.textSecondary),
+                    AppSpacing.horizontalGap4,
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textTheme.labelSmall?.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
