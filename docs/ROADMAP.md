@@ -53,7 +53,7 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
 - **Sugestão de Deload:** recomendar redução controlada de carga/volume (ex.: 10–15% por 1 semana), variação do exercício ou ajuste da faixa de reps.
 - **Medidas corporais:** registro e histórico de cintura, braço, peito e coxa integrados à aba de peso/progresso (`features/body`).
 
-### `v1.7.0` — LIFTR Recap (Anual & Mensal)
+### `v1.7.0` — LIFTR Recap (Anual & Mensal) *(implementado)*
 - **Recap interativo estilo Stories** (toque para avançar) no formato **9:16**, reaproveitando a identidade visual de ficha/carimbo `FEITO` do LIFTR.
 - **Conteúdo do Recap:**
   - Total de treinos, horas treinadas e maior sequência (*streak*).
