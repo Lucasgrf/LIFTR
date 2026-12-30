@@ -11,6 +11,7 @@ import 'package:personal_fitness_os/features/exercise_library/presentation/scree
 import 'package:personal_fitness_os/features/exercise_library/presentation/screens/exercise_detail_screen.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/screens/exercise_list_screen.dart';
 import 'package:personal_fitness_os/features/history/presentation/screens/history_screen.dart';
+import 'package:personal_fitness_os/features/history/presentation/screens/liftr_recap_screen.dart';
 import 'package:personal_fitness_os/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:personal_fitness_os/features/profile/presentation/screens/profile_screen.dart';
 import 'package:personal_fitness_os/features/settings/presentation/screens/settings_screen.dart';
@@ -272,6 +273,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/weekly-comparison',
         builder: (context, state) => const WeeklyComparisonScreen(),
+      ),
+      GoRoute(
+        path: '/recap',
+        builder: (context, state) => const LiftrRecapScreen(),
       ),
       GoRoute(
         path: '/exercises',

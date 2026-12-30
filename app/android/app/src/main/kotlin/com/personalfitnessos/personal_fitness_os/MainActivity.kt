@@ -2,6 +2,7 @@ package com.personalfitnessos.personal_fitness_os
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -25,6 +26,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "com.personalfitnessos.liftr/app_updater"
         private const val REST_TIMER_CHANNEL = "com.personalfitnessos.liftr/rest_timer_alert"
         private const val KEEP_AWAKE_CHANNEL = "com.personalfitnessos.liftr/device_keep_awake"
+        private const val SHARE_CHANNEL = "com.personalfitnessos.liftr/share"
         private const val REQ_POST_NOTIFICATIONS = 4202
     }
 
@@ -102,6 +104,18 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "shareImage" -> handleShareImage(
+                        filePath = call.argument<String>("filePath"),
+                        text = call.argument<String>("text"),
+                        result = result,
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -327,6 +341,46 @@ class MainActivity : FlutterActivity() {
             result.success(true)
         } catch (e: Exception) {
             result.error("INSTALL_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleShareImage(
+        filePath: String?,
+        text: String?,
+        result: MethodChannel.Result,
+    ) {
+        if (filePath.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "Missing filePath", null)
+            return
+        }
+        try {
+            val recapsDir = File(cacheDir, "recaps").canonicalFile
+            val imageFile = File(filePath).canonicalFile
+            if (!imageFile.exists() || !imageFile.path.startsWith(recapsDir.path + File.separator)) {
+                result.error("INVALID_FILE", "Recap image not found in cache directory", null)
+                return
+            }
+            val contentUri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                imageFile,
+            )
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, contentUri)
+                clipData = ClipData.newUri(contentResolver, "LIFTR Recap", contentUri)
+                if (!text.isNullOrBlank()) {
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Compartilhar LIFTR Recap").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(chooser)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("SHARE_ERROR", e.message, null)
         }
     }
 }

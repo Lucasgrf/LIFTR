@@ -429,6 +429,16 @@ class MuscleVolumeHeatmapService {
         break;
     }
 
+    return computeForSessions(sessions: selected, period: period);
+  }
+
+  /// Computes a [MuscleHeatmapReport] directly over an already-filtered list of
+  /// [sessions] (used by `LiftrRecapService` for full year/month aggregates).
+  static MuscleHeatmapReport computeForSessions({
+    required List<WorkoutSession> sessions,
+    required HeatmapPeriod period,
+  }) {
+    final selected = sessions;
     final setsByMuscle = <AnatomicalMuscle, double>{
       for (final m in AnatomicalMuscle.values) m: 0.0,
     };

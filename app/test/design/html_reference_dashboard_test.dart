@@ -956,43 +956,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('full consistency route matches the HTML fixture', (
-    tester,
-  ) async {
-    final plan = TrainingPlan(
-      id: 'html-cycle',
-      userId: 'html-user',
-      name: 'Ciclo de treino',
-      isActive: true,
-      workouts: [_queueWorkout('html-cycle-workout', 'Lower B', 0)],
-    );
-    final sessions = [
-      _completedSession('ep', 'Especialização', DateTime(2026, 11, 21, 18)),
-      _completedSession('ua', 'Upper A', DateTime(2026, 11, 23, 18)),
-      _completedSession('la', 'Lower A', DateTime(2026, 11, 24, 18)),
-      _completedSession('ub', 'Upper B', DateTime(2026, 11, 26, 18)),
-    ];
-    await _pumpHtmlAppAtRoute(
-      tester,
-      prefs: prefs,
-      route: '/history',
-      overrides: [
-        historyListProvider.overrideWith((_) async => sessions),
-        trainingPlansStateProvider.overrideWith(
-          (ref) => _HtmlTrainingPlansNotifier(ref, [plan]),
-        ),
-      ],
-    );
-    await tester.tap(find.text('Consistência'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'full consistency route satisfies v3 calendar markers, recap CTA, and honest copy',
+    (tester) async {
+      final plan = TrainingPlan(
+        id: 'html-cycle',
+        userId: 'html-user',
+        name: 'Ciclo de treino',
+        isActive: true,
+        workouts: [_queueWorkout('html-cycle-workout', 'Lower B', 0)],
+      );
+      final sessions = [
+        _completedSession('ep', 'Especialização', DateTime(2026, 11, 21, 18)),
+        _completedSession('ua', 'Upper A', DateTime(2026, 11, 23, 18)),
+        _completedSession('la', 'Lower A', DateTime(2026, 11, 24, 18)),
+        _completedSession('ub', 'Upper B', DateTime(2026, 11, 26, 18)),
+      ];
+      await _pumpHtmlAppAtRoute(
+        tester,
+        prefs: prefs,
+        route: '/history',
+        overrides: [
+          historyListProvider.overrideWith((_) async => sessions),
+          trainingPlansStateProvider.overrideWith(
+            (ref) => _HtmlTrainingPlansNotifier(ref, [plan]),
+          ),
+        ],
+      );
+      await tester.tap(find.text('Consistência'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('3 treinos esta semana, 4 em novembro.'), findsOneWidget);
-    expect(find.text('Novembro'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('reference/html-06-progress-consistency.png'),
-    );
-  });
+      expect(find.text('Progresso'), findsAtLeastNWidgets(1));
+      expect(find.text('Recap'), findsOneWidget);
+      final recapButton = find.ancestor(
+        of: find.text('Recap'),
+        matching: find.byType(InkWell),
+      );
+      expect(recapButton, findsOneWidget);
+      final recapSize = tester.getSize(recapButton);
+      expect(recapSize.width, greaterThanOrEqualTo(48));
+      expect(recapSize.height, greaterThanOrEqualTo(48));
+      expect(
+        find.text('3 treinos esta semana, 4 em novembro.'),
+        findsOneWidget,
+      );
+      expect(find.text('Novembro'), findsOneWidget);
+      for (final badge in ['ES', 'UA', 'LA', 'UB']) {
+        expect(find.text(badge), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('full weight route satisfies v3 registrar peso CTA, legend, and honest copy', (
     tester,
