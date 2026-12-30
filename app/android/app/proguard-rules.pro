@@ -32,3 +32,8 @@
 -dontwarn kotlin.**
 -keepclassmembers class kotlin.Metadata { *; }
 -keep class kotlin.coroutines.** { *; }
+
+# Flutter engine optional Play Core deferred components (unused in direct APK)
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**
