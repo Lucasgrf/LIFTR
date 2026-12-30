@@ -32,6 +32,12 @@ class _FakeAbandonSessionRepository implements SessionRepository {
     _onAbandon(sessionId);
     return const Success(null);
   }
+  @override
+  Future<Result<void, Failure>> reorderSessionExercises({
+    required String sessionId,
+    required List<String> orderedSessionExerciseIds,
+  }) async =>
+      const Success(null);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
