@@ -1479,6 +1479,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                       )
                                                       .asData
                                                       ?.value[se.exerciseId],
+                                                  plateauInsight: ref
+                                                      .watch(
+                                                        sessionPlateauInsightsProvider(
+                                                          widget.sessionId,
+                                                        ),
+                                                      )
+                                                      .asData
+                                                      ?.value[se.exerciseId],
                                                   isExpanded:
                                                       _expandedIndex == index,
                                                   exerciseIndex: index,
