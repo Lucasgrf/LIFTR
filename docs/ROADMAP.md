@@ -48,7 +48,7 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
   - **Mês (30 dias):** visão geral de equilíbrio (empurrar vs. puxar, superior vs. inferior).
 - **Toque no músculo:** exibe exercícios e séries que somaram volume naquela região.
 
-### `v1.6.0` — Inteligência de Platô, Deload & Medidas Corporais
+### `v1.6.0` — Inteligência de Platô, Deload & Medidas Corporais *(implementado)*
 - **Detector de platô:** sinalizar exercícios estagnados (3+ sessões sem evolução de carga/reps ou queda de performance com esforço elevado).
 - **Sugestão de Deload:** recomendar redução controlada de carga/volume (ex.: 10–15% por 1 semana), variação do exercício ou ajuste da faixa de reps.
 - **Medidas corporais:** registro e histórico de cintura, braço, peito e coxa integrados à aba de peso/progresso (`features/body`).

@@ -6,15 +6,19 @@ import 'package:go_router/go_router.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
+import 'package:personal_fitness_os/core/theme/app_radius.dart';
 import 'package:personal_fitness_os/core/theme/app_typography.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_blank_fiche.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/exercise_history_modal.dart';
+import 'package:personal_fitness_os/features/progression/domain/services/plateau_deload_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
@@ -136,7 +140,7 @@ List<AggregatedExerciseProgress> aggregateExerciseProgress(
       );
       if (topWeight > previousWeight || totalReps > previousReps) {
         status = ExerciseProgressStatus.rising;
-      } else if (stalledSessions >= 4) {
+      } else if (stalledSessions >= 3) {
         status = ExerciseProgressStatus.stalled;
       }
     }
@@ -234,9 +238,17 @@ class _ProgressExercisesViewState extends ConsumerState<ProgressExercisesView> {
           _ => items,
         };
 
+        final sessionsList =
+            ref.watch(historyListProvider).asData?.value ?? const [];
+        final deloadSummary = PlateauDeloadService.analyze(sessionsList);
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (deloadSummary.plateauedExercises.isNotEmpty) ...[
+              _PlateauDeloadBannerCard(summary: deloadSummary),
+              const SizedBox(height: 14),
+            ],
             Text(
               'Cada rampa são as repetições subindo. Cada degrau é a carga subindo.',
               style: context.textTheme.bodyMedium?.copyWith(
@@ -284,6 +296,126 @@ class _ProgressExercisesViewState extends ConsumerState<ProgressExercisesView> {
                   Divider(height: 1, thickness: 1, color: colors.divider),
                 _ProgressExerciseRow(item: filtered[index]),
               ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PlateauDeloadBannerCard extends StatelessWidget {
+  const _PlateauDeloadBannerCard({required this.summary});
+
+  final DeloadSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = context.appRadius;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(radius.medium),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.trending_flat_rounded,
+                size: 18,
+                color: colors.danger,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: LiftrEyebrow(
+                  summary.shouldSuggestDeloadWeek
+                      ? 'Sugestão de deload'
+                      : 'Platô detectado',
+                  color: colors.danger,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            summary.headline,
+            style: context.textTheme.titleMedium?.copyWith(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            summary.guidance,
+            style: context.textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          AppButton.secondary(
+            label: 'Ver plano de deload',
+            onPressed: () => _openDeloadPlanSheet(context, summary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openDeloadPlanSheet(BuildContext context, DeloadSummary summary) {
+    showLiftrSheet<void>(
+      context: context,
+      title: 'Plano de deload',
+      subtitle: summary.shouldSuggestDeloadWeek
+          ? 'Semana leve recomendada para recuperar performance'
+          : 'Ajustes pontuais para sair da estagnação',
+      isScrollable: true,
+      builder: (ctx) {
+        final colors = ctx.appColors;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < summary.plateauedExercises.length; i++) ...[
+              if (i > 0) Divider(height: 20, color: colors.divider),
+              () {
+                final item = summary.plateauedExercises[i];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.exerciseName,
+                      style: ctx.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.reason,
+                      style: ctx.textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final tip in item.tips)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '• ${tip.title}: ${tip.subtitle}',
+                          style: ctx.textTheme.bodySmall?.copyWith(
+                            color: colors.textPrimary,
+                            fontFeatures: AppTypography.tabularFeatures,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              }(),
+            ],
           ],
         );
       },

@@ -20,6 +20,7 @@ import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_card.dart';
 import 'package:personal_fitness_os/features/exercise_library/presentation/widgets/exercise_movement_preview.dart';
 import 'package:personal_fitness_os/features/progression/domain/entities/progression_recommendation.dart';
+import 'package:personal_fitness_os/features/progression/domain/services/plateau_deload_service.dart';
 import 'package:personal_fitness_os/features/progression/presentation/providers/progression_providers.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
@@ -57,6 +58,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
     this.onRegisterExerciseGuard,
     this.fichaColor,
     this.prBaseline,
+    this.plateauInsight,
     this.supersetGroupId,
     this.supersetAccentColor,
   });
@@ -92,6 +94,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
   final void Function(SessionExerciseGuard? guard)? onRegisterExerciseGuard;
   final Color? fichaColor;
   final ExercisePrBaseline? prBaseline;
+  final ExercisePlateauInsight? plateauInsight;
   final String? supersetGroupId;
   final Color? supersetAccentColor;
 
@@ -1168,6 +1171,8 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                   ],
                 ),
               ),
+            ] else if (!isTimed && widget.plateauInsight != null) ...[
+              _SessionPlateauBanner(insight: widget.plateauInsight!),
             ],
             Text(
               isCardio
@@ -2009,6 +2014,115 @@ class _ExerciseNoteEditorBodyState extends State<_ExerciseNoteEditorBody> {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _SessionPlateauBanner extends StatelessWidget {
+  const _SessionPlateauBanner({required this.insight});
+
+  final ExercisePlateauInsight insight;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = context.appRadius;
+    final deloadText = insight.suggestedDeloadWeightKg > 0
+        ? 'Deload sugerido: ${PlateauDeloadService.formatKg(insight.suggestedDeloadWeightKg)} kg (−12%)'
+        : 'Considere semana de deload (−12%)';
+
+    return Semantics(
+      button: true,
+      label: 'Platô detectado em ${insight.exerciseName}. Toque para ver opções de deload',
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: colors.background,
+          borderRadius: BorderRadius.circular(radius.small),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showLiftrSheet<void>(
+              context: context,
+              title: 'Sugestão de deload',
+              subtitle: insight.exerciseName,
+              builder: (ctx) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    insight.reason,
+                    style: ctx.textTheme.bodyMedium?.copyWith(
+                      color: ctx.appColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final tip in insight.tips)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tip.title,
+                            style: ctx.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tip.subtitle,
+                            style: ctx.textTheme.bodySmall?.copyWith(
+                              color: ctx.appColors.textSecondary,
+                              fontFeatures: AppTypography.tabularFeatures,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius.small),
+                border: Border.all(
+                  color: colors.danger.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.trending_flat_rounded,
+                    size: 18,
+                    color: colors.danger,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Platô detectado · $deloadText',
+                      style: context.textTheme.labelSmall?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTypography.tabularFeatures,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Opções',
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.danger,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -15,6 +15,7 @@ import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
 import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
+import 'package:personal_fitness_os/features/body/presentation/widgets/body_measurements_section.dart';
 import 'package:personal_fitness_os/features/profile/presentation/screens/profile_screen.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 
@@ -116,6 +117,8 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
                   forceRecordWeight: true,
                 ),
               ),
+              const SizedBox(height: 20),
+              const BodyMeasurementsSection(),
             ],
           );
         }
@@ -322,6 +325,8 @@ class _ProgressWeightViewState extends ConsumerState<ProgressWeightView> {
                 forceRecordWeight: true,
               ),
             ),
+            const SizedBox(height: 20),
+            const BodyMeasurementsSection(),
           ],
         );
       },

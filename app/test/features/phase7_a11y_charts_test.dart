@@ -482,7 +482,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(AppButton), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Registrar peso'), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, 'Registrar medidas'),
+        findsOneWidget,
+      );
       expect(find.text('Nenhuma pesagem registrada'), findsOneWidget);
       expect(find.text('Registrar peso'), findsOneWidget);
       expect(find.byIcon(Icons.monitor_weight_outlined), findsNothing);

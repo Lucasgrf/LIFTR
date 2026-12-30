@@ -11,6 +11,7 @@ import 'package:personal_fitness_os/features/body/data/repositories/weight_repos
 import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/progression/domain/services/plateau_deload_service.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_local_datasource.dart';
@@ -748,6 +749,42 @@ final sessionPrBaselinesProvider = FutureProvider.autoDispose
       sessions,
       excludeSessionId: currentSessionId,
       perSideExerciseIds: perSideIds,
+    );
+  },
+);
+
+/// Detects plateaued exercises (3+ stalled sessions or high-effort performance
+/// drop) prior to [currentSessionId] for non-intrusive deload guidance.
+final sessionPlateauInsightsProvider = FutureProvider.autoDispose
+    .family<Map<String, ExercisePlateauInsight>, String>(
+  (ref, currentSessionId) async {
+    final sessions = <WorkoutSession>[];
+
+    try {
+      final historyRepo = ref.watch(historyRepositoryProvider);
+      final result = await historyRepo.getCompletedSessions(limit: 50);
+      result.fold(sessions.addAll, (_) {});
+    } catch (_) {}
+
+    try {
+      final local = ref.watch(sessionLocalDataSourceProvider);
+      if (local != null) {
+        final cached = local
+            .getAllCachedSessions()
+            .where((s) => s.status == 'completed')
+            .map((m) => m.toDomain());
+        final seenIds = sessions.map((s) => s.id).toSet();
+        for (final s in cached) {
+          if (seenIds.add(s.id)) {
+            sessions.add(s);
+          }
+        }
+      }
+    } catch (_) {}
+
+    return PlateauDeloadService.analyzeByExerciseId(
+      sessions,
+      excludeSessionId: currentSessionId,
     );
   },
 );
