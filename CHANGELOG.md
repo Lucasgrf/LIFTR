@@ -8,7 +8,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [`1.8.0`] — 2026-12-30
 
-Release: `v1.8.0-build.130` · PRs: [#64](https://github.com/Lucasgrf/LIFTR/pull/64) (CI/Backend), [#65](https://github.com/Lucasgrf/LIFTR/pull/65) (App)
+Release: [`v1.8.0-build.132`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.8.0-build.132) · PRs: [#64](https://github.com/Lucasgrf/LIFTR/pull/64) (CI/Backend), [#65](https://github.com/Lucasgrf/LIFTR/pull/65) (App), [#66](https://github.com/Lucasgrf/LIFTR/pull/66) (R8 Play Core)
 
 ### Adicionado
 - **Observabilidade & Diagnóstico local zero-cost (`DiagnosticLogBuffer`):** ring buffer em memória (200 eventos) com redação automática de tokens, JWTs, e-mails e query params secretos; hooks globais `runZonedGuarded`, `FlutterError.onError`, `PlatformDispatcher.instance.onError` e `ErrorWidget.builder` em PT-BR no `main.dart`.
