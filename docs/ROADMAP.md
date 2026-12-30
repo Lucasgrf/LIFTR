@@ -19,14 +19,16 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
 
 ---
 
-## Próximas Versões (`1.x` — Evolução Incremental)
+### `v1.2.0` — Fluxo rápido na academia *(implementado)*
+- **Nota fixa / regulagem de máquina no card da sessão:** exibição e edição offline-first de `personalNotes` (ex.: *"banco no furo 4"*, *"polia na altura 12"*) diretamente no `SessionExerciseCard` via `UpdateExerciseNotesUseCase` + cache local.
+- **Atalho de histórico do exercício na sessão:** chip `Histórico` no cabeçalho/ações rápidas do exercício ativo abrindo o `ExerciseHistoryModal` já existente.
+- **Gerador automático de séries de aquecimento (`AQ`):** chip `Gerar AQ` em 1 toque criando a rampa progressiva (`50% × 8`, `75% × 4`, `90% × 2` conforme a carga) sem contar como série `1` e corrigindo o bug onde o peso de um `AQ` sobrescrevia o padrão da série válida `1`.
+- **"Atualizar ficha com as mudanças de hoje?":** toggle opt-in no `FinishWorkoutModal` (exibido apenas quando há trocas, adições, mudanças de séries ou reordenação) sincronizando de volta para a ficha fixa.
+- **Reordenar exercícios no meio da sessão:** opção `Reordenar exercícios` no menu `⋯` com drag-and-drop e botões acessíveis `Subir`/`Descer` (`>= 48dp`).
 
-### `v1.2.0` — Fluxo rápido na academia *(Quick Wins)*
-- **Nota fixa / regulagem de máquina no card da sessão:** exibir e editar `personalNotes` (ex.: *"banco no furo 4"*, *"polia na altura 12"*) diretamente no `SessionExerciseCard`, aproveitando o caso de uso `UpdateExerciseNotesUseCase` já existente.
-- **Atalho de histórico do exercício na sessão:** botão no cabeçalho do exercício ativo para abrir o `ExerciseHistoryModal` já existente.
-- **Gerador automático de séries de aquecimento (`AQ`):** ação em 1 toque que cria a rampa (ex.: `50% × 8`, `75% × 4`, `90% × 2`) baseada na carga-alvo do dia, marcadas como `AQ` (sem contar como série `1`).
-- **"Atualizar a ficha com as mudanças de hoje?":** ao finalizar o treino (`FinishWorkoutModal`), perguntar se trocas, adições de exercício ou novas séries devem ser persistidas na ficha fixa.
-- **Reordenar exercícios no meio da sessão:** arrastar exercícios para cima/baixo quando um aparelho estiver ocupado.
+---
+
+## Próximas Versões (`1.x` — Evolução Incremental)
 
 ### `v1.3.0` — Recordes (PRs) & Tipos avançados de série
 - **Detecção de PR ao vivo:** identificar recorde de carga máxima, `1RM` estimado (aproveitando `bestEstimated1Rm`) e volume da série; exibir meta contextual (*"faça X reps para novo PR"*).

@@ -17,11 +17,13 @@ import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet_header.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/training/domain/entities/workout.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/session_performance_calculator.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/workout_template_sync_service.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/workout_mood_icon.dart';
 
@@ -47,6 +49,32 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
   Mood _mood = Mood.good;
   final TextEditingController _notesController = TextEditingController();
   bool _isLoading = false;
+  bool _syncToTemplate = false;
+
+  Workout? _resolveSourceWorkout() {
+    final workoutId = widget.session.workoutId;
+    if (workoutId == null || workoutId.isEmpty) return null;
+    try {
+      final activePlan =
+          ref.watch(dashboardDataProvider).asData?.value.activePlan ??
+          (SupabaseConfig.isConfigured
+              ? ref.watch(activeTrainingPlanProvider)
+              : null);
+      if (activePlan == null) return null;
+      for (final w in activePlan.workouts) {
+        if (w.id == workoutId) return w;
+      }
+      final cachedPlans = ref.watch(trainingPlansStateProvider).asData?.value;
+      if (cachedPlans != null) {
+        for (final plan in cachedPlans) {
+          for (final w in plan.workouts) {
+            if (w.id == workoutId) return w;
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 
   @override
   void dispose() {
@@ -54,7 +82,11 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
     super.dispose();
   }
 
-  Future<void> _submit(SessionPerformanceSummary perf) async {
+  Future<void> _submit(
+    SessionPerformanceSummary perf, {
+    Workout? sourceWorkout,
+    WorkoutTemplateDiff? templateDiff,
+  }) async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
 
@@ -75,8 +107,8 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    result.fold(
-      (_) {
+    await result.fold(
+      (_) async {
         try {
           final activePlan =
               ref.read(dashboardDataProvider).asData?.value.activePlan ??
@@ -94,6 +126,31 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
                 );
           }
         } catch (_) {}
+        if (_syncToTemplate &&
+            sourceWorkout != null &&
+            (templateDiff?.hasChanges ?? false)) {
+          try {
+            final trainingRepo = ref.read(trainingRepositoryProvider);
+            final ok = await const WorkoutTemplateSyncService().applyChanges(
+              trainingRepository: trainingRepo,
+              sourceWorkout: sourceWorkout,
+              session: widget.session,
+            );
+            if (!ok && mounted) {
+              context.showSnackBar(
+                'Treino salvo, mas algumas mudanças não foram aplicadas à ficha.',
+              );
+            }
+            ref.invalidate(trainingPlansStateProvider);
+          } catch (e) {
+            if (mounted) {
+              context.showSnackBar(
+                'Treino salvo, mas não foi possível atualizar a ficha.',
+              );
+            }
+            debugPrint('FinishWorkoutModal template sync failed: $e');
+          }
+        }
         ref.invalidate(liveSessionDetailProvider(widget.session.id));
         ref.invalidate(dashboardDataProvider);
         ref.invalidate(historyListProvider);
@@ -109,10 +166,11 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
             );
           } catch (_) {}
         }
+        if (!mounted) return;
         Navigator.of(context).pop();
         widget.onFinished();
       },
-      (failure) {
+      (failure) async {
         context.showSnackBar(
           'Erro ao finalizar treino: ${failure.message}',
           isError: true,
@@ -186,6 +244,13 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
       widget.session,
       previousMaxWeightByExerciseId: prevWeights,
     );
+    final sourceWorkout = _resolveSourceWorkout();
+    final templateDiff = sourceWorkout != null
+        ? WorkoutTemplateSyncService.computeDiff(
+            sourceWorkout: sourceWorkout,
+            session: widget.session,
+          )
+        : null;
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -308,12 +373,74 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
           maxLines: 2,
           keyboardType: TextInputType.multiline,
         ),
+        if (templateDiff != null && templateDiff.hasChanges) ...[
+          const SizedBox(height: 16),
+          Semantics(
+            toggled: _syncToTemplate,
+            label: 'Atualizar ficha com as mudanças de hoje',
+            child: Material(
+              color: colors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(radius.medium),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () =>
+                    setState(() => _syncToTemplate = !_syncToTemplate),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Atualizar ficha com as mudanças de hoje',
+                                style: context.textTheme.labelMedium?.copyWith(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                templateDiff.summaryPtBr,
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Switch.adaptive(
+                          value: _syncToTemplate,
+                          activeTrackColor: colors.textPrimary,
+                          onChanged: (next) =>
+                              setState(() => _syncToTemplate = next),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 22),
         AppButton.primary(
           label: 'Salvar e concluir treino',
           liftrIcon: LiftrIconName.check,
           isLoading: _isLoading,
-          onPressed: () => _submit(perf),
+          onPressed: () => _submit(
+            perf,
+            sourceWorkout: sourceWorkout,
+            templateDiff: templateDiff,
+          ),
         ),
       ],
     );

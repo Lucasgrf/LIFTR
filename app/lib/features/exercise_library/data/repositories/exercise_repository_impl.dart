@@ -5,6 +5,7 @@ import 'package:personal_fitness_os/core/errors/result.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/datasources/exercise_local_datasource.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/datasources/exercise_remote_datasource.dart';
+import 'package:personal_fitness_os/features/exercise_library/data/models/exercise_model.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/repositories/exercise_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -220,12 +221,35 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
     required String exerciseId,
     required String notes,
   }) async {
+    Future<Result<Exercise, Failure>?> saveLocally() async {
+      final local = _localDataSource;
+      if (local == null) return null;
+      final cached = local.getExerciseById(exerciseId);
+      if (cached == null) return null;
+      final updated = cached.toDomain().copyWith(personalNotes: notes);
+      final updatedModel = ExerciseModel.fromDomain(updated);
+      await local.upsertExercise(updatedModel);
+      return Success(updated);
+    }
+
+    if (await _shouldUseOffline()) {
+      final localRes = await saveLocally();
+      if (localRes != null) return localRes;
+      return const Err(NetworkFailure('Sem conexão com a internet.'));
+    }
+
     try {
       final model = await _remoteDataSource.updateExerciseNotes(exerciseId, notes);
+      await _localDataSource?.upsertExercise(model);
       return Success(model.toDomain());
     } on PostgrestException catch (e, stack) {
       return Err(ServerFailure(e.message, stack));
-    } on SocketException catch (e, stack) {
+    } on SocketException catch (_, stack) {
+      final localRes = await saveLocally();
+      if (localRes != null) {
+        _onConnectivityFallback?.call(true);
+        return localRes;
+      }
       return Err(NetworkFailure('Sem conexão com a internet.', stack));
     } catch (e, stack) {
       return Err(UnexpectedFailure('Erro ao atualizar notas: $e', stack));

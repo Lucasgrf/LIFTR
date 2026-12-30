@@ -1159,4 +1159,55 @@ class SessionRepositoryImpl implements SessionRepository {
       return Err(UnexpectedFailure('Erro ao descartar treino: $e', stack));
     }
   }
+
+  @override
+  Future<Result<void, Failure>> reorderSessionExercises({
+    required String sessionId,
+    required List<String> orderedSessionExerciseIds,
+  }) async {
+    final local = _localDataSource;
+    if (local != null) {
+      final cached = local.getSessionById(sessionId);
+      if (cached != null) {
+        final orderById = <String, int>{
+          for (var i = 0; i < orderedSessionExerciseIds.length; i++)
+            orderedSessionExerciseIds[i]: i,
+        };
+        final updatedExercises = cached.exercises
+            .map(
+              (se) => se.copyWith(
+                sortOrder: orderById[se.id] ?? se.sortOrder,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+        await local.saveSession(cached.copyWith(exercises: updatedExercises));
+      }
+    }
+
+    if (local != null && await _shouldUseOffline()) {
+      return const Success(null);
+    }
+
+    try {
+      for (var i = 0; i < orderedSessionExerciseIds.length; i++) {
+        await _remoteDataSource.updateSessionExercise(
+          orderedSessionExerciseIds[i],
+          {'sort_order': i},
+        );
+      }
+      return const Success(null);
+    } on PostgrestException catch (e, stack) {
+      return Err(ServerFailure(e.message, stack));
+    } catch (e, stack) {
+      if (local != null && isNetworkError(e)) {
+        _onConnectivityFallback?.call(true);
+        return const Success(null);
+      }
+      if (e is SocketException) {
+        return Err(NetworkFailure('Sem conexão com a internet.', stack));
+      }
+      return Err(UnexpectedFailure('Erro ao reordenar exercícios: $e', stack));
+    }
+  }
 }

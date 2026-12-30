@@ -25,7 +25,9 @@ import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:personal_fitness_os/features/exercise_library/domain/entities/exercise.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/history/presentation/widgets/exercise_history_modal.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
@@ -60,6 +62,8 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   bool _popHandled = false;
   KeepAwakeService? _keepAwake;
   final Map<String, Exercise> _swappedExercises = {};
+  final Map<String, String> _exerciseNotesOverrides = {};
+  List<String>? _orderedExerciseIds;
   final Map<String, SessionExerciseGuard> _exerciseGuards = {};
 
   @override
@@ -367,6 +371,219 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     );
   }
 
+  List<SessionExercise> _effectiveExercises(WorkoutSession session) {
+    final base = session.exercises.map((rawSe) {
+      final swapped = _swappedExercises[rawSe.id];
+      final resolved = swapped != null
+          ? rawSe.copyWith(
+              exerciseId: swapped.id,
+              exercise: swapped,
+              replacedExerciseId: rawSe.replacedExerciseId ?? rawSe.exerciseId,
+            )
+          : rawSe;
+      return resolved;
+    }).toList();
+
+    final order = _orderedExerciseIds;
+    if (order == null || order.isEmpty) return base;
+    final rankById = <String, int>{
+      for (var i = 0; i < order.length; i++) order[i]: i,
+    };
+    base.sort((a, b) {
+      final ra = rankById[a.id] ?? (order.length + a.sortOrder);
+      final rb = rankById[b.id] ?? (order.length + b.sortOrder);
+      return ra.compareTo(rb);
+    });
+    return [
+      for (var i = 0; i < base.length; i++) base[i].copyWith(sortOrder: i),
+    ];
+  }
+
+  Future<void> _handleSaveExerciseNote(String exerciseId, String notes) async {
+    final previous = _exerciseNotesOverrides[exerciseId];
+    setState(() => _exerciseNotesOverrides[exerciseId] = notes);
+    final useCase = ref.read(updateExerciseNotesUseCaseProvider);
+    final result = await useCase.execute(exerciseId: exerciseId, notes: notes);
+    if (!mounted) return;
+    result.fold(
+      (_) {
+        ref.invalidate(exerciseListStateProvider);
+        context.showSnackBar(
+          notes.isEmpty ? 'Nota removida.' : 'Nota salva no exercício.',
+        );
+      },
+      (failure) {
+        setState(() {
+          if (previous != null) {
+            _exerciseNotesOverrides[exerciseId] = previous;
+          } else {
+            _exerciseNotesOverrides.remove(exerciseId);
+          }
+        });
+        context.showSnackBar(
+          'Erro ao salvar nota: ${failure.message}',
+          isError: true,
+        );
+      },
+    );
+  }
+
+  Future<void> _openReorderSheet(WorkoutSession session) async {
+    final ordered = _effectiveExercises(session);
+    if (ordered.length < 2) return;
+    final working = List<SessionExercise>.from(ordered);
+    final savedOrder = await showLiftrSheet<List<String>>(
+      context: context,
+      title: 'Reordenar exercícios',
+      subtitle: 'Ajuste a ordem para esta sessão',
+      isScrollable: false,
+      heightFactor: 0.72,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final sheetColors = ctx.appColors;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
+                  itemCount: working.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    setSheetState(() {
+                      final item = working.removeAt(oldIndex);
+                      working.insert(newIndex, item);
+                    });
+                  },
+                  itemBuilder: (itemCtx, idx) {
+                    final item = working[idx];
+                    return Container(
+                      key: ValueKey('reorder_${item.id}'),
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+                      decoration: BoxDecoration(
+                        color: sheetColors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: sheetColors.borderSubtle),
+                      ),
+                      child: Row(
+                        children: [
+                          ReorderableDragStartListener(
+                            index: idx,
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: LiftrIcon(
+                                  LiftrIconName.reorder,
+                                  color: sheetColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              item.exercise?.name ?? 'Exercício',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: itemCtx.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip:
+                                'Subir ${item.exercise?.name ?? 'exercício'}',
+                            onPressed: idx == 0
+                                ? null
+                                : () => setSheetState(() {
+                                    final moved = working.removeAt(idx);
+                                    working.insert(idx - 1, moved);
+                                  }),
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            icon: LiftrIcon(
+                              LiftrIconName.chevronUp,
+                              color: idx == 0
+                                  ? sheetColors.textTertiary
+                                  : sheetColors.textPrimary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip:
+                                'Descer ${item.exercise?.name ?? 'exercício'}',
+                            onPressed: idx == working.length - 1
+                                ? null
+                                : () => setSheetState(() {
+                                    final moved = working.removeAt(idx);
+                                    working.insert(idx + 1, moved);
+                                  }),
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            icon: LiftrIcon(
+                              LiftrIconName.chevronDown,
+                              color: idx == working.length - 1
+                                  ? sheetColors.textTertiary
+                                  : sheetColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              AppButton.primary(
+                label: 'Salvar ordem',
+                onPressed: () => Navigator.pop(
+                  ctx,
+                  working.map((e) => e.id).toList(),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (savedOrder == null || !mounted) return;
+    final previousOrder = _orderedExerciseIds;
+    final previousExpandedId =
+        (_expandedIndex >= 0 && _expandedIndex < ordered.length)
+        ? ordered[_expandedIndex].id
+        : null;
+    setState(() {
+      _orderedExerciseIds = savedOrder;
+      if (previousExpandedId != null) {
+        final nextIdx = savedOrder.indexOf(previousExpandedId);
+        if (nextIdx >= 0) _expandedIndex = nextIdx;
+      }
+    });
+
+    final useCase = ref.read(reorderSessionExercisesUseCaseProvider);
+    final result = await useCase.execute(
+      sessionId: session.id,
+      orderedSessionExerciseIds: savedOrder,
+    );
+    if (!mounted) return;
+    result.fold(
+      (_) {
+        ref.invalidate(liveSessionDetailProvider(widget.sessionId));
+      },
+      (failure) {
+        setState(() => _orderedExerciseIds = previousOrder);
+        context.showSnackBar(
+          'Erro ao reordenar exercícios: ${failure.message}',
+          isError: true,
+        );
+      },
+    );
+  }
+
   Future<void> _openSessionMenu(WorkoutSession session) async {
     final colors = context.appColors;
     final keepAwakeEnabled = ref.read(userSettingsProvider).keepScreenAwake;
@@ -377,6 +594,22 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (session.exercises.length > 1) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: LiftrIcon(
+                LiftrIconName.reorder,
+                color: colors.textSecondary,
+              ),
+              title: const Text('Reordenar exercícios'),
+              subtitle: const Text('Mude a ordem para esta sessão'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openReorderSheet(session);
+              },
+            ),
+            Divider(height: 1, color: colors.divider),
+          ],
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: LiftrIcon(
@@ -460,16 +693,21 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   }
 
   Future<void> _openFinishModal(WorkoutSession session) async {
-    final canProceed = await _resolveInvalidEditsBeforeLeave(session.exercises);
+    final effective = session.copyWith(
+      exercises: _effectiveExercises(session),
+    );
+    final canProceed = await _resolveInvalidEditsBeforeLeave(
+      effective.exercises,
+    );
     if (!canProceed || !mounted) return;
     final elapsedSeconds = SessionElapsedText.computeElapsedSeconds(
-      session.startedAt,
+      effective.startedAt,
       now: ref.read(appClockProvider)(),
     );
     showLiftrSheet<void>(
       context: context,
       builder: (ctx) => FinishWorkoutModal(
-        session: session,
+        session: effective,
         elapsedSeconds: elapsedSeconds,
         embedded: true,
         onFinished: () {
@@ -477,7 +715,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
           if (mounted) {
             _leavingSession = true;
           }
-          context.go('/session/${session.id}/summary');
+          context.go('/session/${effective.id}/summary');
         },
       ),
     );
@@ -946,16 +1184,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                 ),
                                               );
                                             }
-                                            final rawSe =
-                                                session.exercises[index];
-                                            final swapped =
-                                                _swappedExercises[rawSe.id];
-                                            final se = swapped != null
-                                                ? rawSe.copyWith(
-                                                    exerciseId: swapped.id,
-                                                    exercise: swapped,
-                                                  )
-                                                : rawSe;
+                                            final orderedExercises =
+                                                _effectiveExercises(session);
+                                            final se = orderedExercises[index];
+                                            final rawSe = session.exercises
+                                                .firstWhere(
+                                                  (e) => e.id == se.id,
+                                                  orElse: () => se,
+                                                );
 
                                             final increment = settings
                                                 .incrementForEquipment(
@@ -974,11 +1210,33 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                                       _expandedIndex == index,
                                                   exerciseIndex: index,
                                                   totalExercises:
-                                                      session.exercises.length,
+                                                      orderedExercises.length,
                                                   weightIncrement: increment,
                                                   showRir: false,
                                                   collapseSignal:
                                                       _collapseManualSignal,
+                                                  exerciseNoteOverride:
+                                                      _exerciseNotesOverrides[se
+                                                          .exerciseId],
+                                                  onSaveExerciseNote: (notes) =>
+                                                      _handleSaveExerciseNote(
+                                                        se.exerciseId,
+                                                        notes,
+                                                      ),
+                                                  onOpenHistory: () =>
+                                                      ExerciseHistoryModal.show(
+                                                        context,
+                                                        exerciseId:
+                                                            se.exerciseId,
+                                                        exerciseName:
+                                                            se.exercise?.name ??
+                                                            'Exercício',
+                                                        exercise: se.exercise,
+                                                        isCustom:
+                                                            se.exercise
+                                                                ?.isCustom ??
+                                                            false,
+                                                      ),
                                                   onRegisterExerciseGuard:
                                                       (guard) {
                                                         if (guard == null) {
