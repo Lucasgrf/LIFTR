@@ -47,6 +47,7 @@ void main() {
                   durationSeconds,
                   rirActual,
                   required setType,
+                  isFailure = false,
                   dropSets = const [],
                   existingSetId,
                 }) async {},

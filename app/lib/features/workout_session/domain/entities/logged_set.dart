@@ -66,6 +66,7 @@ class LoggedSet {
     this.restSecondsActual,
     this.executionQuality,
     this.isWarmup = false,
+    this.isFailure = false,
     this.notes,
     this.dropSets = const [],
     this.completedAt,
@@ -83,6 +84,7 @@ class LoggedSet {
   final int? restSecondsActual;
   final ExecutionQuality? executionQuality;
   final bool isWarmup;
+  final bool isFailure;
   final String? notes;
   final List<DropSetEntry> dropSets;
   final DateTime? completedAt;
@@ -118,6 +120,10 @@ class LoggedSet {
     return (weightKg * repsCompleted) + dropsVolume;
   }
 
+  /// Effective set volume taking unilateral (`×2` per-side load) into account.
+  double effectiveVolumeKg({bool isPerSide = false}) =>
+      isPerSide ? volumeKg * 2.0 : volumeKg;
+
   LoggedSet copyWith({
     String? id,
     String? sessionExerciseId,
@@ -131,6 +137,7 @@ class LoggedSet {
     int? restSecondsActual,
     ExecutionQuality? executionQuality,
     bool? isWarmup,
+    bool? isFailure,
     String? notes,
     List<DropSetEntry>? dropSets,
     DateTime? completedAt,
@@ -148,6 +155,7 @@ class LoggedSet {
       restSecondsActual: restSecondsActual ?? this.restSecondsActual,
       executionQuality: executionQuality ?? this.executionQuality,
       isWarmup: isWarmup ?? this.isWarmup,
+      isFailure: isFailure ?? this.isFailure,
       notes: notes ?? this.notes,
       dropSets: dropSets ?? this.dropSets,
       completedAt: completedAt ?? this.completedAt,
@@ -170,6 +178,7 @@ class LoggedSet {
         other.restSecondsActual == restSecondsActual &&
         other.executionQuality == executionQuality &&
         other.isWarmup == isWarmup &&
+        other.isFailure == isFailure &&
         other.notes == notes &&
         listEquals(other.dropSets, dropSets) &&
         other.completedAt == completedAt;
@@ -189,6 +198,7 @@ class LoggedSet {
         restSecondsActual,
         executionQuality,
         isWarmup,
+        isFailure,
         notes,
         Object.hashAll(dropSets),
         completedAt,

@@ -216,6 +216,7 @@ void main() {
                       durationSeconds,
                       rirActual,
                       required setType,
+                      isFailure = false,
                       dropSets = const [],
                       existingSetId,
                     }) async {},
@@ -610,6 +611,7 @@ void main() {
                       durationSeconds,
                       rirActual,
                       required setType,
+                      isFailure = false,
                       dropSets = const [],
                       existingSetId,
                     }) async {
@@ -806,6 +808,7 @@ void main() {
                           durationSeconds,
                           rirActual,
                           restSeconds = 180,
+                          isFailure = false,
                           dropSets = const [],
                           existingSetId,
                         }) async {},

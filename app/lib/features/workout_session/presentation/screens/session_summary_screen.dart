@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/extensions/date_extensions.dart';
@@ -15,6 +16,7 @@ import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
 import 'package:personal_fitness_os/core/widgets/error_widget.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_completion_stamp.dart';
+import 'package:personal_fitness_os/core/widgets/liftr_eyebrow.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
@@ -27,7 +29,9 @@ import 'package:personal_fitness_os/features/training/presentation/providers/wor
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/personal_record_service.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/providers/unilateral_load_provider.dart';
 
 class SessionSummaryScreen extends ConsumerWidget {
   const SessionSummaryScreen({super.key, required this.sessionId});
@@ -43,6 +47,7 @@ class SessionSummaryScreen extends ConsumerWidget {
     final plans =
         ref.watch(trainingPlansStateProvider).asData?.value ?? const [];
     final colorOverrides = ref.watch(workoutCardColorsProvider);
+    final perSideIds = ref.watch(unilateralLoadProvider);
     final offline = ref.watch(isOfflineModeProvider);
     final pendingCount = ref.watch(pendingSyncCountProvider);
     final router = GoRouter.maybeOf(context);
@@ -132,7 +137,14 @@ class SessionSummaryScreen extends ConsumerWidget {
               .firstOrNull;
           final comparison = previous == null
               ? 'Primeiro registro desta ficha.'
-              : _comparison(session, previous);
+              : _comparison(session, previous, perSideIds);
+          final sessionTotalVolumeKg =
+              session.totalVolumeKgWithUnilateral(perSideIds);
+          final sessionPrs = PersonalRecordService.evaluateSessionPrs(
+            session: session,
+            historySessions: historyAsync.asData?.value ?? const [],
+            perSideExerciseIds: perSideIds,
+          );
           final secondaryMetrics = [
             if (session.perceivedExertion != null)
               'RPE médio ${session.perceivedExertion!.toStringAsFixed(1).replaceAll('.', ',')}',
@@ -270,7 +282,7 @@ class SessionSummaryScreen extends ConsumerWidget {
                                                   ),
                                                   TextSpan(
                                                     text:
-                                                        '${NumberFormat('#,##0', 'pt_BR').format(session.totalVolumeKg.round())} kg',
+                                                        '${NumberFormat('#,##0', 'pt_BR').format(sessionTotalVolumeKg.round())} kg',
                                                     style: const TextStyle(
                                                       color: WorkoutCardPalette
                                                           .penInk,
@@ -296,11 +308,15 @@ class SessionSummaryScreen extends ConsumerWidget {
                                         _SessionExerciseLine(
                                           exercise: topExercises[index],
                                           compact: index > 0,
+                                          isPerSide: perSideIds.contains(
+                                            topExercises[index].exerciseId,
+                                          ),
                                         ),
                                       if (remainingExercises.isNotEmpty)
                                         _MoreExercisesRow(
                                           count: remainingExercises.length,
                                           exercises: remainingExercises,
+                                          perSideIds: perSideIds,
                                         ),
                                       if (notDoneExercises.isNotEmpty)
                                         _NotDoneLine(
@@ -323,6 +339,10 @@ class SessionSummaryScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(height: 23),
+                            if (sessionPrs.isNotEmpty) ...[
+                              _SessionPrSummarySection(prs: sessionPrs),
+                              const SizedBox(height: 18),
+                            ],
                             Text(
                               comparison,
                               style: context.textTheme.bodyLarge?.copyWith(
@@ -401,9 +421,13 @@ class SessionSummaryScreen extends ConsumerWidget {
     );
   }
 
-  String _comparison(WorkoutSession current, WorkoutSession previous) {
-    final currentVolume = current.totalVolumeKg;
-    final previousVolume = previous.totalVolumeKg;
+  String _comparison(
+    WorkoutSession current,
+    WorkoutSession previous,
+    Set<String> perSideIds,
+  ) {
+    final currentVolume = current.totalVolumeKgWithUnilateral(perSideIds);
+    final previousVolume = previous.totalVolumeKgWithUnilateral(perSideIds);
     final difference = currentVolume - previousVolume;
     if (difference.abs() < 0.5) return 'Mesmo volume da ficha anterior.';
     final direction = difference > 0 ? 'Acima' : 'Abaixo';
@@ -418,16 +442,107 @@ TextStyle? _metaStyle(BuildContext context) =>
       fontFeatures: AppTypography.tabularFeatures,
     );
 
+class _SessionPrSummarySection extends StatelessWidget {
+  const _SessionPrSummarySection({required this.prs});
+
+  final List<SetPrHit> prs;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.emoji_events_outlined,
+                size: 16,
+                color: colors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: LiftrEyebrow(
+                  'Recordes da sessão (${prs.length})',
+                  color: colors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < prs.length; i++) ...[
+            if (i > 0) Divider(height: 12, color: colors.divider),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        prs[i].exerciseName,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        prs[i].summaryLabel,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                          fontFeatures: AppTypography.tabularFeatures,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'PR',
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _SessionExerciseLine extends StatelessWidget {
   const _SessionExerciseLine({
     required this.exercise,
     this.compact = false,
     this.onCard = true,
+    this.isPerSide = false,
   });
 
   final SessionExercise exercise;
   final bool compact;
   final bool onCard;
+  final bool isPerSide;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +583,7 @@ class _SessionExerciseLine extends StatelessWidget {
               .map((s) => '${_weight(s.weightKg)}×${s.repsCompleted}')
               .join(', ')
         : '${_weight(sets.first.weightKg)} × ${sets.map((s) => s.repsCompleted).join(', ')}';
-    final total = exercise.totalVolumeKg.round();
+    final total = exercise.effectiveVolumeKg(isPerSide: isPerSide).round();
     final totalIsometricSeconds = exercise.isTimedIsometric
         ? sets.fold<int>(
             0,
@@ -526,12 +641,15 @@ class _SessionExerciseLine extends StatelessWidget {
                 fontFeatures: AppTypography.tabularFeatures,
               ),
             ),
-          if (exercise.sets.any(
-            (set) =>
-                set.isWarmup ||
-                set.hasDropSets ||
-                (set.notes?.trim().isNotEmpty ?? false),
-          ))
+          if (isPerSide ||
+              exercise.sets.any(
+                (set) =>
+                    set.isWarmup ||
+                    set.isFailure ||
+                    set.setType == SetType.myoRep ||
+                    set.hasDropSets ||
+                    (set.notes?.trim().isNotEmpty ?? false),
+              ))
             Text(
               _detailNotes(exercise),
               style: context.textTheme.bodySmall?.copyWith(color: secondaryInk),
@@ -547,9 +665,21 @@ class _SessionExerciseLine extends StatelessWidget {
 
   String _detailNotes(SessionExercise exercise) {
     final warmups = exercise.sets.where((set) => set.isWarmup).length;
+    final failureCount = exercise.sets.where((set) => set.isFailure).length;
+    final myoCount =
+        exercise.sets.where((set) => set.setType == SetType.myoRep).length;
     final dropSets = exercise.sets.where((set) => set.hasDropSets).toList();
     final details = <String>[];
+    if (isPerSide) details.add('por lado (×2)');
     if (warmups > 0) details.add('$warmups de aquecimento');
+    if (failureCount > 0) {
+      details.add(
+        failureCount == 1 ? '1 até a falha' : '$failureCount até a falha',
+      );
+    }
+    if (myoCount > 0) {
+      details.add(myoCount == 1 ? '1 myo-reps' : '$myoCount myo-reps');
+    }
     if (dropSets.isNotEmpty) {
       final dropLoads = dropSets
           .expand((set) => set.dropSets)
@@ -571,10 +701,15 @@ class _SessionExerciseLine extends StatelessWidget {
 }
 
 class _MoreExercisesRow extends StatelessWidget {
-  const _MoreExercisesRow({required this.count, required this.exercises});
+  const _MoreExercisesRow({
+    required this.count,
+    required this.exercises,
+    this.perSideIds = const {},
+  });
 
   final int count;
   final List<SessionExercise> exercises;
+  final Set<String> perSideIds;
 
   @override
   Widget build(BuildContext context) {
@@ -591,6 +726,7 @@ class _MoreExercisesRow extends StatelessWidget {
                 exercise: exercises[i],
                 compact: i > 0,
                 onCard: false,
+                isPerSide: perSideIds.contains(exercises[i].exerciseId),
               ),
           ],
         ),
@@ -618,7 +754,7 @@ class _MoreExercisesRow extends StatelessWidget {
                 ),
               ),
               Text(
-                '${NumberFormat('#,##0', 'pt_BR').format(exercises.fold<double>(0, (total, exercise) => total + exercise.totalVolumeKg).round())} kg',
+                '${NumberFormat('#,##0', 'pt_BR').format(exercises.fold<double>(0, (total, exercise) => total + exercise.effectiveVolumeKg(isPerSide: perSideIds.contains(exercise.exerciseId))).round())} kg',
                 style: context.textTheme.bodyMedium?.copyWith(
                   color: WorkoutCardPalette.ink,
                   fontWeight: FontWeight.w600,

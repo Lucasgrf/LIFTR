@@ -638,6 +638,7 @@ void main() {
                 int? durationSeconds,
                 int? rirActual,
                 required setType,
+                isFailure = false,
                 dropSets = const [],
                 String? existingSetId,
               }) async {},

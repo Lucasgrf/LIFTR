@@ -624,6 +624,7 @@ class SessionRepositoryImpl implements SessionRepository {
       'completed_at': now.toUtc().toIso8601String(),
     };
 
+    final parsedFailure = LoggedSetModel.extractFailureFromNotes(notes);
     final localFallbackModel = LoggedSetModel(
       id: resolvedSetId ?? 'local-$setNumber',
       sessionExerciseId: sessionExerciseId,
@@ -638,7 +639,8 @@ class SessionRepositoryImpl implements SessionRepository {
       executionQuality:
           LoggedSetModel.executionQualityToString(executionQuality),
       isWarmup: effectiveIsWarmup,
-      notes: notes,
+      isFailure: parsedFailure.isFailure,
+      notes: parsedFailure.cleanNotes,
       dropSets: dropSets,
       completedAt: now,
     );
@@ -759,7 +761,9 @@ class SessionRepositoryImpl implements SessionRepository {
         'execution_quality':
             LoggedSetModel.executionQualityToString(set.executionQuality),
       'is_warmup': effectiveIsWarmup,
-      if (set.notes != null) 'notes': set.notes,
+      if (LoggedSetModel.attachFailureMarkerToNotes(set.notes, set.isFailure)
+          case final encodedNotes?)
+        'notes': encodedNotes,
       if (set.dropSets.isNotEmpty)
         'drop_sets': set.dropSets.map((d) => d.toJson()).toList(),
       if (set.completedAt != null)

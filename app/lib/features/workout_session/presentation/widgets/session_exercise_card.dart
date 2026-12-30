@@ -25,7 +25,9 @@ import 'package:personal_fitness_os/features/settings/presentation/providers/set
 import 'package:personal_fitness_os/features/workout_session/domain/entities/logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/session_exercise.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/initial_weight_estimator.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/personal_record_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/services/warmup_generator.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/providers/unilateral_load_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/widgets/logged_set_row.dart';
 
 typedef SessionExerciseGuard = ({
@@ -54,6 +56,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
     this.collapseSignal = 0,
     this.onRegisterExerciseGuard,
     this.fichaColor,
+    this.prBaseline,
   });
 
   final SessionExercise sessionExercise;
@@ -66,6 +69,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
     int? durationSeconds,
     int? rirActual,
     int restSeconds,
+    bool isFailure,
     List<DropSetEntry> dropSets,
     String? existingSetId,
   })
@@ -85,6 +89,7 @@ class SessionExerciseCard extends ConsumerStatefulWidget {
   final int collapseSignal;
   final void Function(SessionExerciseGuard? guard)? onRegisterExerciseGuard;
   final Color? fichaColor;
+  final ExercisePrBaseline? prBaseline;
 
   @override
   ConsumerState<SessionExerciseCard> createState() =>
@@ -727,6 +732,10 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
     }
 
     final settings = ref.watch(userSettingsProvider);
+    final perSideIds = ref.watch(unilateralLoadProvider);
+    final isPerSide = perSideIds.contains(se.exerciseId);
+    final showUnilateralToggle =
+        !isTimed && (isPerSide || isLikelyUnilateralExercise(se.exercise));
     final ProgressionRecommendation? rec = collapsedRec;
 
     final hasHistoryWeight = rec != null && rec.suggestedWeightKg > 0;
@@ -1153,7 +1162,8 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                   defaultWeight > 0;
               final hasQuickActions = widget.onOpenHistory != null ||
                   widget.onSaveExerciseNote != null ||
-                  canGenerateAq;
+                  canGenerateAq ||
+                  showUnilateralToggle;
               if (effectiveNote.isEmpty && !hasQuickActions) {
                 return const SizedBox.shrink();
               }
@@ -1248,12 +1258,110 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                             icon: Icons.local_fire_department_outlined,
                             onTap: () => _generateWarmupSets(defaultWeight),
                           ),
+                        if (showUnilateralToggle)
+                          _CardQuickChip(
+                            label: isPerSide ? 'Por lado (×2)' : 'Carga total',
+                            icon: Icons.sync_alt_rounded,
+                            isActive: isPerSide,
+                            onTap: () {
+                              final next = !isPerSide;
+                              ref
+                                  .read(unilateralLoadProvider.notifier)
+                                  .setPerSide(se.exerciseId, next);
+                              if (mounted) {
+                                context.showSnackBar(
+                                  next
+                                      ? 'Carga por lado ativada (volume ×2).'
+                                      : 'Carga total ativada.',
+                                );
+                              }
+                            },
+                          ),
                       ],
                     ),
                   ],
                 ],
               );
             }(),
+            if (!isTimed && widget.prBaseline != null) ...[
+              () {
+                final anySetIsPr = se.sets.any(
+                  (s) =>
+                      PersonalRecordService.evaluateSetPr(
+                        exercise: se,
+                        set: s,
+                        baseline: widget.prBaseline,
+                        isPerSide: isPerSide,
+                      ) !=
+                      null,
+                );
+                if (anySetIsPr) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.emoji_events_outlined,
+                          size: 16,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Novo PR batido neste exercício!',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final activeWeight = expandedSetNumber != null
+                    ? (_draftBySetNumber[expandedSetNumber]?.weightKg ??
+                        _resolveDefaultsForSet(
+                          setNumber: expandedSetNumber,
+                          defaultWeight: defaultWeight,
+                        ).weightKg)
+                    : defaultWeight;
+                final hint = PersonalRecordService.computeGoalHint(
+                  weightKg: activeWeight,
+                  targetRepsMin: se.targetRepsMin,
+                  targetRepsMax: se.targetRepsMax,
+                  baseline: widget.prBaseline,
+                );
+                if (hint == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        size: 15,
+                        color: colors.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          hint.message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.labelSmall?.copyWith(
+                            color: colors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTypography.tabularFeatures,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }(),
+            ],
             if (!isTimed &&
                 [
                   for (var n = 1; n <= _totalRowsCount; n++)
@@ -1489,12 +1597,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                             Expanded(
                               flex: 12,
                               child: Text(
-                                'KG',
+                                isPerSide ? 'KG/LADO' : 'KG',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: context.textTheme.labelSmall?.copyWith(
-                                  color: colors.textTertiary,
+                                  color: isPerSide
+                                      ? colors.primary
+                                      : colors.textTertiary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -1576,6 +1686,14 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                     (logged?.isWarmup ?? false);
                 final displaySetNumber =
                     isWarmupRow ? 0 : (++workingCounter);
+                final isSetPr = logged != null &&
+                    PersonalRecordService.evaluateSetPr(
+                          exercise: se,
+                          set: logged,
+                          baseline: widget.prBaseline,
+                          isPerSide: isPerSide,
+                        ) !=
+                        null;
 
                 return KeyedSubtree(
                   key: _rowKeyForSet(setNumber),
@@ -1598,6 +1716,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                     showRir: widget.showRir,
                     isCardio: isCardio,
                     isTimedIsometric: isTimedIsometric,
+                    isPr: isSetPr,
                     showPlateCalculator: !isTimed && isBarbellLike,
                     isExpanded: isTimed || expandedSetNumber == setNumber,
                     syncToken: _syncToken,
@@ -1639,6 +1758,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                           int? durationSeconds,
                           int? rirActual,
                           required SetType setType,
+                          bool isFailure = false,
                           List<DropSetEntry> dropSets = const [],
                           String? existingSetId,
                         }) {
@@ -1657,6 +1777,7 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                             durationSeconds: durationSeconds,
                             rirActual: rirActual,
                             restSeconds: isCardio ? 0 : se.targetRestSeconds,
+                            isFailure: isFailure,
                             dropSets: dropSets,
                             existingSetId: existingSetId,
                           );
@@ -1691,7 +1812,21 @@ class _SessionExerciseCardState extends ConsumerState<SessionExerciseCard> {
                     ),
                   ),
                   Text(
-                    'Toque no nº da série para alternar tipo',
+                    'F',
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'MYO',
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'Toque no nº para alternar ou segure para escolher',
                     style: context.textTheme.bodySmall?.copyWith(
                       color: colors.textTertiary,
                       fontSize: 13,
@@ -1832,11 +1967,13 @@ class _CardQuickChip extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
+    this.isActive = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
@@ -1844,6 +1981,7 @@ class _CardQuickChip extends StatelessWidget {
     final radius = context.appRadius;
     return Semantics(
       button: true,
+      selected: isActive,
       label: label,
       child: Material(
         type: MaterialType.transparency,
@@ -1863,14 +2001,22 @@ class _CardQuickChip extends StatelessWidget {
                   vertical: context.appSpacing.space8,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.background,
+                  color: isActive
+                      ? colors.primary.withValues(alpha: 0.14)
+                      : colors.background,
                   borderRadius: BorderRadius.circular(radius.full),
-                  border: Border.all(color: colors.borderSubtle),
+                  border: Border.all(
+                    color: isActive ? colors.primary : colors.borderSubtle,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 15, color: colors.textSecondary),
+                    Icon(
+                      icon,
+                      size: 15,
+                      color: isActive ? colors.primary : colors.textSecondary,
+                    ),
                     AppSpacing.horizontalGap4,
                     Flexible(
                       child: Text(
@@ -1878,8 +2024,9 @@ class _CardQuickChip extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.textTheme.labelSmall?.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w600,
+                          color: isActive ? colors.primary : colors.textPrimary,
+                          fontWeight:
+                              isActive ? FontWeight.w700 : FontWeight.w600,
                         ),
                       ),
                     ),

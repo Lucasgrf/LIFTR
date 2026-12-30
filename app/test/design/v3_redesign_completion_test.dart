@@ -752,6 +752,7 @@ void main() {
                       durationSeconds,
                       rirActual,
                       restSeconds = 180,
+                      isFailure = false,
                       dropSets = const [],
                       existingSetId,
                     }) => slowSave.future,
