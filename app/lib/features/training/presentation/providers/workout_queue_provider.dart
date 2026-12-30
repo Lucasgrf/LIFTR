@@ -16,9 +16,8 @@ class WorkoutQueueNotifier extends StateNotifier<Map<String, List<String>>> {
   WorkoutQueueNotifier({
     SharedPreferences? prefs,
     this.userId,
-    Future<void> Function(String planId, List<String> orderedIds)? onRemoteSync,
+    this._onRemoteSync,
   }) : _prefs = prefs,
-       _onRemoteSync = onRemoteSync,
        super(_load(prefs, userId: userId));
 
   static const String _storageKey = 'liftr_workout_queue_v1';

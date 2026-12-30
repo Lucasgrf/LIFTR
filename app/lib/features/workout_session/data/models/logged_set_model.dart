@@ -245,7 +245,7 @@ class LoggedSetModel {
       if (restSecondsActual != null) 'rest_seconds_actual': restSecondsActual,
       if (executionQuality != null) 'execution_quality': executionQuality,
       'is_warmup': isWarmup,
-      if (encodedNotes != null) 'notes': encodedNotes,
+      'notes': ?encodedNotes,
       if (dropSets.isNotEmpty)
         'drop_sets': dropSets.map((d) => d.toJson()).toList(),
       if (completedAt != null)

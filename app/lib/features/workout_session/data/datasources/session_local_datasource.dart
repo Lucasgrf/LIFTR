@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/features/workout_session/data/models/workout_session_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,7 +126,12 @@ class SessionLocalDataSource {
         }
       }
       return result;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'SessionLocalDataSource._readSessionsMap',
+      );
       return {};
     }
   }
@@ -198,7 +204,12 @@ class SessionLocalDataSource {
       final model = WorkoutSessionModel.fromJson(json);
       if (!_belongsToActiveUser(model)) return null;
       return model;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'SessionLocalDataSource.getSessionById',
+      );
       return null;
     }
   }
@@ -212,7 +223,13 @@ class SessionLocalDataSource {
         if (_belongsToActiveUser(model)) {
           sessions.add(model);
         }
-      } catch (_) {}
+      } catch (e, stack) {
+        appErrorLogger(
+          e,
+          stackTrace: stack,
+          context: 'SessionLocalDataSource.getAllCachedSessions.item',
+        );
+      }
     }
     return sessions;
   }
@@ -248,17 +265,73 @@ class SessionLocalDataSource {
         if (item is! Map) continue;
         try {
           ops.add(PendingSessionOp.fromJson(Map<String, dynamic>.from(item)));
-        } catch (_) {
+        } catch (e, stack) {
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'SessionLocalDataSource.getPendingOps.item',
+          );
           // Skip a single malformed entry without discarding valid queued ops.
         }
       }
       return ops;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'SessionLocalDataSource.getPendingOps',
+      );
       return [];
     }
   }
 
   int get pendingCount => getPendingOps().length;
+
+  Future<void> _writeChain = Future<void>.value();
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final completer = Future<T>.sync(() => _writeChain.then((_) => action()));
+    _writeChain = completer.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return completer;
+  }
+
+  String get _effectiveDeadLetterKey {
+    final trimmed = userId?.trim() ?? '';
+    if (trimmed.isEmpty) return 'liftr_dead_letter_ops_v1';
+    return 'liftr_dead_letter_ops_v1_$trimmed';
+  }
+
+  Future<void> quarantineOp(PendingSessionOp op, String reason) {
+    return _serialized(() async {
+      final raw = _prefs.getString(_effectiveDeadLetterKey);
+      final list = <Map<String, dynamic>>[];
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) {
+            for (final item in decoded) {
+              if (item is Map) list.add(Map<String, dynamic>.from(item));
+            }
+          }
+        } catch (e, stack) {
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'SessionLocalDataSource.quarantineOp.read',
+          );
+        }
+      }
+      list.add({
+        ...op.toJson(),
+        'quarantined_at': DateTime.now().toUtc().toIso8601String(),
+        'reason': reason,
+      });
+      final trimmed = list.length > 50 ? list.sublist(list.length - 50) : list;
+      await _prefs.setString(_effectiveDeadLetterKey, jsonEncode(trimmed));
+      final ops = getPendingOps()..removeWhere((o) => o.id == op.id);
+      await _writeOps(ops);
+    });
+  }
 
   Future<void> _writeOps(List<PendingSessionOp> ops) async {
     await _prefs.setString(
@@ -267,15 +340,18 @@ class SessionLocalDataSource {
     );
   }
 
-  Future<void> enqueueOp(PendingSessionOp op) async {
-    final ops = getPendingOps();
-    ops.add(op);
-    await _writeOps(ops);
+  Future<void> enqueueOp(PendingSessionOp op) {
+    return _serialized(() async {
+      final ops = getPendingOps()..add(op);
+      await _writeOps(ops);
+    });
   }
 
-  Future<void> removeOp(String opId) async {
-    final ops = getPendingOps()..removeWhere((o) => o.id == opId);
-    await _writeOps(ops);
+  Future<void> removeOp(String opId) {
+    return _serialized(() async {
+      final ops = getPendingOps()..removeWhere((o) => o.id == opId);
+      await _writeOps(ops);
+    });
   }
 
   /// If a set was logged offline and deleted before sync, drop its pending

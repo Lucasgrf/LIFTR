@@ -14,6 +14,15 @@ import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/features/body/domain/entities/body_measurement_entry.dart';
 import 'package:personal_fitness_os/features/body/presentation/providers/body_measurements_provider.dart';
 
+typedef _MeasurementDraft = ({
+  DateTime measuredAt,
+  double? waist,
+  double? arm,
+  double? chest,
+  double? thigh,
+  String? notes,
+});
+
 /// Editorial body circumference measurements block (`Cintura`, `Braço`,
 /// `Peito`, `Coxa`) embedded inside the `Peso` tab of `Progresso`.
 class BodyMeasurementsSection extends ConsumerWidget {
@@ -33,12 +42,13 @@ class BodyMeasurementsSection extends ConsumerWidget {
     final entries = ref.watch(bodyMeasurementsProvider);
     final notifier = ref.read(bodyMeasurementsProvider.notifier);
 
-    final metrics = <({String label, double? Function(BodyMeasurementEntry) pick})>[
-      (label: 'Cintura', pick: (e) => e.waistCm),
-      (label: 'Braço', pick: (e) => e.armCm),
-      (label: 'Peito', pick: (e) => e.chestCm),
-      (label: 'Coxa', pick: (e) => e.thighCm),
-    ];
+    final metrics =
+        <({String label, double? Function(BodyMeasurementEntry) pick})>[
+          (label: 'Cintura', pick: (e) => e.waistCm),
+          (label: 'Braço', pick: (e) => e.armCm),
+          (label: 'Peito', pick: (e) => e.chestCm),
+          (label: 'Coxa', pick: (e) => e.thighCm),
+        ];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -140,23 +150,46 @@ class BodyMeasurementsSection extends ConsumerWidget {
     );
   }
 
-  Future<void> _openLogSheet(BuildContext context, WidgetRef ref) async {
-    final result = await showLiftrSheet<
-        ({double? waist, double? arm, double? chest, double? thigh})>(
+  Future<void> _openLogSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    BodyMeasurementEntry? existing,
+  }) async {
+    final result = await showLiftrSheet<_MeasurementDraft>(
       context: context,
-      title: 'Registrar medidas',
+      title: existing == null ? 'Registrar medidas' : 'Editar medidas',
       subtitle: 'Preencha ao menos uma medida em cm',
-      builder: (_) => const _LogBodyMeasurementsSheetBody(),
+      isScrollable: true,
+      builder: (_) => _LogBodyMeasurementsSheetBody(existing: existing),
     );
     if (result == null) return;
-    await ref.read(bodyMeasurementsProvider.notifier).addEntry(
+    final notifier = ref.read(bodyMeasurementsProvider.notifier);
+    if (existing == null) {
+      await notifier.addEntry(
+        measuredAt: result.measuredAt,
+        waistCm: result.waist,
+        armCm: result.arm,
+        chestCm: result.chest,
+        thighCm: result.thigh,
+        notes: result.notes,
+      );
+    } else {
+      await notifier.updateEntry(
+        BodyMeasurementEntry(
+          id: existing.id,
+          measuredAt: result.measuredAt,
           waistCm: result.waist,
           armCm: result.arm,
           chestCm: result.chest,
           thighCm: result.thigh,
-        );
+          notes: result.notes,
+        ),
+      );
+    }
     if (context.mounted) {
-      context.showSnackBar('Medidas salvas.');
+      context.showSnackBar(
+        existing == null ? 'Medidas salvas.' : 'Medidas atualizadas.',
+      );
     }
   }
 
@@ -187,16 +220,16 @@ class BodyMeasurementsSection extends ConsumerWidget {
                 if (i > 0) Divider(height: 12, color: colors.divider),
                 () {
                   final entry = list[i];
-                  final dateText =
-                      ptBrDateFormat("d 'de' MMM, yyyy").format(entry.measuredAt);
+                  final dateText = ptBrDateFormat(
+                    "d 'de' MMM, yyyy",
+                  ).format(entry.measuredAt);
                   final parts = <String>[
                     if (entry.waistCm != null)
                       'Cintura ${_fmtCm(entry.waistCm!)}',
                     if (entry.armCm != null) 'Braço ${_fmtCm(entry.armCm!)}',
                     if (entry.chestCm != null)
                       'Peito ${_fmtCm(entry.chestCm!)}',
-                    if (entry.thighCm != null)
-                      'Coxa ${_fmtCm(entry.thighCm!)}',
+                    if (entry.thighCm != null) 'Coxa ${_fmtCm(entry.thighCm!)}',
                   ];
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +254,34 @@ class BodyMeasurementsSection extends ConsumerWidget {
                                 fontFeatures: AppTypography.tabularFeatures,
                               ),
                             ),
+                            if (entry.notes != null &&
+                                entry.notes!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                entry.notes!.trim(),
+                                style: ctx.textTheme.labelSmall?.copyWith(
+                                  color: colors.textTertiary,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ],
                           ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Editar medida de $dateText',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(sheetCtx);
+                          _openLogSheet(context, ref, existing: entry);
+                        },
+                        icon: LiftrIcon(
+                          LiftrIconName.edit,
+                          size: 18,
+                          color: colors.textSecondary,
                         ),
                       ),
                       IconButton(
@@ -230,9 +290,18 @@ class BodyMeasurementsSection extends ConsumerWidget {
                           minWidth: 48,
                           minHeight: 48,
                         ),
-                        onPressed: () => sheetRef
-                            .read(bodyMeasurementsProvider.notifier)
-                            .deleteEntry(entry.id),
+                        onPressed: () async {
+                          final notifier = sheetRef.read(
+                            bodyMeasurementsProvider.notifier,
+                          );
+                          await notifier.deleteEntry(entry.id);
+                          if (context.mounted) {
+                            context.showUndoSnackBar(
+                              'Medida removida.',
+                              onUndo: () => notifier.restoreEntry(entry),
+                            );
+                          }
+                        },
                         icon: LiftrIcon(
                           LiftrIconName.trash,
                           size: 18,
@@ -252,7 +321,9 @@ class BodyMeasurementsSection extends ConsumerWidget {
 }
 
 class _LogBodyMeasurementsSheetBody extends StatefulWidget {
-  const _LogBodyMeasurementsSheetBody();
+  const _LogBodyMeasurementsSheetBody({this.existing});
+
+  final BodyMeasurementEntry? existing;
 
   @override
   State<_LogBodyMeasurementsSheetBody> createState() =>
@@ -261,11 +332,33 @@ class _LogBodyMeasurementsSheetBody extends StatefulWidget {
 
 class _LogBodyMeasurementsSheetBodyState
     extends State<_LogBodyMeasurementsSheetBody> {
-  final _waistCtrl = TextEditingController();
-  final _armCtrl = TextEditingController();
-  final _chestCtrl = TextEditingController();
-  final _thighCtrl = TextEditingController();
-  String? _errorText;
+  late final TextEditingController _waistCtrl;
+  late final TextEditingController _armCtrl;
+  late final TextEditingController _chestCtrl;
+  late final TextEditingController _thighCtrl;
+  late final TextEditingController _notesCtrl;
+  late DateTime _measuredAt;
+
+  String? _waistError;
+  String? _armError;
+  String? _chestError;
+  String? _thighError;
+  String? _formError;
+
+  static String _initial(double? value) =>
+      value == null ? '' : value.toStringAsFixed(1).replaceAll('.', ',');
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _waistCtrl = TextEditingController(text: _initial(e?.waistCm));
+    _armCtrl = TextEditingController(text: _initial(e?.armCm));
+    _chestCtrl = TextEditingController(text: _initial(e?.chestCm));
+    _thighCtrl = TextEditingController(text: _initial(e?.thighCm));
+    _notesCtrl = TextEditingController(text: e?.notes ?? '');
+    _measuredAt = e?.measuredAt ?? DateTime.now();
+  }
 
   @override
   void dispose() {
@@ -273,48 +366,133 @@ class _LogBodyMeasurementsSheetBodyState
     _armCtrl.dispose();
     _chestCtrl.dispose();
     _thighCtrl.dispose();
+    _notesCtrl.dispose();
     super.dispose();
   }
 
-  double? _parseOptional(String raw) {
+  ({double? value, String? error}) _parseBounded(
+    String raw, {
+    required double min,
+    required double max,
+    required String label,
+  }) {
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty) return (value: null, error: null);
     final parsed = parsePtBrDouble(trimmed);
-    if (parsed == null || parsed < 10 || parsed > 250) return -1;
-    return parsed;
+    if (parsed == null || parsed < min || parsed > max) {
+      return (
+        value: null,
+        error:
+            '$label deve estar entre ${min.round()} e ${max.round()} cm.',
+      );
+    }
+    return (value: parsed, error: null);
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _measuredAt,
+      firstDate: DateTime(2015),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _measuredAt = picked);
+    }
   }
 
   void _submit() {
-    final waist = _parseOptional(_waistCtrl.text);
-    final arm = _parseOptional(_armCtrl.text);
-    final chest = _parseOptional(_chestCtrl.text);
-    final thigh = _parseOptional(_thighCtrl.text);
-
-    if (waist == -1 || arm == -1 || chest == -1 || thigh == -1) {
-      setState(() => _errorText = 'Use valores válidos entre 10 e 250 cm.');
-      return;
-    }
-    if (waist == null && arm == null && chest == null && thigh == null) {
-      setState(() => _errorText = 'Informe pelo menos uma medida.');
-      return;
-    }
-    Navigator.pop(
-      context,
-      (waist: waist, arm: arm, chest: chest, thigh: thigh),
+    final waist = _parseBounded(
+      _waistCtrl.text,
+      min: 40,
+      max: 200,
+      label: 'Cintura',
     );
+    final arm = _parseBounded(
+      _armCtrl.text,
+      min: 15,
+      max: 80,
+      label: 'Braço',
+    );
+    final chest = _parseBounded(
+      _chestCtrl.text,
+      min: 50,
+      max: 200,
+      label: 'Peito',
+    );
+    final thigh = _parseBounded(
+      _thighCtrl.text,
+      min: 25,
+      max: 120,
+      label: 'Coxa',
+    );
+
+    if (waist.error != null ||
+        arm.error != null ||
+        chest.error != null ||
+        thigh.error != null) {
+      setState(() {
+        _waistError = waist.error;
+        _armError = arm.error;
+        _chestError = chest.error;
+        _thighError = thigh.error;
+        _formError = null;
+      });
+      return;
+    }
+
+    if (waist.value == null &&
+        arm.value == null &&
+        chest.value == null &&
+        thigh.value == null) {
+      setState(() {
+        _waistError = null;
+        _armError = null;
+        _chestError = null;
+        _thighError = null;
+        _formError = 'Informe pelo menos uma medida.';
+      });
+      return;
+    }
+
+    final note = _notesCtrl.text.trim();
+    Navigator.pop<_MeasurementDraft>(context, (
+      measuredAt: _measuredAt,
+      waist: waist.value,
+      arm: arm.value,
+      chest: chest.value,
+      thigh: thigh.value,
+      notes: note.isEmpty ? null : note,
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dateText = ptBrDateFormat("d 'de' MMM, yyyy").format(_measuredAt);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        OutlinedButton.icon(
+          onPressed: _pickDate,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+            alignment: Alignment.centerLeft,
+          ),
+          icon: LiftrIcon(
+            LiftrIconName.calendar,
+            size: 18,
+            color: colors.textSecondary,
+          ),
+          label: Text('Data: $dateText'),
+        ),
+        const SizedBox(height: 10),
         AppInput(
           label: 'Cintura (cm)',
           hint: 'Ex: 82,0',
           controller: _waistCtrl,
+          errorText: _waistError,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 10),
@@ -322,6 +500,7 @@ class _LogBodyMeasurementsSheetBodyState
           label: 'Braço (cm)',
           hint: 'Ex: 38,5',
           controller: _armCtrl,
+          errorText: _armError,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 10),
@@ -329,6 +508,7 @@ class _LogBodyMeasurementsSheetBodyState
           label: 'Peito (cm)',
           hint: 'Ex: 104,0',
           controller: _chestCtrl,
+          errorText: _chestError,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 10),
@@ -336,12 +516,19 @@ class _LogBodyMeasurementsSheetBodyState
           label: 'Coxa (cm)',
           hint: 'Ex: 60,5',
           controller: _thighCtrl,
+          errorText: _thighError,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
-        if (_errorText != null) ...[
+        const SizedBox(height: 10),
+        AppInput(
+          label: 'Observação (opcional)',
+          hint: 'Ex: em jejum pela manhã',
+          controller: _notesCtrl,
+        ),
+        if (_formError != null) ...[
           const SizedBox(height: 10),
           Text(
-            _errorText!,
+            _formError!,
             style: context.textTheme.labelSmall?.copyWith(
               color: colors.danger,
               fontWeight: FontWeight.w600,
@@ -350,7 +537,7 @@ class _LogBodyMeasurementsSheetBodyState
         ],
         const SizedBox(height: 16),
         AppButton.primary(
-          label: 'Salvar medidas',
+          label: widget.existing == null ? 'Salvar medidas' : 'Atualizar medidas',
           onPressed: _submit,
         ),
       ],

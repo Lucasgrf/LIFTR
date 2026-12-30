@@ -158,7 +158,7 @@ class SessionExerciseModel {
       'session_id': sessionId,
       'exercise_id': exerciseId,
       'sort_order': sortOrder,
-      if (encodedNotes != null) 'notes': encodedNotes,
+      'notes': ?encodedNotes,
       if (replacedExerciseId != null) 'replaced_exercise_id': replacedExerciseId,
       if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     };

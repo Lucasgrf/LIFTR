@@ -209,6 +209,7 @@ class TrainingPlansNotifier extends StateNotifier<AsyncValue<List<TrainingPlan>>
     }
     final useCase = _ref.read(getTrainingPlansUseCaseProvider);
     final result = await useCase.execute();
+    if (!mounted) return null;
 
     return result.fold(
       (plans) {
@@ -242,7 +243,7 @@ final activeTrainingPlanProvider = Provider<TrainingPlan?>((ref) {
   return plansAsync.when(
     data: (plans) => plans.where((p) => p.isActive).firstOrNull,
     loading: () => null,
-    error: (_, __) => null,
+    error: (_, _) => null,
   );
 });
 

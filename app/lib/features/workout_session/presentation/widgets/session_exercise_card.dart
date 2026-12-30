@@ -2018,22 +2018,32 @@ class _ExerciseNoteEditorBodyState extends State<_ExerciseNoteEditorBody> {
   }
 }
 
-class _SessionPlateauBanner extends StatelessWidget {
+class _SessionPlateauBanner extends StatefulWidget {
   const _SessionPlateauBanner({required this.insight});
 
   final ExercisePlateauInsight insight;
 
   @override
+  State<_SessionPlateauBanner> createState() => _SessionPlateauBannerState();
+}
+
+class _SessionPlateauBannerState extends State<_SessionPlateauBanner> {
+  bool _dismissed = false;
+
+  @override
   Widget build(BuildContext context) {
+    if (_dismissed) return const SizedBox.shrink();
+    final insight = widget.insight;
     final colors = context.appColors;
     final radius = context.appRadius;
     final deloadText = insight.suggestedDeloadWeightKg > 0
-        ? 'Deload sugerido: ${PlateauDeloadService.formatKg(insight.suggestedDeloadWeightKg)} kg (−12%)'
-        : 'Considere semana de deload (−12%)';
+        ? 'Deload sugerido: ${PlateauDeloadService.formatKg(insight.suggestedDeloadWeightKg)} kg (−12,5%)'
+        : 'Considere semana de deload (−12,5%)';
 
     return Semantics(
       button: true,
-      label: 'Platô detectado em ${insight.exerciseName}. Toque para ver opções de deload',
+      label:
+          'Platô detectado em ${insight.exerciseName}. Toque para ver opções de deload',
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Material(
@@ -2079,6 +2089,14 @@ class _SessionPlateauBanner extends StatelessWidget {
                         ],
                       ),
                     ),
+                  const SizedBox(height: 12),
+                  AppButton.secondary(
+                    label: 'Dispensar nesta sessão',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      if (mounted) setState(() => _dismissed = true);
+                    },
+                  ),
                 ],
               ),
             ),

@@ -7,7 +7,7 @@ format:
 	cd app && dart format lib test
 
 app-analyze:
-	cd app && flutter analyze --no-fatal-infos
+	cd app && flutter analyze
 
 app-test:
 	cd app && flutter test

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/theme/app_radius.dart';
@@ -142,13 +143,17 @@ class _FinishWorkoutModalState extends ConsumerState<FinishWorkoutModal> {
               );
             }
             ref.invalidate(trainingPlansStateProvider);
-          } catch (e) {
+          } catch (e, stack) {
+            appErrorLogger(
+              e,
+              stackTrace: stack,
+              context: 'FinishWorkoutModal.templateSync',
+            );
             if (mounted) {
               context.showSnackBar(
                 'Treino salvo, mas não foi possível atualizar a ficha.',
               );
             }
-            debugPrint('FinishWorkoutModal template sync failed: $e');
           }
         }
         ref.invalidate(liveSessionDetailProvider(widget.session.id));

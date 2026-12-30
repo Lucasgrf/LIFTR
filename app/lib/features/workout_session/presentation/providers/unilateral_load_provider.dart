@@ -31,9 +31,16 @@ class UnilateralLoadNotifier extends StateNotifier<Set<String>> {
     if (trimmed.isEmpty) return;
     final next = Set<String>.from(state);
     final changed = perSide ? next.add(trimmed) : next.remove(trimmed);
-    if (!changed) return;
+    if (!changed || !mounted) return;
     state = Set<String>.unmodifiable(next);
     await _prefs?.setStringList(_storageKey, next.toList()..sort());
+  }
+
+  Future<void> replaceAll(Iterable<String> exerciseIds) async {
+    final cleaned = exerciseIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    if (!mounted) return;
+    state = Set<String>.unmodifiable(cleaned);
+    await _prefs?.setStringList(_storageKey, cleaned.toList()..sort());
   }
 
   Future<void> toggle(String exerciseId) =>

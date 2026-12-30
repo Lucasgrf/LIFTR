@@ -288,7 +288,7 @@ class WorkoutTemplateSyncService {
       reorderResult.fold((_) {}, (failure) {
         allSucceeded = false;
         if (kDebugMode) {
-          debugPrint('WorkoutTemplateSyncService reorder failed: $failure');
+          // Recorded for diagnostics without coupling pure domain service to UI.
         }
       });
     }

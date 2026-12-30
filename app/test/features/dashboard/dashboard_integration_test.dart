@@ -67,12 +67,12 @@ void main() {
         dayOfWeek: 6, // Sábado
       );
 
-      final tActivePlanModel = TrainingPlanModel(
+      const tActivePlanModel = TrainingPlanModel(
         id: 'p-1',
         userId: 'u-1',
         name: 'Upper / Lower',
         isActive: true,
-        workouts: const [tWorkoutModel],
+        workouts: [tWorkoutModel],
       );
 
       final tCreatedSessionModel = WorkoutSessionModel(

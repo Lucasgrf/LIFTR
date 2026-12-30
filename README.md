@@ -1,4 +1,4 @@
-# LIFTR — Diário de Treino Offline-First (`v1.7.0`)
+# LIFTR — Diário de Treino Offline-First (`v1.8.0`)
 
 > **Abra o app, veja o próximo treino da fila, registre suas séries (com timer de descanso na tela de bloqueio e suporte offline) e acompanhe sua progressão — do primeiro treino ao Recap anual.**
 
@@ -6,10 +6,10 @@ App open-source em **Flutter + Supabase** focado no ciclo central: **treino → 
 
 ---
 
-## Release `v1.7.0` (Android APK) & Demo Web (Vercel)
+## Release `v1.8.0` (Android APK) & Demo Web (Vercel)
 
-- **Android APK (`v1.7.0`):** publicado automaticamente via [GitHub Releases](https://github.com/Lucasgrf/LIFTR/releases) (`.github/workflows/release-apk.yml`) com assinatura `arm64`, checksum SHA-256 e autoatualizador embutido no app (`AppUpdateService`).
-  - Release mais recente: [`v1.7.0-build.129`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.7.0-build.129)
+- **Android APK (`v1.8.0`):** publicado automaticamente via [GitHub Releases](https://github.com/Lucasgrf/LIFTR/releases) (`.github/workflows/release-apk.yml`) com **R8 + `shrinkResources`**, assinatura `arm64`, checksum SHA-256 obrigatório (*fail-closed*) e autoatualizador embutido no app (`AppUpdateService`).
+  - Release mais recente: [`v1.8.0-build.130`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.8.0-build.130)
   - Histórico completo de mudanças: [`CHANGELOG.md`](CHANGELOG.md)
   - Roadmap e critérios de versionamento: [`docs/ROADMAP.md`](docs/ROADMAP.md) · [`docs/VERSIONING.md`](docs/VERSIONING.md)
 - **Demo Web (Vercel):** [liftr-demo.vercel.app](https://liftr-demo.vercel.app)
@@ -102,8 +102,8 @@ App open-source em **Flutter + Supabase** focado no ciclo central: **treino → 
 cd app
 flutter pub get
 
-# Análise estática e suíte completa (574 testes)
-flutter analyze --no-fatal-infos --no-fatal-warnings
+# Análise estática estrita (0 erros, 0 warnings, 0 infos) e suíte completa (586 testes)
+flutter analyze
 flutter test
 
 # Rodar com Supabase conectado

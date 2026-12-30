@@ -118,7 +118,7 @@ class DartIoAppUpdateHttpClient implements AppUpdateHttpClient {
       sink = destination.openWrite();
       var received = 0;
 
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(const Duration(seconds: 30))) {
         if (isCancelled?.call() == true) {
           throw const AppUpdateCancelledException();
         }
@@ -226,12 +226,45 @@ class AppUpdateService {
     }
   }
 
+  static const Set<String> _allowedDownloadHosts = {
+    'github.com',
+    'api.github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+  };
+
+  static bool isTrustedDownloadUri(Uri uri) {
+    if (uri.scheme.toLowerCase() != 'https') return false;
+    final host = uri.host.toLowerCase();
+    return _allowedDownloadHosts.contains(host);
+  }
+
   Future<String> downloadAndVerifyApk(
     AppUpdateInfo info, {
     void Function(int received, int total)? onProgress,
     void Function()? onVerifying,
     bool Function()? isCancelled,
   }) async {
+    final apkUri = Uri.tryParse(info.apkDownloadUrl);
+    if (apkUri == null || !isTrustedDownloadUri(apkUri)) {
+      throw const AppUpdateIntegrityException(
+        'URL de download da atualização não é confiável (exige HTTPS no GitHub).',
+      );
+    }
+
+    final shaUrl = info.sha256DownloadUrl;
+    if (shaUrl == null || shaUrl.trim().isEmpty) {
+      throw const AppUpdateIntegrityException(
+        'A release não possui arquivo SHA-256 para validação de integridade.',
+      );
+    }
+    final shaUri = Uri.tryParse(shaUrl);
+    if (shaUri == null || !isTrustedDownloadUri(shaUri)) {
+      throw const AppUpdateIntegrityException(
+        'URL do checksum SHA-256 não é confiável (exige HTTPS no GitHub).',
+      );
+    }
+
     final cacheDirPath = await platform.getUpdatesCacheDir();
     if (cacheDirPath == null || cacheDirPath.isEmpty) {
       throw StateError('Diretório de cache de atualizações indisponível.');
@@ -239,16 +272,16 @@ class AppUpdateService {
 
     final updatesDir = Directory(cacheDirPath);
     if (!updatesDir.existsSync()) {
-      updatesDir.createSync(recursive: true);
+      await updatesDir.create(recursive: true);
     }
 
     // Remove stale APK/partial downloads to keep cache bounded.
     try {
-      for (final entity in updatesDir.listSync()) {
+      await for (final entity in updatesDir.list()) {
         if (entity is File &&
             (entity.path.endsWith('.apk') || entity.path.endsWith('.part'))) {
           try {
-            entity.deleteSync();
+            await entity.delete();
           } catch (_) {}
         }
       }
@@ -263,7 +296,7 @@ class AppUpdateService {
 
     try {
       await _httpClient.downloadToFile(
-        Uri.parse(info.apkDownloadUrl),
+        apkUri,
         partFile,
         onProgress: onProgress,
         isCancelled: isCancelled,
@@ -275,42 +308,39 @@ class AppUpdateService {
 
       onVerifying?.call();
 
-      final shaUrl = info.sha256DownloadUrl;
-      if (shaUrl != null && shaUrl.isNotEmpty) {
-        final shaResponse = await _httpClient.getText(
-          Uri.parse(shaUrl),
-          timeout: const Duration(seconds: 10),
-          headers: const {'User-Agent': 'LIFTR-Android-Updater'},
+      final shaResponse = await _httpClient.getText(
+        shaUri,
+        timeout: const Duration(seconds: 10),
+        headers: const {'User-Agent': 'LIFTR-Android-Updater'},
+      );
+      final expectedHash = shaResponse.statusCode == 200
+          ? RegExp(r'\b([a-fA-F0-9]{64})\b')
+              .firstMatch(shaResponse.body)
+              ?.group(1)
+              ?.toLowerCase()
+          : null;
+      if (expectedHash == null) {
+        throw const AppUpdateIntegrityException(
+          'Não foi possível validar o checksum SHA-256 da atualização.',
         );
-        final expectedHash = shaResponse.statusCode == 200
-            ? RegExp(r'\b([a-fA-F0-9]{64})\b')
-                .firstMatch(shaResponse.body)
-                ?.group(1)
-                ?.toLowerCase()
-            : null;
-        if (expectedHash == null) {
-          throw const AppUpdateIntegrityException(
-            'Não foi possível validar o checksum SHA-256 da atualização.',
-          );
-        }
+      }
 
-        final digest = await sha256.bind(partFile.openRead()).first;
-        if (digest.toString().toLowerCase() != expectedHash) {
-          throw const AppUpdateIntegrityException(
-            'O arquivo baixado falhou na verificação de integridade (SHA-256).',
-          );
-        }
+      final digest = await sha256.bind(partFile.openRead()).first;
+      if (digest.toString().toLowerCase() != expectedHash) {
+        throw const AppUpdateIntegrityException(
+          'O arquivo baixado falhou na verificação de integridade (SHA-256).',
+        );
       }
 
       if (targetFile.existsSync()) {
-        targetFile.deleteSync();
+        await targetFile.delete();
       }
       await partFile.rename(targetPath);
       return targetPath;
     } catch (_) {
       if (partFile.existsSync()) {
         try {
-          partFile.deleteSync();
+          await partFile.delete();
         } catch (_) {}
       }
       rethrow;

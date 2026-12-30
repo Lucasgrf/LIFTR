@@ -13,11 +13,10 @@ Registro de dívidas técnicas identificadas durante a execução da auditoria d
 - **Contexto:** `app/lib/features/workout_session/presentation/widgets/logged_set_row.dart` concentra hoje o modo compacto, o modo expandido (com drop-set e cardio), o stepper tátil e o diálogo numérico.
 - **Ação futura:** Dividir `logged_set_row.dart` em widgets dedicados e coesos (`compact`, `expanded` e `numeric_dialog`) em uma tarefa exclusiva de refatoração estrutural sem alteração visual, protegida pelos testes e goldens existentes (`baseline_goldens_test.dart`).
 
-## 3. [Prioridade Alta] Erros em produção não são registrados remotamente (`appErrorLogger`)
+## 3. [Parcialmente resolvido em `v1.8.0`] Erros em produção agora têm buffer local + exportação de diagnóstico (`DiagnosticLogBuffer`)
 
-- **Contexto:** Hoje o projeto não possui SDK de crash reporting configurado (Sentry ou Firebase Crashlytics ausentes do `pubspec.yaml` e de `app/lib/**`), e `appErrorLogger` em `app/lib/core/errors/user_facing_message.dart` grava apenas via `dart:developer` `log()`.
-- **Impacto:** Exceções capturadas e traduzidas para o usuário em builds `release` não são enviadas para um coletor remoto de telemetria.
-- **Ação futura:** Integrar um SDK de crash reporting (Sentry ou Crashlytics) e conectar `appErrorLogger` ao SDK em modo `kReleaseMode` em uma tarefa dedicada de observabilidade.
+- **Evolução em `v1.8.0`:** Adicionados `DiagnosticLogBuffer` (ring buffer de 200 eventos com redação de tokens/JWTs/e-mails), hooks globais em `main.dart` (`runZonedGuarded`, `FlutterError.onError`, `PlatformDispatcher.instance.onError`, `ErrorWidget.builder` em PT-BR) e botão **Exportar diagnóstico** em `Configurações` (JSON sem PII).
+- **Ação futura opcional:** Integrar um SDK remoto de crash reporting (Sentry ou Crashlytics) em `kReleaseMode` conectado ao `appErrorLogger`, caso o app ganhe base ampla de usuários externos.
 
 ## 4. Decisão arquitetural: estado de recuperação de senha não é persistido após fechamento do app
 

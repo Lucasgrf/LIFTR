@@ -49,21 +49,29 @@ class ExerciseMovementPreview extends StatelessWidget {
     final resolvedRadius =
         borderRadius ?? (size >= 96 ? radius.medium : radius.small);
     final inset = size >= 96 ? 6.0 : 2.0;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cachePx = shouldAnimate ? null : (size * dpr).round().clamp(32, 1024);
 
     final image = Image.asset(
       imagePath,
       width: size,
       height: size,
+      cacheWidth: cachePx,
+      cacheHeight: cachePx,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       errorBuilder: (context, error, stackTrace) => Image.asset(
         fallbackPath,
         width: size,
         height: size,
+        cacheWidth: cachePx,
+        cacheHeight: cachePx,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
       ),
     );
+
+    final content = shouldAnimate ? RepaintBoundary(child: image) : image;
 
     final preview = Container(
       width: size,
@@ -75,7 +83,7 @@ class ExerciseMovementPreview extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.all(inset),
-      child: Center(child: image),
+      child: Center(child: content),
     );
 
     if (excludeSemantics) {

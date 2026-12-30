@@ -316,12 +316,12 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.light(),
-              home: MediaQuery(
-                data: const MediaQueryData(
+              home: const MediaQuery(
+                data: MediaQueryData(
                   size: Size(320, 900),
                   textScaler: TextScaler.linear(2.0),
                 ),
-                child: const Scaffold(
+                child: Scaffold(
                   body: SingleChildScrollView(
                     child: ProgressWeightView(),
                   ),

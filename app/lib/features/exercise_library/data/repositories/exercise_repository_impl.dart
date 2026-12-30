@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/datasources/exercise_local_datasource.dart';
 import 'package:personal_fitness_os/features/exercise_library/data/datasources/exercise_remote_datasource.dart';
@@ -15,14 +16,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ExerciseRepositoryImpl implements ExerciseRepository {
   const ExerciseRepositoryImpl(
     this._remoteDataSource, {
-    ExerciseLocalDataSource? localDataSource,
-    NetworkInfo? networkInfo,
-    bool Function()? isOfflineMode,
-    void Function(bool offline)? onConnectivityFallback,
-  })  : _localDataSource = localDataSource,
-        _networkInfo = networkInfo,
-        _isOfflineMode = isOfflineMode,
-        _onConnectivityFallback = onConnectivityFallback;
+    this._localDataSource,
+    this._networkInfo,
+    this._isOfflineMode,
+    this._onConnectivityFallback,
+  });
 
   final ExerciseRemoteDataSource _remoteDataSource;
   final ExerciseLocalDataSource? _localDataSource;
@@ -59,6 +57,9 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
     }
 
     try {
+      if (local != null) {
+        await _flushPendingNotes(local);
+      }
       final models = await _remoteDataSource.fetchExercises();
       if (local != null) {
         try {
@@ -69,7 +70,14 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
           );
         }
       }
-      final entities = models.map((m) => m.toDomain()).toList();
+      final pending = local?.getPendingNotes() ?? const <String, String>{};
+      final entities = models
+          .map(
+            (m) => pending.containsKey(m.id)
+                ? m.toDomain().copyWith(personalNotes: pending[m.id])
+                : m.toDomain(),
+          )
+          .toList();
       return Success(entities);
     } on PostgrestException catch (e, stack) {
       if (local != null && isNetworkError(e)) {
@@ -216,6 +224,28 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
     }
   }
 
+  Future<void> _flushPendingNotes(ExerciseLocalDataSource local) async {
+    final pending = local.getPendingNotes();
+    if (pending.isEmpty) return;
+    for (final entry in pending.entries) {
+      try {
+        final model = await _remoteDataSource.updateExerciseNotes(
+          entry.key,
+          entry.value,
+        );
+        await local.clearPendingNote(entry.key);
+        await local.upsertExercise(model);
+      } catch (e, stack) {
+        appErrorLogger(
+          e,
+          stackTrace: stack,
+          context: 'ExerciseRepositoryImpl._flushPendingNotes(${entry.key})',
+        );
+        if (isNetworkError(e)) break;
+      }
+    }
+  }
+
   @override
   Future<Result<Exercise, Failure>> updateExerciseNotes({
     required String exerciseId,
@@ -224,6 +254,7 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
     Future<Result<Exercise, Failure>?> saveLocally() async {
       final local = _localDataSource;
       if (local == null) return null;
+      await local.setPendingNote(exerciseId, notes);
       final cached = local.getExerciseById(exerciseId);
       if (cached == null) return null;
       final updated = cached.toDomain().copyWith(personalNotes: notes);
@@ -240,6 +271,7 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
 
     try {
       final model = await _remoteDataSource.updateExerciseNotes(exerciseId, notes);
+      await _localDataSource?.clearPendingNote(exerciseId);
       await _localDataSource?.upsertExercise(model);
       return Success(model.toDomain());
     } on PostgrestException catch (e, stack) {

@@ -159,11 +159,11 @@ void main() {
       equipment: 'cable',
     );
 
-    Workout buildWorkout() => Workout(
+    Workout buildWorkout() => const Workout(
       id: 'w-1',
       trainingPlanId: 'p-1',
       name: 'Upper A',
-      exercises: const [
+      exercises: [
         WorkoutExercise(
           id: 'we-1',
           workoutId: 'w-1',
@@ -554,12 +554,12 @@ void main() {
         primaryMuscleGroup: 'chest',
         equipment: 'dumbbell',
       );
-      final plan = TrainingPlan(
+      const plan = TrainingPlan(
         id: 'p-1',
         userId: 'u-1',
         name: 'Upper/Lower',
         isActive: true,
-        workouts: const [
+        workouts: [
           Workout(
             id: 'w-1',
             trainingPlanId: 'p-1',
@@ -617,7 +617,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             sessionRepositoryProvider.overrideWithValue(mockSession),
             dashboardDataProvider.overrideWith(
-              (_) async => DashboardData(activePlan: plan),
+              (_) async => const DashboardData(activePlan: plan),
             ),
             sessionPreviousWeightsProvider('s-1').overrideWith(
               (_) async => const <String, double>{},

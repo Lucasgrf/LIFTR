@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -31,6 +33,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private var restTimerChannel: MethodChannel? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var activeRingtone: Ringtone? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -51,6 +55,7 @@ class MainActivity : FlutterActivity() {
         restTimerChannel = timerChannel
         RestTimerAlarmReceiver.onTimerActionListener = { action, endsAtEpochMs ->
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 timerChannel.invokeMethod(
                     "onNativeTimerAction",
                     mapOf(
@@ -111,8 +116,19 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "shareImage" -> handleShareImage(
+                    "shareImage" -> handleShareFile(
                         filePath = call.argument<String>("filePath"),
+                        mimeType = "image/png",
+                        allowedSubdir = "recaps",
+                        chooserTitle = "Compartilhar LIFTR Recap",
+                        text = call.argument<String>("text"),
+                        result = result,
+                    )
+                    "shareFile" -> handleShareFile(
+                        filePath = call.argument<String>("filePath"),
+                        mimeType = call.argument<String>("mimeType") ?: "application/octet-stream",
+                        allowedSubdir = call.argument<String>("subdir") ?: "exports",
+                        chooserTitle = call.argument<String>("title") ?: "Compartilhar arquivo LIFTR",
                         text = call.argument<String>("text"),
                         result = result,
                     )
@@ -124,7 +140,29 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         RestTimerAlarmReceiver.onTimerActionListener = null
         restTimerChannel = null
+        pendingNotificationPermissionResult = null
+        try {
+            activeRingtone?.stop()
+        } catch (_: Exception) {
+        }
+        activeRingtone = null
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            val pending = pendingNotificationPermissionResult
+            pendingNotificationPermissionResult = null
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pending?.success(granted)
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     private fun handleRequestNotificationPermission(result: MethodChannel.Result) {
@@ -133,15 +171,21 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
                     PackageManager.PERMISSION_GRANTED
-                if (!granted) {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        REQ_POST_NOTIFICATIONS,
-                    )
+                if (granted) {
+                    result.success(true)
+                    return
                 }
+                pendingNotificationPermissionResult?.success(false)
+                pendingNotificationPermissionResult = result
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    REQ_POST_NOTIFICATIONS,
+                )
+                return
             }
             result.success(true)
         } catch (e: Exception) {
+            pendingNotificationPermissionResult = null
             result.error("NOTIFICATION_PERMISSION_ERROR", e.message, null)
         }
     }
@@ -219,7 +263,18 @@ class MainActivity : FlutterActivity() {
             if (soundEnabled) {
                 val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 if (soundUri != null) {
+                    try {
+                        activeRingtone?.stop()
+                    } catch (_: Exception) {
+                    }
                     val ringtone = RingtoneManager.getRingtone(applicationContext, soundUri)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && ringtone != null) {
+                        ringtone.audioAttributes = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    }
+                    activeRingtone = ringtone
                     ringtone?.play()
                 }
             }
@@ -344,8 +399,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun handleShareImage(
+    private fun handleShareFile(
         filePath: String?,
+        mimeType: String,
+        allowedSubdir: String,
+        chooserTitle: String,
         text: String?,
         result: MethodChannel.Result,
     ) {
@@ -353,28 +411,39 @@ class MainActivity : FlutterActivity() {
             result.error("INVALID_ARGS", "Missing filePath", null)
             return
         }
+        val safeSubdir = when (allowedSubdir) {
+            "recaps", "exports" -> allowedSubdir
+            else -> {
+                result.error("INVALID_SUBDIR", "Disallowed share directory", null)
+                return
+            }
+        }
+        val safeMime = when (mimeType) {
+            "image/png", "application/json", "text/plain" -> mimeType
+            else -> "application/octet-stream"
+        }
         try {
-            val recapsDir = File(cacheDir, "recaps").canonicalFile
-            val imageFile = File(filePath).canonicalFile
-            if (!imageFile.exists() || !imageFile.path.startsWith(recapsDir.path + File.separator)) {
-                result.error("INVALID_FILE", "Recap image not found in cache directory", null)
+            val allowedDir = File(cacheDir, safeSubdir).canonicalFile
+            val targetFile = File(filePath).canonicalFile
+            if (!targetFile.exists() || !targetFile.path.startsWith(allowedDir.path + File.separator)) {
+                result.error("INVALID_FILE", "Shared file not found in cache directory", null)
                 return
             }
             val contentUri = FileProvider.getUriForFile(
                 this,
                 "$packageName.fileprovider",
-                imageFile,
+                targetFile,
             )
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
+                type = safeMime
                 putExtra(Intent.EXTRA_STREAM, contentUri)
-                clipData = ClipData.newUri(contentResolver, "LIFTR Recap", contentUri)
+                clipData = ClipData.newUri(contentResolver, chooserTitle, contentUri)
                 if (!text.isNullOrBlank()) {
                     putExtra(Intent.EXTRA_TEXT, text)
                 }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(sendIntent, "Compartilhar LIFTR Recap").apply {
+            val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(chooser)

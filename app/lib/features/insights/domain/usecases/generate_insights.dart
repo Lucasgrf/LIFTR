@@ -11,13 +11,11 @@ import 'package:personal_fitness_os/features/workout_session/domain/entities/wor
 
 class GenerateInsightsUseCase {
   const GenerateInsightsUseCase({
-    required HistoryRepository historyRepository,
-    required WeightRepository weightRepository,
-    required NutritionRepository nutritionRepository,
+    required this._historyRepository,
+    required this._weightRepository,
+    required this._nutritionRepository,
     this.engine = const DeterministicInsightsEngine(),
-  })  : _historyRepository = historyRepository,
-        _weightRepository = weightRepository,
-        _nutritionRepository = nutritionRepository;
+  });
 
   final HistoryRepository _historyRepository;
   final WeightRepository _weightRepository;

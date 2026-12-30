@@ -544,10 +544,13 @@ void main() {
           ),
           findsNothing,
         );
-        final listView = tester.widget<ListView>(find.byType(ListView));
-        expect((listView.padding! as EdgeInsets).bottom, 0);
+        final scrollFinder = find.byType(CustomScrollView);
+        expect(scrollFinder, findsOneWidget);
+        final scrollView = tester.widget<CustomScrollView>(scrollFinder);
+        final lastSliver = scrollView.slivers.last as SliverPadding;
+        expect((lastSliver.padding as EdgeInsets).bottom, 0);
 
-        final listBottom = tester.getRect(find.byType(ListView)).bottom;
+        final listBottom = tester.getRect(scrollFinder).bottom;
         final expectedSingleBottomInset = 34.0 + AppSpacing.defaults.xxl;
         expect(
           812.0 - listBottom,
@@ -568,8 +571,8 @@ void main() {
         expect(searchRect.top, greaterThanOrEqualTo(0));
         expect(searchRect.bottom, lessThanOrEqualTo(812.0 - 300.0));
 
-        // Dragging UP scrolls the ListView down and keeps the sheet open
-        final listFinder = find.byType(ListView);
+        // Dragging UP scrolls the CustomScrollView down and keeps the sheet open
+        final listFinder = find.byType(CustomScrollView);
         final scrollable = tester.state<ScrollableState>(
           find.descendant(of: listFinder, matching: find.byType(Scrollable)),
         );

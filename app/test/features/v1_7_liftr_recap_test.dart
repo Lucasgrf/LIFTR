@@ -24,14 +24,17 @@ class _FakeRecapExportService extends RecapExportService {
   String? lastSlug;
 
   @override
-  Future<String?> captureAndShare({
+  Future<RecapExportResult> captureAndShareResult({
     required GlobalKey boundaryKey,
     required String slug,
     String? shareText,
   }) async {
     exportCalls++;
     lastSlug = slug;
-    return '/tmp/recaps/liftr_recap_$slug.png';
+    return RecapExportResult(
+      status: RecapExportStatus.shared,
+      filePath: '/tmp/recaps/liftr_recap_$slug.png',
+    );
   }
 }
 

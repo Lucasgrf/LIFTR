@@ -127,7 +127,7 @@ void main() {
   group('GetExerciseByIdUseCase', () {
     test('should return exercise when valid ID is provided', () async {
       when(() => mockRepository.getExerciseById('1'))
-          .thenAnswer((_) async => Success(tExercise1));
+          .thenAnswer((_) async => const Success(tExercise1));
 
       final result = await getExerciseByIdUseCase.execute('1');
 

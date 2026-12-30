@@ -206,10 +206,10 @@ class SupabaseAiWorkoutRemoteDataSource implements AiWorkoutRemoteDataSource {
 /// without requiring a personal Supabase login or exposing `service_role`.
 class DemoAiWorkoutRemoteDataSource implements AiWorkoutRemoteDataSource {
   DemoAiWorkoutRemoteDataSource({
-    http.Client? httpClient,
+    this._httpClient,
     this.supabaseUrl,
     this.supabaseAnonKey,
-  }) : _httpClient = httpClient;
+  });
 
   final http.Client? _httpClient;
   final String? supabaseUrl;

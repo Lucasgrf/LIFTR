@@ -13,14 +13,11 @@ import 'package:personal_fitness_os/features/workout_session/domain/repositories
 
 class GetDashboardDataUseCase {
   const GetDashboardDataUseCase({
-    required TrainingRepository trainingRepository,
-    required SessionRepository sessionRepository,
-    required HistoryRepository historyRepository,
-    SessionLocalDataSource? localSessionDataSource,
-  }) : _trainingRepository = trainingRepository,
-       _sessionRepository = sessionRepository,
-       _historyRepository = historyRepository,
-       _localSessionDataSource = localSessionDataSource;
+    required this._trainingRepository,
+    required this._sessionRepository,
+    required this._historyRepository,
+    this._localSessionDataSource,
+  });
 
   final TrainingRepository _trainingRepository;
   final SessionRepository _sessionRepository;

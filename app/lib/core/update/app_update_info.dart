@@ -119,7 +119,6 @@ class AppUpdateInfo {
         break;
       }
     }
-    matchedSha ??= shaAssets.isNotEmpty ? shaAssets.first : null;
 
     return AppUpdateInfo(
       tagName: tagName,

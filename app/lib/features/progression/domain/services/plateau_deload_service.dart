@@ -186,7 +186,7 @@ class PlateauDeloadService {
       final tips = <DeloadActionTip>[
         DeloadActionTip(
           kind: DeloadActionKind.reduceWeight,
-          title: 'Deload de carga (−12%)',
+          title: 'Deload de carga (−12,5%)',
           subtitle: deloadKg > 0
               ? 'Reduza para ${formatKg(deloadKg)} kg por 1 semana focando em técnica limpa (RIR 3–4).'
               : 'Reduza a carga em 10–15% por 1 semana mantendo técnica limpa.',

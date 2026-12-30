@@ -146,14 +146,14 @@ void main() {
     ],
   );
 
-  final samplePlan = TrainingPlan(
+  const samplePlan = TrainingPlan(
     id: 'plan-1',
     userId: 'user-1',
     name: 'Full Body ABC',
     isActive: true,
     workouts: [
       sampleWorkout,
-      const Workout(id: 'wk-2', trainingPlanId: 'plan-1', name: 'Lower A'),
+      Workout(id: 'wk-2', trainingPlanId: 'plan-1', name: 'Lower A'),
     ],
   );
 

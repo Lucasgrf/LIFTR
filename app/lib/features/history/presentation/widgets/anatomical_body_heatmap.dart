@@ -295,7 +295,7 @@ class _AnatomicalSilhouettePainter extends CustomPainter {
     canvas.drawPath(silhouette, outlinePaint);
 
     // Subtle head oval
-    final headRect = const Rect.fromLTWH(39, 6, 22, 26);
+    const headRect = Rect.fromLTWH(39, 6, 22, 26);
     canvas.drawOval(headRect, bodyPaint);
     canvas.drawOval(headRect, outlinePaint);
 

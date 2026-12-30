@@ -76,7 +76,7 @@ void main() {
         WeightEntry(id: 'w-4', weightKg: 81.8, measuredAt: now.subtract(const Duration(days: 1))),
       ];
 
-      final goal = NutritionGoal(
+      const goal = NutritionGoal(
         id: 'g-1',
         userId: 'u-1',
         calories: 1800,

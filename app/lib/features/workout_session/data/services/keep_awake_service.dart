@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 
 /// Platform bridge that toggles Android's `FLAG_KEEP_SCREEN_ON` window flag
 /// during active workout sessions so the screen stays awake between sets.
@@ -24,9 +25,11 @@ class KeepAwakeService {
     } on MissingPluginException {
       // Test environment or unsupported host — safely ignore.
     } catch (e, stack) {
-      if (kDebugMode) {
-        debugPrint('KeepAwakeService.setEnabled($enabled) failed: $e\n$stack');
-      }
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'KeepAwakeService.setEnabled($enabled)',
+      );
     }
   }
 }
