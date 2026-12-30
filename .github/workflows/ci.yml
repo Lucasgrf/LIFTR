@@ -6,27 +6,71 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   flutter-app:
     name: Flutter Analyze & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.4'
+          channel: 'stable'
+          cache: true
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Upload golden failure diffs
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: golden-failures
+          path: |
+            app/test/goldens/failures
+            app/test/design/failures
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android-kotlin-compile:
+    name: Android Kotlin & Gradle Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: 'gradle'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - name: Build Android debug APK (arm64)
+        run: flutter build apk --debug --target-platform android-arm64 --dart-define=DEMO_MODE=true
 
   edge-functions:
     name: Deno Lint, Typecheck & Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x

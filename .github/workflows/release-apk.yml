@@ -24,11 +24,12 @@ jobs:
   build-and-release:
     name: Build & Publish Signed APK (arm64)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -81,7 +82,7 @@ jobs:
 
       - name: Analyze and test
         run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Decode Android release keystore
@@ -145,7 +146,7 @@ jobs:
           fi
 
       - name: Upload APK build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: liftr-arm64-release-build-${{ steps.version.outputs.build_number }}
           path: |

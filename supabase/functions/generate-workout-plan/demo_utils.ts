@@ -1,12 +1,19 @@
 import type { CatalogExercise } from "./grounding.ts";
 
 export const DEMO_RATE_LIMIT_MAX = 5;
+export const DEMO_GLOBAL_RATE_LIMIT_MAX = 60;
+export const DEMO_MAX_BUCKETS = 500;
+export const USER_RATE_LIMIT_MAX = 20;
 export const DEMO_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 
 const demoRateBuckets = new Map<string, number[]>();
+const demoGlobalBucket: number[] = [];
+const userRateBuckets = new Map<string, number[]>();
 
 export function resetDemoRateLimiter(): void {
   demoRateBuckets.clear();
+  demoGlobalBucket.length = 0;
+  userRateBuckets.clear();
 }
 
 export function buildFastThinkingConfig(
@@ -40,26 +47,30 @@ export function shouldRetrySameModel(errorMessage: string): boolean {
 }
 
 export function extractClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
+  // Prefer platform-set headers before x-forwarded-for, and use the rightmost
+  // non-empty hop in x-forwarded-for to reduce naive client spoofing.
   const cfIp = req.headers.get("cf-connecting-ip")?.trim();
   if (cfIp) return cfIp;
   const realIp = req.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const hops = forwarded.split(",").map((h) => h.trim()).filter(Boolean);
+    const rightmost = hops.at(-1);
+    if (rightmost) return rightmost;
+  }
   return "unknown";
 }
 
-export function checkDemoRateLimit(
-  ip: string,
-  nowMs = Date.now(),
-  maxRequests = DEMO_RATE_LIMIT_MAX,
-  windowMs = DEMO_RATE_LIMIT_WINDOW_MS,
+function checkBucket(
+  buckets: Map<string, number[]>,
+  key: string,
+  nowMs: number,
+  maxRequests: number,
+  windowMs: number,
 ): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
   const cutoff = nowMs - windowMs;
-  const existing = demoRateBuckets.get(ip) ?? [];
+  const existing = buckets.get(key) ?? [];
   const active = existing.filter((ts) => ts > cutoff);
 
   if (active.length >= maxRequests) {
@@ -68,19 +79,27 @@ export function checkDemoRateLimit(
       1,
       Math.ceil((oldest + windowMs - nowMs) / 1000),
     );
-    demoRateBuckets.set(ip, active);
+    buckets.set(key, active);
     return { allowed: false, remaining: 0, retryAfterSeconds };
   }
 
   active.push(nowMs);
-  demoRateBuckets.set(ip, active);
+  if (buckets.has(key)) {
+    buckets.delete(key);
+  }
+  buckets.set(key, active);
 
-  // Opportunistic cleanup so stale IPs do not accumulate indefinitely.
-  if (demoRateBuckets.size > 500) {
-    for (const [key, timestamps] of demoRateBuckets.entries()) {
+  // Bounded LRU-like eviction prevents unbounded memory growth under IP churn.
+  if (buckets.size > DEMO_MAX_BUCKETS) {
+    for (const [k, timestamps] of buckets.entries()) {
       if (timestamps.every((ts) => ts <= cutoff)) {
-        demoRateBuckets.delete(key);
+        buckets.delete(k);
       }
+    }
+    while (buckets.size > DEMO_MAX_BUCKETS) {
+      const oldestKey = buckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      buckets.delete(oldestKey);
     }
   }
 
@@ -89,6 +108,43 @@ export function checkDemoRateLimit(
     remaining: Math.max(0, maxRequests - active.length),
     retryAfterSeconds: 0,
   };
+}
+
+export function checkDemoRateLimit(
+  ip: string,
+  nowMs = Date.now(),
+  maxRequests = DEMO_RATE_LIMIT_MAX,
+  windowMs = DEMO_RATE_LIMIT_WINDOW_MS,
+  globalMax = DEMO_GLOBAL_RATE_LIMIT_MAX,
+): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
+  const cutoff = nowMs - windowMs;
+  const activeGlobal = demoGlobalBucket.filter((ts) => ts > cutoff);
+  demoGlobalBucket.length = 0;
+  demoGlobalBucket.push(...activeGlobal);
+
+  if (demoGlobalBucket.length >= globalMax) {
+    const oldest = demoGlobalBucket[0] ?? nowMs;
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((oldest + windowMs - nowMs) / 1000),
+    );
+    return { allowed: false, remaining: 0, retryAfterSeconds };
+  }
+
+  const perIp = checkBucket(demoRateBuckets, ip, nowMs, maxRequests, windowMs);
+  if (perIp.allowed) {
+    demoGlobalBucket.push(nowMs);
+  }
+  return perIp;
+}
+
+export function checkUserRateLimit(
+  userKey: string,
+  nowMs = Date.now(),
+  maxRequests = USER_RATE_LIMIT_MAX,
+  windowMs = DEMO_RATE_LIMIT_WINDOW_MS,
+): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
+  return checkBucket(userRateBuckets, userKey, nowMs, maxRequests, windowMs);
 }
 
 export const DEMO_FALLBACK_CATALOG: readonly CatalogExercise[] = [

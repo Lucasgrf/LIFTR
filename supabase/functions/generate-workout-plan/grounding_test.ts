@@ -316,11 +316,19 @@ Deno.test("demo rate limiter allows up to 5 requests per hour per IP and resets"
   resetDemoRateLimiter();
 });
 
-Deno.test("extractClientIp and DEMO_FALLBACK_CATALOG provide safe defaults", () => {
-  const req = new Request("https://example.com", {
+Deno.test("extractClientIp prefers trusted headers and rightmost x-forwarded-for hop", () => {
+  const reqForwarded = new Request("https://example.com", {
     headers: { "x-forwarded-for": "198.51.100.7, 10.0.0.1" },
   });
-  assertEquals(extractClientIp(req), "198.51.100.7");
+  assertEquals(extractClientIp(reqForwarded), "10.0.0.1");
+
+  const reqCf = new Request("https://example.com", {
+    headers: {
+      "cf-connecting-ip": "203.0.113.55",
+      "x-forwarded-for": "198.51.100.7, 10.0.0.1",
+    },
+  });
+  assertEquals(extractClientIp(reqCf), "203.0.113.55");
   assertEquals(DEMO_FALLBACK_CATALOG.length >= 15, true);
 });
 

@@ -24,6 +24,8 @@ app/ios/.symlinks/
 *.iml
 *.log
 *.g.dart~
+**/test/goldens/failures/
+**/test/design/failures/
 
 # Supabase & Deno
 supabase/.temp/
