@@ -110,7 +110,7 @@ Deno.test("handler never sends Gemini API key in URL query string and sanitizes 
       return Promise.resolve(
         new Response(
           JSON.stringify({
-            error: { message: "internal-project-12345 quota leak" },
+            error: { message: "internal-project-12345 backend crash" },
           }),
           { status: 500 },
         ),
