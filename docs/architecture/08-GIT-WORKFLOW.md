@@ -1,82 +1,89 @@
-# Fluxo de Versionamento e Git Workflow
+# Fluxo de Versionamento e Git Workflow (GitHub Flow)
 
-Este documento estabelece o fluxo de trabalho Git oficial do projeto **Personal Fitness OS (LIFTR)**.
+Este documento estabelece o fluxo de trabalho Git oficial do projeto **LIFTR (Personal Fitness OS)**.
+
+O repositório adota o **GitHub Flow**: simples, direto e com a branch `main` sempre estável e pronta para release.
+
+> **Regra obrigatória:** **nunca faça commit direto na `main`.** Toda alteração (código, documentação, testes ou configuração) deve passar por uma branch dedicada e um **Pull Request** revisado com CI verde.
 
 ---
 
 ## 1. Estrutura de Branches
 
-```
-main (produção / releases estáveis / tags)
+```text
+main (sempre estável / pronta para release)
   ▲
-  │ (PR de Release)
-develop (integração / desenvolvimento contínuo)
-  ▲
-  │ (PR de Feature / Bugfix)
-feat/* | fix/* | chore/* (branches de trabalho)
+  │ (Pull Request + revisão + CI verde)
+feat/* | fix/* | docs/* | refactor/* | chore/*
 ```
 
 | Branch | Propósito | Origem | Destino (Merge via PR) |
-|---|---|---|---|
-| `main` | Código de produção estável. Cada merge gera uma tag de versão (`v0.1.0`, `v0.2.0`). | - | - |
-| `develop` | Branch principal de desenvolvimento e integração de features. | `main` | `main` (via release) |
-| `feat/<nome>` | Desenvolvimento de uma nova feature ou conjunto de tasks SDD. | `develop` | `develop` |
-| `fix/<nome>` | Correção de bugs. | `develop` | `develop` |
-| `chore/<nome>` | Manutenções de infraestrutura, dependências ou configs. | `develop` | `develop` |
-| `hotfix/<nome>` | Correções emergenciais em produção. | `main` | `main` e `develop` |
+| :--- | :--- | :--- | :--- |
+| `main` | Código estável e publicável. Merges que alteram `app/**` disparam a release automática do APK assinado. | — | — |
+| `feat/<nome>` | Nova funcionalidade ou melhoria de produto. | `main` | `main` |
+| `fix/<nome>` | Correção de bug ou regressão. | `main` | `main` |
+| `docs/<nome>` | Alterações exclusivamente em documentação. | `main` | `main` |
+| `refactor/<nome>` | Refatoração sem mudança de comportamento. | `main` | `main` |
+| `chore/<nome>` | Manutenção de CI, dependências, scripts ou configs. | `main` | `main` |
+
+*(Branches de trabalho são curtas e removidas após o merge na `main`. Não utilizamos mais a branch `develop` do Git Flow.)*
 
 ---
 
-## 2. Ciclo de Vida de uma Feature
+## 2. Ciclo de Vida de uma Mudança (GitHub Flow)
 
 ```mermaid
-gitGraph
-    commit id: "v0.1.0" tag: "v0.1.0"
-    branch develop
-    checkout develop
-    commit id: "init develop"
-    branch feat/exercise-library
-    checkout feat/exercise-library
-    commit id: "feat(exercise): domain & data"
-    commit id: "feat(exercise): presentation & UI"
-    commit id: "test(exercise): unit & widget tests"
-    checkout develop
-    merge feat/exercise-library id: "PR #1: Exercise Library"
-    checkout main
-    merge develop id: "Release v0.2.0" tag: "v0.2.0"
+flowchart LR
+    A["main (atualizada)"] --> B["git checkout -b feat/nome"]
+    B --> C["Commits atômicos (Conventional Commits)"]
+    C --> D["Verificação local (analyze + test)"]
+    D --> E["Push + Pull Request -> main"]
+    E --> F["Code Review + CI verde"]
+    F --> G["Merge na main + delete branch"]
+    G --> H["Release APK automática (se app/** mudou)"]
 ```
 
-### Passo a passo obrigatório:
+### Passo a passo obrigatório
 
-1. **Atualizar `develop`:**
+1. **Atualizar a `main`:**
    ```bash
-   git checkout develop
-   git pull origin develop
+   git checkout main
+   git pull origin main
    ```
 
-2. **Criar a branch da feature:**
+2. **Criar uma branch curta a partir da `main`:**
    ```bash
-   git checkout -b feat/<nome-da-feature>
+   git checkout -b <tipo>/<nome-curto>
    ```
 
 3. **Desenvolver com commits atômicos (Conventional Commits):**
    - Um commit por objetivo técnico claro.
-   - Mensagens claras com escopo: `feat(exercise): implement exercise repository`.
+   - Mensagens objetivas em minúsculas com escopo opcional.
 
-4. **Testes e Verificação:**
-   - Executar `flutter analyze` e `flutter test` antes de abrir o PR.
-   - Garantir 0 erros de compilação e lint.
+4. **Verificar localmente antes de abrir o PR:**
+   - Alterações em `app/`: `flutter analyze --no-fatal-infos --no-fatal-warnings` e `flutter test`.
+   - Alterações em `supabase/functions/`: `deno lint`, `deno task check` e `deno test --allow-read --allow-env supabase/functions`.
 
-5. **Pull Request para `develop`:**
-   - Abrir PR de `feat/<nome-da-feature>` apontando para `develop`.
-   - Revisão e validação dos critérios de aceitação da task/spec.
-   - Merge na `develop`.
+5. **Abrir Pull Request apontando para `main`:**
+   ```bash
+   git push -u origin <tipo>/<nome-curto>
+   gh pr create --base main --head <tipo>/<nome-curto> --title "<tipo>(<escopo>): <título>" --body "<resumo e verificação>"
+   ```
 
-6. **Release para `main`:**
-   - Quando uma fase/marco do roadmap estiver completo na `develop`:
-   - Abrir PR de `develop` para `main`.
-   - Gerar a tag semver correspondente na `main` (ex: `v0.2.0`).
-   - Publicar a nova versão.
+6. **Revisão e CI:**
+   - Aguardar todos os checks do GitHub Actions (`Flutter Analyze & Test`, `Deno Lint, Typecheck & Tests` e preview Vercel quando aplicável) ficarem verdes.
+   - Fazer code review e resolver todos os apontamentos bloqueantes (e não-bloqueantes relevantes).
+
+7. **Merge na `main` e limpeza:**
+   ```bash
+   gh pr merge <numero> --merge --delete-branch
+   git checkout main
+   git pull origin main
+   ```
+
+8. **Versionamento e Release:**
+   - Toda mudança de versão segue o **SemVer 2.0.0** em [`docs/VERSIONING.md`](../VERSIONING.md) e o planejamento em [`docs/ROADMAP.md`](../ROADMAP.md).
+   - Quando um merge na `main` inclui alterações em `app/**`, o workflow [`.github/workflows/release-apk.yml`](../../.github/workflows/release-apk.yml) gera e publica automaticamente o APK assinado `arm64` + SHA-256 nas GitHub Releases usando a versão de `app/pubspec.yaml`.
 
 ---
 
@@ -84,7 +91,7 @@ gitGraph
 
 Formato: `<tipo>(<escopo opcional>): <descrição em minúsculas>`
 
-### Tipos permitidos:
+### Tipos permitidos
 - **`feat`**: Nova funcionalidade de produto ou arquitetura.
 - **`fix`**: Correção de bug.
 - **`docs`**: Alterações exclusivamente em documentação.
@@ -93,26 +100,8 @@ Formato: `<tipo>(<escopo opcional>): <descrição em minúsculas>`
 - **`test`**: Adição ou correção de testes.
 - **`chore`**: Atualização de build, dependências, scripts ou configs.
 
-### Exemplos:
-- `feat(exercise): add exercise list screen with search and filters`
-- `fix(progression): fix RIR calculation edge case for working sets`
-- `docs(sdd): add task specification for EXERCISE-001`
-- `test(progression): add unit tests for load progression engine`
-
----
-
-## 4. Integração com GitHub CLI (`gh` via Host)
-
-No ambiente de execução do agente (sandbox/Flatpak), comandos do GitHub CLI (`gh`) devem ser invocados através do host:
-
-```bash
-# Verificar status de autenticação
-flatpak-spawn --host gh auth status
-
-# Criar Pull Request para develop ao finalizar uma feature:
-flatpak-spawn --host gh pr create --base develop --head feat/<nome-da-feature> --title "feat(<escopo>): <título>" --body "<resumo das mudanças e critérios de aceitação>"
-
-# Criar Pull Request de Release para main ao finalizar uma fase:
-flatpak-spawn --host gh pr create --base main --head develop --title "release: vX.Y.Z" --body "<changelog da fase>"
-```
-
+### Exemplos
+- `feat(session): add pinned exercise notes inside active workout card`
+- `fix(session): prevent overflow on narrow viewports with large text scale`
+- `docs(governance): document SemVer policy and GitHub Flow workflow`
+- `test(progression): cover 1x ceiling hit rule`

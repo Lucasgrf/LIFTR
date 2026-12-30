@@ -7,7 +7,7 @@ Este arquivo orienta qualquer agente ou colaborador de IA que atue neste reposit
 - `app/` — Aplicativo mobile Flutter (Riverpod, GoRouter, cache local + outbox em `SharedPreferences`, motor determinístico de dupla progressão, autoatualizador APK).
 - `supabase/migrations/` — Migrações Postgres + RLS (uso pessoal/familiar multi-conta via Supabase Auth).
 - `supabase/functions/generate-workout-plan/` — Edge Function Deno para geração de planos de treino com Gemini grounded no catálogo `exercises`.
-- `docs/` — Documentação de referência e Design System em `docs/design/`.
+- `docs/` — Documentação de referência, Design System em `docs/design/`, política de versionamento SemVer em [`docs/VERSIONING.md`](docs/VERSIONING.md) e roadmap em [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 
@@ -29,7 +29,15 @@ Este arquivo orienta qualquer agente ou colaborador de IA que atue neste reposit
 
 ---
 
-## 3. Verificação Padrão Antes de Concluir Qualquer Tarefa
+## 3. Fluxo Git & Versionamento (Obrigatório)
+
+- **GitHub Flow (sem commit direto na `main`):** toda alteração (código, docs ou config) deve ser feita em uma branch curta criada a partir da `main` e integrada via **Pull Request** com revisão e CI verde. Consulte [`docs/architecture/08-GIT-WORKFLOW.md`](docs/architecture/08-GIT-WORKFLOW.md).
+- **SemVer 2.0.0:** siga estritamente [`docs/VERSIONING.md`](docs/VERSIONING.md) ao incrementar versões em `app/pubspec.yaml` (depois de `1.9.0` vem `1.10.0`; `2.0.0` só para mudança de geração/quebra real).
+- **Roadmap:** acompanhe o escopo planejado de cada versão em [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+---
+
+## 4. Verificação Padrão Antes de Concluir Qualquer Tarefa
 
 ### Alterações no Flutter (`app/`)
 ```bash
