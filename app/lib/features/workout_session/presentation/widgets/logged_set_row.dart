@@ -511,7 +511,9 @@ class _LoggedSetRowState extends State<LoggedSetRow> {
     final colors = context.appColors;
     final chosen = await showLiftrSheet<({SetType type, bool isFailure})>(
       context: context,
-      title: 'Tipo da série $_effectiveDisplayNumber',
+      title: _setType == SetType.warmup
+          ? 'Tipo da série (AQ)'
+          : 'Tipo da série $_effectiveDisplayNumber',
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
