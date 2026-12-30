@@ -63,6 +63,7 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final profile = await remote.fetchProfile();
+      if (!mounted) return;
       if (profile != null) {
         state = state.copyWith(isLoading: false, email: profile.email);
         final settingsNotifier = _ref.read(userSettingsProvider.notifier);
@@ -95,7 +96,7 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
         stackTrace: stackTrace,
         context: 'ProfileController.loadProfile',
       );
-      state = state.copyWith(isLoading: false);
+      if (mounted) state = state.copyWith(isLoading: false);
     }
   }
 
@@ -119,6 +120,7 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
         filePath,
         previousStoragePath: previousPath,
       );
+      if (!mounted) return false;
       _ref.read(userSettingsProvider.notifier).updateProfileIdentity(
             avatarUrl: result.avatarUrl,
             avatarStoragePath: result.storagePath,
@@ -126,14 +128,16 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
       state = state.copyWith(isUploadingAvatar: false);
       return true;
     } catch (e, st) {
-      state = state.copyWith(
-        isUploadingAvatar: false,
-        errorMessage: userFacingMessage(
-          e,
-          stackTrace: st,
-          context: 'ProfileController.uploadAvatar',
-        ),
-      );
+      if (mounted) {
+        state = state.copyWith(
+          isUploadingAvatar: false,
+          errorMessage: userFacingMessage(
+            e,
+            stackTrace: st,
+            context: 'ProfileController.uploadAvatar',
+          ),
+        );
+      }
       return false;
     }
   }
@@ -154,17 +158,19 @@ class ProfileController extends StateNotifier<ProfileControllerState> {
       await remote.removeAvatar(previousStoragePath);
       return true;
     } catch (e, st) {
-      _ref.read(userSettingsProvider.notifier).updateProfileIdentity(
-            avatarUrl: previousUrl,
-            avatarStoragePath: previousStoragePath,
-          );
-      state = state.copyWith(
-        errorMessage: userFacingMessage(
-          e,
-          stackTrace: st,
-          context: 'ProfileController.removeAvatar',
-        ),
-      );
+      if (mounted) {
+        _ref.read(userSettingsProvider.notifier).updateProfileIdentity(
+              avatarUrl: previousUrl,
+              avatarStoragePath: previousStoragePath,
+            );
+        state = state.copyWith(
+          errorMessage: userFacingMessage(
+            e,
+            stackTrace: st,
+            context: 'ProfileController.removeAvatar',
+          ),
+        );
+      }
       return false;
     }
   }

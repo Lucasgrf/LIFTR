@@ -147,6 +147,7 @@ class ExerciseListNotifier extends StateNotifier<AsyncValue<List<Exercise>>> {
     }
     final useCase = _ref.read(getExercisesUseCaseProvider);
     final result = await useCase.execute();
+    if (!mounted) return null;
 
     return result.fold(
       (exercises) {

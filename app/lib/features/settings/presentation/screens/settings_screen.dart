@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/supabase_config.dart';
+import 'package:personal_fitness_os/core/errors/diagnostic_log_buffer.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/extensions/context_extensions.dart';
 import 'package:personal_fitness_os/core/network/connectivity_providers.dart';
 import 'package:personal_fitness_os/core/theme/app_colors.dart';
@@ -17,6 +20,7 @@ import 'package:personal_fitness_os/core/update/app_update_service.dart';
 import 'package:personal_fitness_os/core/update/app_update_widgets.dart';
 import 'package:personal_fitness_os/core/utils/pt_br_copy_utils.dart';
 import 'package:personal_fitness_os/core/widgets/app_button.dart';
+import 'package:personal_fitness_os/core/widgets/app_input.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_confirm_dialog.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_editorial_page_header.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_icon.dart';
@@ -24,15 +28,21 @@ import 'package:personal_fitness_os/core/widgets/liftr_list_group.dart';
 import 'package:personal_fitness_os/core/widgets/liftr_sheet.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/body/data/repositories/weight_repository_impl.dart';
+import 'package:personal_fitness_os/features/body/domain/entities/body_measurement_entry.dart';
 import 'package:personal_fitness_os/features/body/domain/entities/weight_entry.dart';
+import 'package:personal_fitness_os/features/body/presentation/providers/body_measurements_provider.dart';
 import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/dashboard/presentation/providers/dashboard_providers.dart';
+import 'package:personal_fitness_os/features/exercise_library/presentation/providers/exercise_providers.dart';
+import 'package:personal_fitness_os/features/history/data/services/recap_export_service.dart';
 import 'package:personal_fitness_os/features/settings/presentation/providers/settings_providers.dart';
 import 'package:personal_fitness_os/features/training/domain/entities/training_plan.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
+import 'package:personal_fitness_os/features/weekly_comparison/presentation/providers/weekly_comparison_providers.dart';
 import 'package:personal_fitness_os/features/workout_session/data/repositories/session_repository_impl.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/presentation/providers/session_providers.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/providers/unilateral_load_provider.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -334,8 +344,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                             LiftrListRow(
                               label: 'Exportar meus dados',
-                              value: 'JSON',
+                              value: 'JSON v3',
                               onTap: () => _showExportModal(context, settings),
+                            ),
+                            LiftrListRow(
+                              label: 'Restaurar backup',
+                              value: 'Colar JSON',
+                              onTap: () => _showRestoreModal(context),
+                            ),
+                            LiftrListRow(
+                              label: 'Exportar diagnóstico',
+                              value: '${DiagnosticLogBuffer.instance.length} eventos',
+                              onTap: () => _exportDiagnostics(context, updateState),
+                            ),
+                            LiftrListRow(
+                              label: 'Limpar cache temporário',
+                              value: 'Recaps e exports',
+                              onTap: () => _clearTempCache(context),
                             ),
                           ],
                         ),
@@ -501,32 +526,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<({String json, int plansCount, int sessionsCount, int weightsCount})>
-      _buildFullExportBackup(UserSettingsState settings) async {
+  Future<
+      ({
+        String json,
+        int plansCount,
+        int sessionsCount,
+        int weightsCount,
+        int measurementsCount,
+        List<String> warnings,
+      })> _buildFullExportBackup(UserSettingsState settings) async {
+    final warnings = <String>[];
     final plans = <TrainingPlan>[];
     try {
       final loaded = ref.read(trainingPlansStateProvider).asData?.value;
       if (loaded != null && loaded.isNotEmpty) {
         plans.addAll(loaded);
       } else {
-        final localPlans = ref.read(trainingLocalDataSourceProvider)?.getAllPlans();
+        final localPlans =
+            ref.read(trainingLocalDataSourceProvider)?.getAllPlans();
         if (localPlans != null) {
           plans.addAll(localPlans.map((m) => m.toDomain()));
         }
       }
-    } catch (_) {}
+    } catch (e, stack) {
+      appErrorLogger(e, stackTrace: stack, context: 'ExportBackup.plans');
+      warnings.add('programas de treino');
+    }
 
     final sessionsById = <String, WorkoutSession>{};
     if (SupabaseConfig.isConfigured) {
       try {
         final historyRepo = ref.read(historyRepositoryProvider);
-        final res = await historyRepo.getCompletedSessions(limit: 200);
+        final res = await historyRepo.getCompletedSessions(limit: 500);
         res.fold((list) {
           for (final s in list) {
             sessionsById[s.id] = s;
           }
-        }, (_) {});
-      } catch (_) {}
+        }, (failure) {
+          appErrorLogger(failure, context: 'ExportBackup.remoteSessions');
+          warnings.add('histórico remoto de treinos');
+        });
+      } catch (e, stack) {
+        appErrorLogger(
+          e,
+          stackTrace: stack,
+          context: 'ExportBackup.remoteSessions',
+        );
+        warnings.add('histórico remoto de treinos');
+      }
     }
     try {
       final cachedSessions =
@@ -535,7 +582,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       for (final m in cachedSessions) {
         sessionsById.putIfAbsent(m.id, m.toDomain);
       }
-    } catch (_) {}
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'ExportBackup.localSessions',
+      );
+      warnings.add('cache local de treinos');
+    }
     final sessions = sessionsById.values.toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
 
@@ -543,13 +597,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (SupabaseConfig.isConfigured) {
       try {
         final weightRepo = ref.read(weightRepositoryProvider);
-        final res = await weightRepo.getWeightHistory(limit: 365);
+        final res = await weightRepo.getWeightHistory(limit: 1000);
         res.fold((list) {
           for (final w in list) {
             weightsById[w.id] = w;
           }
-        }, (_) {});
-      } catch (_) {}
+        }, (failure) {
+          appErrorLogger(failure, context: 'ExportBackup.remoteWeights');
+          warnings.add('histórico remoto de peso');
+        });
+      } catch (e, stack) {
+        appErrorLogger(
+          e,
+          stackTrace: stack,
+          context: 'ExportBackup.remoteWeights',
+        );
+        warnings.add('histórico remoto de peso');
+      }
     }
     try {
       final cachedWeights =
@@ -557,14 +621,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       for (final m in cachedWeights) {
         weightsById.putIfAbsent(m.id, m.toDomain);
       }
-    } catch (_) {}
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'ExportBackup.localWeights',
+      );
+      warnings.add('cache local de peso');
+    }
     final weights = weightsById.values.toList()
       ..sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
 
+    final measurements = ref.read(bodyMeasurementsProvider);
+    final unilateralIds = ref.read(unilateralLoadProvider).toList()..sort();
+
+    final personalNotes = <String, String>{};
+    try {
+      final exLocal = ref.read(exerciseLocalDataSourceProvider);
+      if (exLocal != null) {
+        for (final ex in exLocal.getExercises()) {
+          final note = ex.personalNotes?.trim() ?? '';
+          if (note.isNotEmpty) personalNotes[ex.id] = note;
+        }
+        personalNotes.addAll(exLocal.getPendingNotes());
+      }
+    } catch (e, stack) {
+      appErrorLogger(e, stackTrace: stack, context: 'ExportBackup.notes');
+      warnings.add('notas de exercícios');
+    }
+
+    var cardioLogsJson = <Map<String, dynamic>>[];
+    var weeklySnapshotsJson = <Map<String, dynamic>>[];
+    try {
+      final wcLocal = ref.read(weeklyComparisonLocalDataSourceProvider);
+      if (wcLocal != null) {
+        cardioLogsJson =
+            wcLocal.getAllCardioLogs().map((c) => c.toJson()).toList();
+        weeklySnapshotsJson = wcLocal
+            .getRecentWeeklySnapshots()
+            .map((s) => s.toJson())
+            .toList();
+      }
+    } catch (e, stack) {
+      appErrorLogger(e, stackTrace: stack, context: 'ExportBackup.weekly');
+      warnings.add('cardio e snapshots semanais');
+    }
+
     final payload = const JsonEncoder.withIndent('  ').convert({
       'app': 'liftr',
-      'schema_version': 2,
+      'schema_version': 3,
       'exported_at': DateTime.now().toIso8601String(),
+      if (warnings.isNotEmpty) 'export_warnings': warnings,
       'profile': {
         'name': settings.displayName,
         'biological_sex': settings.biologicalSex,
@@ -586,6 +693,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'machine_kg': settings.machineIncrementKg,
         },
       },
+      'unilateral_exercise_ids': unilateralIds,
+      'exercise_personal_notes': personalNotes,
+      'body_measurements': [for (final m in measurements) m.toJson()],
+      'cardio_logs': cardioLogsJson,
+      'weekly_snapshots': weeklySnapshotsJson,
       'training_plans': [
         for (final plan in plans)
           {
@@ -607,6 +719,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         'sort_order': we.sortOrder,
                         'sets_count': we.totalSetsCount,
                         if (we.notes != null) 'notes': we.notes,
+                        if (we.setTemplates.isNotEmpty)
+                          'set_templates': [
+                            for (final st in we.setTemplates)
+                              {
+                                'set_number': st.setNumber,
+                                'set_type': st.setType.name,
+                                'target_reps_min': st.targetRepsMin,
+                                'target_reps_max': st.targetRepsMax,
+                                'rest_seconds': st.restSeconds,
+                                if (st.targetRirMin != null)
+                                  'target_rir_min': st.targetRirMin,
+                                if (st.targetRirMax != null)
+                                  'target_rir_max': st.targetRirMax,
+                              },
+                          ],
                       },
                   ],
                 },
@@ -666,6 +793,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       plansCount: plans.length,
       sessionsCount: sessions.length,
       weightsCount: weights.length,
+      measurementsCount: measurements.length,
+      warnings: warnings,
     );
   }
 
@@ -678,11 +807,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final summary =
         '${pluralize(backup.plansCount, 'programa', 'programas')} · '
         '${pluralize(backup.sessionsCount, 'treino', 'treinos')} · '
-        '${pluralize(backup.weightsCount, 'registro de peso', 'registros de peso')}';
+        '${pluralize(backup.weightsCount, 'peso', 'pesos')} · '
+        '${pluralize(backup.measurementsCount, 'medida', 'medidas')}';
 
     showLiftrSheet<void>(
       context: context,
       title: 'Exportar dados',
+      isScrollable: true,
       builder: (ctx) {
         final colors = ctx.appColors;
         final radius = ctx.appRadius;
@@ -691,15 +822,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Backup completo ($summary)',
+              backup.warnings.isEmpty
+                  ? 'Backup completo v3 ($summary)'
+                  : 'Backup parcial v3 ($summary)',
               style: ctx.textTheme.labelMedium?.copyWith(
                 color: colors.textSecondary,
                 fontFeatures: AppTypography.tabularFeatures,
               ),
             ),
+            if (backup.warnings.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colors.danger.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(radius.small),
+                  border: Border.all(
+                    color: colors.danger.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  'Aviso: falha ao carregar ${backup.warnings.join(', ')}. O arquivo pode estar incompleto.',
+                  style: ctx.textTheme.labelSmall?.copyWith(
+                    color: colors.danger,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
+              constraints: const BoxConstraints(maxHeight: 240),
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -717,22 +870,177 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             AppButton.primary(
+              label: 'Compartilhar arquivo .json',
+              liftrIcon: LiftrIconName.share,
+              onPressed: () async {
+                final dateSlug = DateTime.now().toIso8601String().split('T').first;
+                final shared = await ref
+                    .read(recapExportServiceProvider)
+                    .shareTextFile(
+                      fileName: 'liftr_backup_$dateSlug.json',
+                      content: backup.json,
+                      title: 'Salvar backup LIFTR',
+                    );
+                if (!shared) {
+                  await Clipboard.setData(ClipboardData(text: backup.json));
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) {
+                  context.showSnackBar(
+                    shared
+                        ? 'Backup .json pronto para salvar ou enviar.'
+                        : 'Backup copiado para a área de transferência.',
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            AppButton.secondary(
               label: 'Copiar JSON',
               liftrIcon: LiftrIconName.copy,
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: backup.json));
-                Navigator.pop(ctx);
-                context.showSnackBar(
-                  'Backup completo copiado para a área de transferência',
-                );
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: backup.json));
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) {
+                  context.showSnackBar(
+                    'Backup copiado para a área de transferência.',
+                  );
+                }
               },
             ),
           ],
         );
       },
     );
+  }
+
+  Future<void> _showRestoreModal(BuildContext context) async {
+    await showLiftrSheet<void>(
+      context: context,
+      title: 'Restaurar backup',
+      subtitle: 'Cole um JSON exportado pelo LIFTR (v2 ou v3)',
+      isScrollable: true,
+      builder: (_) => _RestoreBackupSheetBody(
+        onRestore: (parsed) async {
+          var restoredItems = 0;
+          final rawMeasurements = parsed['body_measurements'];
+          if (rawMeasurements is List) {
+            final entries = <BodyMeasurementEntry>[];
+            for (final item in rawMeasurements) {
+              if (item is Map) {
+                try {
+                  final entry = BodyMeasurementEntry.fromJson(
+                    Map<String, dynamic>.from(item),
+                  );
+                  if (entry.id.isNotEmpty && entry.hasAnyValue) {
+                    entries.add(entry);
+                  }
+                } catch (_) {}
+              }
+            }
+            if (entries.isNotEmpty) {
+              await ref
+                  .read(bodyMeasurementsProvider.notifier)
+                  .replaceAll(entries);
+              restoredItems += entries.length;
+            }
+          }
+
+          final rawUnilateral = parsed['unilateral_exercise_ids'];
+          if (rawUnilateral is List) {
+            final ids = rawUnilateral.whereType<String>().toList();
+            await ref.read(unilateralLoadProvider.notifier).replaceAll(ids);
+            restoredItems += ids.length;
+          }
+
+          final rawNotes = parsed['exercise_personal_notes'];
+          final exLocal = ref.read(exerciseLocalDataSourceProvider);
+          if (rawNotes is Map && exLocal != null) {
+            for (final entry in rawNotes.entries) {
+              if (entry.key is String && entry.value is String) {
+                await exLocal.setPendingNote(
+                  entry.key as String,
+                  entry.value as String,
+                );
+                restoredItems++;
+              }
+            }
+          }
+
+          final rawTraining = parsed['training'];
+          if (rawTraining is Map) {
+            final settingsNotifier = ref.read(userSettingsProvider.notifier);
+            final rest = rawTraining['default_rest_seconds'];
+            if (rest is int && rest >= 30 && rest <= 600) {
+              settingsNotifier.setDefaultRestSeconds(rest);
+            }
+          }
+
+          if (context.mounted) {
+            context.showSnackBar(
+              'Backup restaurado ($restoredItems itens locais aplicados).',
+            );
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _exportDiagnostics(
+    BuildContext context,
+    AppUpdateState updateState,
+  ) async {
+    final versionLabel =
+        updateState.installedVersion?.formattedLabel ?? 'v1.8.0';
+    final pendingSessions =
+        ref.read(sessionLocalDataSourceProvider)?.pendingCount ?? 0;
+    final pendingWeights =
+        ref.read(weightLocalDataSourceProvider)?.pendingCount ?? 0;
+    final report = DiagnosticLogBuffer.instance.buildDiagnosticsReport(
+      appVersion: versionLabel,
+      pendingSessionOps: pendingSessions,
+      pendingWeightOps: pendingWeights,
+      isDemoMode: AppConfig.isDemoMode,
+    );
+    final shared = await ref.read(recapExportServiceProvider).shareTextFile(
+          fileName: 'liftr_diagnostics.json',
+          content: report,
+          title: 'Compartilhar diagnóstico LIFTR',
+        );
+    if (!shared) {
+      await Clipboard.setData(ClipboardData(text: report));
+    }
+    if (context.mounted) {
+      context.showSnackBar(
+        shared
+            ? 'Diagnóstico pronto para compartilhar (sem dados pessoais).'
+            : 'Diagnóstico copiado (sem dados pessoais).',
+      );
+    }
+  }
+
+  Future<void> _clearTempCache(BuildContext context) async {
+    try {
+      final removed =
+          await ref.read(recapExportServiceProvider).clearTemporaryExports();
+      if (context.mounted) {
+        context.showSnackBar(
+          removed == 0
+              ? 'Cache temporário já está limpo.'
+              : '$removed ${removed == 1 ? 'arquivo removido' : 'arquivos removidos'} do cache.',
+        );
+      }
+    } catch (e, stack) {
+      appErrorLogger(e, stackTrace: stack, context: 'Settings.clearTempCache');
+      if (context.mounted) {
+        context.showSnackBar(
+          'Não foi possível limpar o cache agora.',
+          isError: true,
+        );
+      }
+    }
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
@@ -756,6 +1064,148 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.go('/login');
       }
     }
+  }
+}
+
+class _RestoreBackupSheetBody extends StatefulWidget {
+  const _RestoreBackupSheetBody({required this.onRestore});
+
+  final Future<void> Function(Map<String, dynamic> parsed) onRestore;
+
+  @override
+  State<_RestoreBackupSheetBody> createState() =>
+      _RestoreBackupSheetBodyState();
+}
+
+class _RestoreBackupSheetBodyState extends State<_RestoreBackupSheetBody> {
+  final _ctrl = TextEditingController();
+  Map<String, dynamic>? _parsed;
+  String? _error;
+  bool _restoring = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _validate() {
+    final raw = _ctrl.text.trim();
+    if (raw.isEmpty) {
+      setState(() {
+        _parsed = null;
+        _error = 'Cole o conteúdo JSON do backup.';
+      });
+      return;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        setState(() {
+          _parsed = null;
+          _error = 'O JSON precisa ser um objeto válido.';
+        });
+        return;
+      }
+      final map = Map<String, dynamic>.from(decoded);
+      final version = map['schema_version'];
+      if (map['app'] != 'liftr' || (version != 2 && version != 3)) {
+        setState(() {
+          _parsed = null;
+          _error = 'Arquivo incompatível (esperado backup LIFTR v2 ou v3).';
+        });
+        return;
+      }
+      setState(() {
+        _parsed = map;
+        _error = null;
+      });
+    } catch (_) {
+      setState(() {
+        _parsed = null;
+        _error = 'JSON inválido. Verifique se o texto foi copiado por completo.';
+      });
+    }
+  }
+
+  Future<void> _confirmRestore() async {
+    final data = _parsed;
+    if (data == null || _restoring) return;
+    setState(() => _restoring = true);
+    try {
+      await widget.onRestore(data);
+      if (mounted) Navigator.pop(context);
+    } catch (e, stack) {
+      appErrorLogger(e, stackTrace: stack, context: 'Settings.restoreBackup');
+      if (mounted) {
+        setState(() {
+          _restoring = false;
+          _error = 'Falha ao restaurar dados locais.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final parsed = _parsed;
+    final measurementsCount =
+        parsed?['body_measurements'] is List
+            ? (parsed!['body_measurements'] as List).length
+            : 0;
+    final unilateralCount =
+        parsed?['unilateral_exercise_ids'] is List
+            ? (parsed!['unilateral_exercise_ids'] as List).length
+            : 0;
+    final notesCount =
+        parsed?['exercise_personal_notes'] is Map
+            ? (parsed!['exercise_personal_notes'] as Map).length
+            : 0;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppInput(
+          label: 'JSON do backup',
+          hint: '{ "app": "liftr", "schema_version": 3, ... }',
+          controller: _ctrl,
+          maxLines: 5,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            style: context.textTheme.labelSmall?.copyWith(
+              color: colors.danger,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        if (parsed != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Validado (v${parsed['schema_version']}): '
+            '$measurementsCount medidas · $unilateralCount unilaterais · $notesCount notas.',
+            style: context.textTheme.labelSmall?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppTypography.tabularFeatures,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        if (parsed == null)
+          AppButton.primary(label: 'Validar JSON', onPressed: _validate)
+        else
+          AppButton.primary(
+            label: _restoring ? 'Restaurando...' : 'Aplicar backup local',
+            isLoading: _restoring,
+            onPressed: _confirmRestore,
+          ),
+      ],
+    );
   }
 }
 

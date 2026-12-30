@@ -488,7 +488,7 @@ class _SessionMuscleHeatmapSectionState
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: LiftrEyebrow('Músculos trabalhados'),
               ),
               Text(

@@ -190,9 +190,7 @@ class LiftrRecapService {
     // Full-period muscle heatmap report
     final muscleReport = MuscleVolumeHeatmapService.computeForSessions(
       sessions: filtered,
-      period: period == RecapPeriod.annual
-          ? HeatmapPeriod.month
-          : HeatmapPeriod.month,
+      period: HeatmapPeriod.month,
     );
     final trainedSorted = muscleReport.trainedEntries;
     final topMuscleEntry = trainedSorted.firstOrNull;

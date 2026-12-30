@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
 import 'package:personal_fitness_os/features/body/data/datasources/weight_local_datasource.dart';
 import 'package:personal_fitness_os/features/body/data/datasources/weight_remote_datasource.dart';
@@ -430,13 +431,28 @@ class WeightRepositoryImpl implements WeightRepository {
               await local.removeOp(op.id);
               anySynced = true;
           }
-        } catch (e) {
+        } catch (e, stack) {
           if (_isNetworkLikeError(e)) {
             break;
           }
-          // Non-network error (e.g. deleted row / malformed payload) — skip op
-          // so it does not permanently block subsequent offline records.
-          await local.removeOp(op.id);
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'WeightRepositoryImpl.syncPendingOperations(${op.type.name})',
+          );
+          // Only drop permanent malformed-payload errors or idempotent deletes
+          // for rows that no longer exist. Preserve auth/401/403/429/5xx ops!
+          final isPermanentMalformed =
+              e is PostgrestException && (e.code == '22P02' || e.code == '23503');
+          final isAlreadyGoneDelete =
+              op.type == PendingWeightOpType.deleteEntry &&
+                  e is PostgrestException &&
+                  (e.code == 'PGRST116' || e.code == '404');
+          if (isPermanentMalformed || isAlreadyGoneDelete) {
+            await local.removeOp(op.id);
+          } else {
+            break;
+          }
         }
       }
     } finally {

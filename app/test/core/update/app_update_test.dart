@@ -133,18 +133,19 @@ Map<String, dynamic> _sampleReleaseJson({
       {
         'name': 'liftr-universal-release.apk',
         'browser_download_url':
-            'https://example.com/liftr-universal-release.apk',
+            'https://github.com/Lucasgrf/LIFTR/releases/download/$tagName/liftr-universal-release.apk',
         'size': 70000000,
       },
       {
         'name': 'liftr-arm64-release.apk',
-        'browser_download_url': 'https://example.com/liftr-arm64-release.apk',
+        'browser_download_url':
+            'https://github.com/Lucasgrf/LIFTR/releases/download/$tagName/liftr-arm64-release.apk',
         'size': 28000000,
       },
       {
         'name': 'liftr-arm64-release.apk.sha256',
         'browser_download_url':
-            'https://example.com/liftr-arm64-release.apk.sha256',
+            'https://github.com/Lucasgrf/LIFTR/releases/download/$tagName/liftr-arm64-release.apk.sha256',
         'size': 90,
       },
     ],
@@ -176,7 +177,7 @@ void main() {
       expect(parsed!.apkFileName, 'liftr-arm64-release.apk');
       expect(
         parsed.sha256DownloadUrl,
-        'https://example.com/liftr-arm64-release.apk.sha256',
+        'https://github.com/Lucasgrf/LIFTR/releases/download/v0.1.0-build.105/liftr-arm64-release.apk.sha256',
       );
       expect(parsed.buildNumber, 105);
       expect(parsed.versionName, '0.1.0');

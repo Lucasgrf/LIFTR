@@ -227,13 +227,13 @@ void main() {
         primaryMuscleGroup: 'chest',
         equipment: 'barbell',
       );
-      final se = SessionExercise(
+      const se = SessionExercise(
         id: 'se-1',
         sessionId: 's-1',
         exerciseId: 'ex-bench',
         exercise: bench,
         targetSetsCount: 3,
-        sets: const [
+        sets: [
           LoggedSet(
             id: 'ls-aq',
             sessionExerciseId: 'se-1',
@@ -467,7 +467,7 @@ void main() {
         await tester.tap(find.text('Concluir'));
         await tester.pump();
         expect(completedSeconds, isNotNull);
-        expect(completedSeconds!, greaterThanOrEqualTo(1));
+        expect(completedSeconds, greaterThanOrEqualTo(1));
       } finally {
         semanticsHandle.dispose();
       }

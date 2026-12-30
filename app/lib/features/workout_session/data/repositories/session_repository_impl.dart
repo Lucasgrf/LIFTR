@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/errors/result.dart';
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_local_datasource.dart';
 import 'package:personal_fitness_os/features/workout_session/data/datasources/session_remote_datasource.dart';
@@ -18,18 +19,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 class SessionRepositoryImpl implements SessionRepository {
-  const SessionRepositoryImpl(
+  SessionRepositoryImpl(
     this._remoteDataSource, {
-    SessionLocalDataSource? localDataSource,
-    NetworkInfo? networkInfo,
-    bool Function()? isOfflineMode,
-    void Function(bool offline)? onConnectivityFallback,
-    void Function(int count)? onPendingCountChanged,
-  })  : _localDataSource = localDataSource,
-        _networkInfo = networkInfo,
-        _isOfflineMode = isOfflineMode,
-        _onConnectivityFallback = onConnectivityFallback,
-        _onPendingCountChanged = onPendingCountChanged;
+    this._localDataSource,
+    this._networkInfo,
+    this._isOfflineMode,
+    this._onConnectivityFallback,
+    this._onPendingCountChanged,
+  });
 
   final SessionRemoteDataSource _remoteDataSource;
   final SessionLocalDataSource? _localDataSource;
@@ -39,6 +36,9 @@ class SessionRepositoryImpl implements SessionRepository {
   final void Function(int count)? _onPendingCountChanged;
 
   static const _uuid = Uuid();
+  static const int _maxPoisonOpRetries = 3;
+  Future<bool>? _activeSync;
+  final Map<String, int> _opFailureCounts = <String, int>{};
 
   Future<bool> _shouldUseOffline() async {
     if (_localDataSource == null) return false;
@@ -165,8 +165,8 @@ class SessionRepositoryImpl implements SessionRepository {
         payload: {
           'session': {
             'id': sessionId,
-            if (workoutId != null) 'workout_id': workoutId,
-            if (workoutName != null) 'workout_name': workoutName,
+            'workout_id': ?workoutId,
+            'workout_name': ?workoutName,
             'started_at': now.toUtc().toIso8601String(),
             'status': 'in_progress',
           },
@@ -268,8 +268,20 @@ class SessionRepositoryImpl implements SessionRepository {
   }
 
   /// Flushes locally queued workout operations to Supabase in FIFO order.
-  /// Returns true if all operations were synced (or queue was empty).
-  Future<bool> syncPendingOperations() async {
+  /// Coalesces concurrent calls behind a single-flight lock to avoid duplicate
+  /// replays and quarantines permanent malformed ops after repeated failures
+  /// so future sessions are never blocked indefinitely.
+  Future<bool> syncPendingOperations() {
+    final inFlight = _activeSync;
+    if (inFlight != null) return inFlight;
+    final run = _syncPendingOperationsInternal();
+    _activeSync = run;
+    return run.whenComplete(() {
+      if (identical(_activeSync, run)) _activeSync = null;
+    });
+  }
+
+  Future<bool> _syncPendingOperationsInternal() async {
     final local = _localDataSource;
     if (local == null) return true;
     final ops = local.getPendingOps();
@@ -281,7 +293,12 @@ class SessionRepositoryImpl implements SessionRepository {
     if (_isOfflineMode?.call() == true && _networkInfo != null) {
       try {
         if (!(await _networkInfo.isConnected)) return false;
-      } catch (_) {
+      } catch (e, stack) {
+        appErrorLogger(
+          e,
+          stackTrace: stack,
+          context: 'SessionRepositoryImpl._syncPendingOperations.connectivity',
+        );
         return false;
       }
     }
@@ -373,14 +390,30 @@ class SessionRepositoryImpl implements SessionRepository {
               }
               break;
           }
+          _opFailureCounts.remove(op.id);
           await local.removeOp(op.id);
-        } catch (e) {
+        } catch (e, stack) {
           if (isNetworkError(e)) {
             _onConnectivityFallback?.call(true);
             _notifyPendingCount();
             return false;
           }
-          // Keep other errors isolated; stop further dependent ops for safety.
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'SessionRepositoryImpl.syncPendingOperations(${op.type.name})',
+          );
+          final isPermanentClientError =
+              e is PostgrestException && (e.code == '22P02' || e.code == '23503');
+          if (isPermanentClientError) {
+            final failures = (_opFailureCounts[op.id] ?? 0) + 1;
+            _opFailureCounts[op.id] = failures;
+            if (failures >= _maxPoisonOpRetries) {
+              _opFailureCounts.remove(op.id);
+              await local.quarantineOp(op, e.toString());
+              continue;
+            }
+          }
           _notifyPendingCount();
           return false;
         } finally {
@@ -411,8 +444,8 @@ class SessionRepositoryImpl implements SessionRepository {
 
     try {
       final sessionData = {
-        if (workoutId != null) 'workout_id': workoutId,
-        if (workoutName != null) 'workout_name': workoutName,
+        'workout_id': ?workoutId,
+        'workout_name': ?workoutName,
         'started_at': DateTime.now().toUtc().toIso8601String(),
         'status': 'in_progress',
       };
@@ -609,15 +642,15 @@ class SessionRepositoryImpl implements SessionRepository {
       'set_type': LoggedSetModel.setTypeToString(setType),
       'weight_kg': weightKg,
       'reps_completed': repsCompleted,
-      if (durationSeconds != null) 'duration_seconds': durationSeconds,
-      if (rirActual != null) 'rir_actual': rirActual,
-      if (rpeActual != null) 'rpe_actual': rpeActual,
-      if (restSecondsActual != null) 'rest_seconds_actual': restSecondsActual,
+      'duration_seconds': ?durationSeconds,
+      'rir_actual': ?rirActual,
+      'rpe_actual': ?rpeActual,
+      'rest_seconds_actual': ?restSecondsActual,
       if (executionQuality != null)
         'execution_quality':
             LoggedSetModel.executionQualityToString(executionQuality),
       'is_warmup': effectiveIsWarmup,
-      if (notes != null) 'notes': notes,
+      'notes': ?notes,
       if (dropSets.isNotEmpty)
         'drop_sets': dropSets.map((d) => d.toJson()).toList()
       else if (existingSetId != null)
@@ -762,9 +795,7 @@ class SessionRepositoryImpl implements SessionRepository {
         'execution_quality':
             LoggedSetModel.executionQualityToString(set.executionQuality),
       'is_warmup': effectiveIsWarmup,
-      if (LoggedSetModel.attachFailureMarkerToNotes(set.notes, set.isFailure)
-          case final encodedNotes?)
-        'notes': encodedNotes,
+      'notes': ?LoggedSetModel.attachFailureMarkerToNotes(set.notes, set.isFailure),
       if (set.dropSets.isNotEmpty)
         'drop_sets': set.dropSets.map((d) => d.toJson()).toList(),
       if (set.completedAt != null)
@@ -833,7 +864,7 @@ class SessionRepositoryImpl implements SessionRepository {
       'session_id': sessionId,
       'exercise_id': exerciseId,
       'sort_order': sortOrder,
-      if (notes != null) 'notes': notes,
+      'notes': ?notes,
       'target_rest_seconds': targetRestSeconds,
       'target_sets_count': targetSetsCount,
     };
@@ -933,8 +964,7 @@ class SessionRepositoryImpl implements SessionRepository {
     final local = _localDataSource;
     final data = {
       'exercise_id': newExerciseId,
-      if (replacedExerciseId != null)
-        'replaced_exercise_id': replacedExerciseId,
+      'replaced_exercise_id': ?replacedExerciseId,
     };
 
     if (local != null && await _shouldUseOffline()) {
@@ -1033,10 +1063,10 @@ class SessionRepositoryImpl implements SessionRepository {
       'status': 'completed',
       'completed_at': completedAt.toUtc().toIso8601String(),
       'duration_seconds': durationSeconds,
-      if (perceivedExertion != null) 'perceived_exertion': perceivedExertion,
-      if (executionScore != null) 'execution_score': executionScore,
+      'perceived_exertion': ?perceivedExertion,
+      'execution_score': ?executionScore,
       if (mood != null) 'mood': mood.name,
-      if (notes != null) 'notes': notes,
+      'notes': ?notes,
     };
 
     Future<WorkoutSessionModel> saveCompletedOffline() async {

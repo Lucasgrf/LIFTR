@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 
+import 'package:personal_fitness_os/core/errors/diagnostic_log_buffer.dart';
 import 'package:personal_fitness_os/core/errors/failures.dart';
 import 'package:personal_fitness_os/core/network/network_info.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -19,12 +20,19 @@ void _defaultAppErrorLogger(
   StackTrace? stackTrace,
   String? context,
 }) {
+  final effectiveStack =
+      stackTrace ?? (error is Failure ? error.stackTrace : null);
+  DiagnosticLogBuffer.instance.record(
+    error: error,
+    stackTrace: effectiveStack,
+    context: context,
+  );
   developer.log(
     context != null ? '[$context] $error' : '$error',
     name: 'LIFTR.Error',
     level: 1000,
     error: error,
-    stackTrace: stackTrace ?? (error is Failure ? error.stackTrace : null),
+    stackTrace: effectiveStack,
   );
 }
 

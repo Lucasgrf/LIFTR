@@ -77,7 +77,7 @@ class NutritionRepositoryImpl implements NutritionRepository {
           'protein_grams': proteinGrams,
           'carbs_grams': carbsGrams,
           'fat_grams': fatGrams,
-          if (notes != null) 'notes': notes,
+          'notes': ?notes,
         });
         return model.toDomain();
       },

@@ -46,7 +46,7 @@ void main() {
     fatGrams: 70,
   );
 
-  final tMealFood = const MealFood(
+  const tMealFood = MealFood(
     id: 'mf-1',
     mealId: 'm-1',
     foodId: 'f-1',
@@ -63,7 +63,7 @@ void main() {
     dailyNutritionId: 'dn-1',
     name: 'Almoço',
     mealType: 'lunch',
-    foods: [tMealFood],
+    foods: const [tMealFood],
   );
 
   final tDaily = DailyNutrition(
@@ -212,7 +212,7 @@ void main() {
             mealType: 'lunch',
             foodId: 'f-1',
             quantityGrams: 150.0,
-          )).thenAnswer((_) async => Success(tMealFood));
+          )).thenAnswer((_) async => const Success(tMealFood));
 
       final result = await addFoodUseCase.execute(
         date: DateTime(2026, 8, 23),

@@ -24,13 +24,13 @@ void main() {
     movementPattern: 'cardio',
   );
 
-  final tPlan = TrainingPlan(
+  const tPlan = TrainingPlan(
     id: 'plan-1',
     userId: 'user-1',
     name: 'Upper / Lower do Lucas',
     description: 'Divisão de 4 dias com cardio ao final',
     isActive: true,
-    workouts: const [
+    workouts: [
       Workout(
         id: 'w-1',
         trainingPlanId: 'plan-1',

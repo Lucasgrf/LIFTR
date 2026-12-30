@@ -6,6 +6,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [`1.8.0`] — 2026-12-30
+
+Release: `v1.8.0-build.130` · PRs: [#64](https://github.com/Lucasgrf/LIFTR/pull/64) (CI/Backend), [#65](https://github.com/Lucasgrf/LIFTR/pull/65) (App)
+
+### Adicionado
+- **Observabilidade & Diagnóstico local zero-cost (`DiagnosticLogBuffer`):** ring buffer em memória (200 eventos) com redação automática de tokens, JWTs, e-mails e query params secretos; hooks globais `runZonedGuarded`, `FlutterError.onError`, `PlatformDispatcher.instance.onError` e `ErrorWidget.builder` em PT-BR no `main.dart`.
+- **Backup v3, Restore & Diagnóstico em `SettingsScreen`:** exportação inclui `body_measurements`, `unilateral_exercise_ids`, `exercise_personal_notes`, `cardio_logs`, `weekly_snapshots` e `set_templates`, exibe avisos explícitos se alguma fonte falhar, compartilha `.json` via share sheet nativo Android (`shareFile`), adiciona **Restaurar backup (JSON)**, **Exportar diagnóstico** (sem PII) e **Limpar cache temporário**.
+- **Android / R8 / ProGuard Hardening:** `isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`, `android:allowBackup="false"`, `network_security_config.xml` (sem cleartext), `SCHEDULE_EXACT_ALARM`, `onRequestPermissionsResult` real para `POST_NOTIFICATIONS`, guard `isFinishing || isDestroyed`, cleanup de `Ringtone` e compartilhamento seguro em `cacheDir/exports/`.
+- **Outbox & Offline-First à prova de perda de dados:** lock single-flight e quarentena dead-letter (`22P02`/`23503` após 3 tentativas) em `SessionRepositoryImpl`; escrita serializada em `SessionLocalDataSource`; `WeightRepositoryImpl` preserva operações em erros `401`/`403`/`429`/`5xx`; outbox de notas pessoais (`liftr_pending_exercise_notes_v1_<userId>`) em `ExerciseRepositoryImpl`; parsing por item em `BodyMeasurementsNotifier`.
+- **Updater *fail-closed*:** validação estrita SHA-256 obrigatória (match exato `${apkFileName}.sha256`), allowlist HTTPS de hosts GitHub e timeout de 30s no stream de download.
+- **UX, Performance & Higiene:** `LiftrRecapScreen` com navegação entre anos/meses anteriores, `LayoutBuilder` para zona de toque esquerda e modularização em `recap_slides.dart`; `BodyMeasurementsSection` com desfazer exclusão, edição, seletor de data, observação opcional e validação por métrica; `SwapExerciseSheet` lazy (`CustomScrollView` + `SliverList.builder`); `ExerciseMovementPreview` com `cacheWidth`/`cacheHeight` e `RepaintBoundary`; banner de platô com copy `−12,5%` e botão **Dispensar nesta sessão**.
+- **CI/CD & Supabase (PR #64):** job `Android Kotlin & Gradle Check`, menor privilégio (`permissions: contents: read`), `concurrency`, Node 24 (`checkout@v5`, `upload-artifact@v5`), `vercel@41`, migração SQL `20261230000001` (bucket `progress-photos` privado + RLS `(select auth.uid())` + 5 índices FK) e hardening da Edge Function `generate-workout-plan` (chave apenas via header `x-goog-api-key`, 16 KB max, disjuntor global demo, rate limit por usuário).
+
+### Corrigido & Qualidade
+- **`flutter analyze` estrito: `0` erros, `0` warnings e `0` infos** (reduzido de 86 infos; CI atualizado para bloquear qualquer issue).
+- `flutter_launcher_icons` movido para `dev_dependencies`, `pubspec.yaml` ordenado, 3 arquivos mortos removidos e `if (!mounted) return;` nos `StateNotifier`s com `await`.
+- `586 / 586` testes passando (nova suíte `v1_8_big_tech_hardening_test.dart`).
+
+---
+
 ## [`1.7.0`] — 2026-12-30
 
 Release: [`v1.7.0-build.129`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.7.0-build.129) · PR: [#62](https://github.com/Lucasgrf/LIFTR/pull/62)

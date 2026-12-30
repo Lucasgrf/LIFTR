@@ -684,6 +684,9 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                                   ids: const <String>{},
                                 ),
                               ),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
                               child: const Text('Desfazer'),
                             ),
                           ],

@@ -17,6 +17,7 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
 | **`v1.5.0`** | [`v1.5.0-build.127`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.5.0-build.127) | [#60](https://github.com/Lucasgrf/LIFTR/pull/60) | Mapa corporal anatômico vetorial e volume realizado (dia/semana/mês) |
 | **`v1.6.0`** | [`v1.6.0-build.128`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.6.0-build.128) | [#61](https://github.com/Lucasgrf/LIFTR/pull/61) | Detector de platô, sugestão de deload e medidas corporais |
 | **`v1.7.0`** | [`v1.7.0-build.129`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.7.0-build.129) | [#62](https://github.com/Lucasgrf/LIFTR/pull/62) | **LIFTR Recap (Anual & Mensal)** Stories 9:16 com exportação PNG |
+| **`v1.8.0`** | [`v1.8.0-build.130`](https://github.com/Lucasgrf/LIFTR/releases/tag/v1.8.0-build.130) | [#64](https://github.com/Lucasgrf/LIFTR/pull/64), [#65](https://github.com/Lucasgrf/LIFTR/pull/65) | Hardening Big Tech: R8/ProGuard, observabilidade local, outbox à prova de falhas, Backup v3 + Restore, CI Android & zero infos |
 
 *(Detalhes item a item de cada release estão em [`CHANGELOG.md`](../CHANGELOG.md).)*
 

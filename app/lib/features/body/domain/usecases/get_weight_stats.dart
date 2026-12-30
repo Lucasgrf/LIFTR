@@ -50,16 +50,16 @@ class GetWeightStatsUseCase {
             e.measuredAt.isBefore(cutoff7d))
         .toList();
 
-    double? avg7d = entries7d.isNotEmpty
+    final double? avg7d = entries7d.isNotEmpty
         ? entries7d.fold(0.0, (sum, e) => sum + e.weightKg) / entries7d.length
         : null;
-    double? avg14d = entries14d.isNotEmpty
+    final double? avg14d = entries14d.isNotEmpty
         ? entries14d.fold(0.0, (sum, e) => sum + e.weightKg) / entries14d.length
         : null;
-    double? avg30d = entries30d.isNotEmpty
+    final double? avg30d = entries30d.isNotEmpty
         ? entries30d.fold(0.0, (sum, e) => sum + e.weightKg) / entries30d.length
         : null;
-    double? avgPrev7d = entriesPrev7d.isNotEmpty
+    final double? avgPrev7d = entriesPrev7d.isNotEmpty
         ? entriesPrev7d.fold(0.0, (sum, e) => sum + e.weightKg) / entriesPrev7d.length
         : null;
 

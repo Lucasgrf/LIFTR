@@ -280,7 +280,7 @@ class SupabaseSessionRemoteDataSource implements SessionRemoteDataSource {
           _isMissingColumnError(e, 'execution_score')) {
         final stripped = Map<String, dynamic>.from(data)
           ..remove('execution_score');
-        return await runUpdate(stripped);
+        return runUpdate(stripped);
       }
       rethrow;
     }

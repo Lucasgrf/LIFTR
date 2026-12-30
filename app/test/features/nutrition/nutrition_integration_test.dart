@@ -60,12 +60,12 @@ void main() {
     fat: 5.6,
   );
 
-  final tMealModel = MealModel(
+  const tMealModel = MealModel(
     id: 'm-breakfast',
     dailyNutritionId: 'dn-1',
     name: 'Café da Manhã',
     mealType: 'breakfast',
-    foods: const [tMealFoodModel],
+    foods: [tMealFoodModel],
   );
 
   final tDailyModel = DailyNutritionModel(

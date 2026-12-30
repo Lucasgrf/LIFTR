@@ -222,92 +222,115 @@ class _SwapExerciseSheetState extends ConsumerState<SwapExerciseSheet> {
         ),
         const SizedBox(height: 10),
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.only(top: 4, bottom: widget.embedded ? 0 : 24),
-            children: [
+          child: CustomScrollView(
+            slivers: [
+              const SliverPadding(padding: EdgeInsets.only(top: 4)),
               if (suggestedList.isNotEmpty) ...[
-                const _SheetSectionLabel('Mesmo grupo muscular'),
-                ...suggestedList.map(
-                  (ex) => _SwapOptionRow(
-                    exercise: ex,
-                    subtitle: subtitleFor(ex, fallback: 'Mesmo grupo muscular'),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      widget.onSelect(ex);
-                      Navigator.pop(context);
-                    },
-                  ),
+                const SliverToBoxAdapter(
+                  child: _SheetSectionLabel('Mesmo grupo muscular'),
                 ),
-                const SizedBox(height: 12),
+                SliverList.builder(
+                  itemCount: suggestedList.length,
+                  itemBuilder: (ctx, i) {
+                    final ex = suggestedList[i];
+                    return _SwapOptionRow(
+                      exercise: ex,
+                      subtitle: subtitleFor(ex, fallback: 'Mesmo grupo muscular'),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onSelect(ex);
+                        Navigator.pop(context);
+                      },
+                    );
+                  },
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
               ],
               if (usedOtherList.isNotEmpty) ...[
-                const _SheetSectionLabel('Outros usados por você'),
-                ...usedOtherList.map(
-                  (ex) => _SwapOptionRow(
-                    exercise: ex,
-                    subtitle: subtitleFor(
-                      ex,
-                      fallback: ExerciseCard.getMuscleLabel(
-                        ex.primaryMuscleGroup,
-                      ),
-                    ),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      widget.onSelect(ex);
-                      Navigator.pop(context);
-                    },
-                  ),
+                const SliverToBoxAdapter(
+                  child: _SheetSectionLabel('Outros usados por você'),
                 ),
-                const SizedBox(height: 12),
+                SliverList.builder(
+                  itemCount: usedOtherList.length,
+                  itemBuilder: (ctx, i) {
+                    final ex = usedOtherList[i];
+                    return _SwapOptionRow(
+                      exercise: ex,
+                      subtitle: subtitleFor(
+                        ex,
+                        fallback: ExerciseCard.getMuscleLabel(
+                          ex.primaryMuscleGroup,
+                        ),
+                      ),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onSelect(ex);
+                        Navigator.pop(context);
+                      },
+                    );
+                  },
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
               ],
               if (catalogList.isNotEmpty) ...[
-                const _SheetSectionLabel('Catálogo completo'),
-                ...catalogList.map(
-                  (ex) => _SwapOptionRow(
-                    exercise: ex,
-                    subtitle: subtitleFor(
-                      ex,
-                      fallback: ExerciseCard.getMuscleLabel(
-                        ex.primaryMuscleGroup,
+                const SliverToBoxAdapter(
+                  child: _SheetSectionLabel('Catálogo completo'),
+                ),
+                SliverList.builder(
+                  itemCount: catalogList.length,
+                  itemBuilder: (ctx, i) {
+                    final ex = catalogList[i];
+                    return _SwapOptionRow(
+                      exercise: ex,
+                      subtitle: subtitleFor(
+                        ex,
+                        fallback: ExerciseCard.getMuscleLabel(
+                          ex.primaryMuscleGroup,
+                        ),
                       ),
-                    ),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      widget.onSelect(ex);
-                      Navigator.pop(context);
-                    },
-                  ),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onSelect(ex);
+                        Navigator.pop(context);
+                      },
+                    );
+                  },
                 ),
               ],
               if (suggestedList.isEmpty &&
                   usedOtherList.isEmpty &&
                   catalogList.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Nenhum exercício encontrado para "$_query".',
-                        textAlign: TextAlign.center,
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: colors.textSecondary,
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Nenhum exercício encontrado para "$_query".',
+                          textAlign: TextAlign.center,
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
-                      ),
-                      if (_query.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        AppButton.text(
-                          label: 'Limpar busca',
-                          liftrIcon: LiftrIconName.close,
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
+                        if (_query.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          AppButton.text(
+                            label: 'Limpar busca',
+                            liftrIcon: LiftrIconName.close,
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: widget.embedded ? 0 : 24),
+              ),
             ],
           ),
         ),

@@ -16,14 +16,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class TrainingRepositoryImpl implements TrainingRepository {
   const TrainingRepositoryImpl(
     this._remoteDataSource, {
-    TrainingLocalDataSource? localDataSource,
-    NetworkInfo? networkInfo,
-    bool Function()? isOfflineMode,
-    void Function(bool offline)? onConnectivityFallback,
-  })  : _localDataSource = localDataSource,
-        _networkInfo = networkInfo,
-        _isOfflineMode = isOfflineMode,
-        _onConnectivityFallback = onConnectivityFallback;
+    this._localDataSource,
+    this._networkInfo,
+    this._isOfflineMode,
+    this._onConnectivityFallback,
+  });
 
   final TrainingRemoteDataSource _remoteDataSource;
   final TrainingLocalDataSource? _localDataSource;
@@ -252,7 +249,7 @@ class TrainingRepositoryImpl implements TrainingRepository {
     try {
       final data = {
         'name': name,
-        if (description != null) 'description': description,
+        'description': ?description,
         'is_active': isActive,
         if (startDate != null) 'start_date': startDate.toIso8601String().split('T').first,
         if (endDate != null) 'end_date': endDate.toIso8601String().split('T').first,
@@ -296,11 +293,10 @@ class TrainingRepositoryImpl implements TrainingRepository {
       final data = {
         'training_plan_id': trainingPlanId,
         'name': name,
-        if (dayOfWeek != null) 'day_of_week': dayOfWeek,
+        'day_of_week': ?dayOfWeek,
         'sort_order': sortOrder,
-        if (notes != null) 'notes': notes,
-        if (estimatedDurationMinutes != null)
-          'estimated_duration_minutes': estimatedDurationMinutes,
+        'notes': ?notes,
+        'estimated_duration_minutes': ?estimatedDurationMinutes,
       };
 
       final model = await _remoteDataSource.insertWorkout(data);
@@ -327,7 +323,7 @@ class TrainingRepositoryImpl implements TrainingRepository {
         'workout_id': workoutId,
         'exercise_id': exerciseId,
         'sort_order': sortOrder,
-        if (notes != null) 'notes': notes,
+        'notes': ?notes,
       };
 
       final model = await _remoteDataSource.insertWorkoutExercise(data);

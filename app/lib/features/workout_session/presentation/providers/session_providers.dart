@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_fitness_os/core/constants/app_config.dart';
 import 'package:personal_fitness_os/core/constants/app_constants.dart';
@@ -23,21 +24,21 @@ import 'package:personal_fitness_os/features/workout_session/data/repositories/s
 import 'package:personal_fitness_os/features/workout_session/data/services/keep_awake_service.dart';
 import 'package:personal_fitness_os/features/workout_session/data/services/rest_timer_alert_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/entities/workout_session.dart';
-import 'package:personal_fitness_os/features/workout_session/domain/services/personal_record_service.dart';
-import 'package:personal_fitness_os/features/workout_session/presentation/providers/unilateral_load_provider.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/repositories/session_repository.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/services/personal_record_service.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/abandon_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/add_exercise_to_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/delete_logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/finish_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/get_active_workout_session.dart';
-import 'package:personal_fitness_os/features/workout_session/domain/usecases/reorder_session_exercises.dart';
-import 'package:personal_fitness_os/features/workout_session/domain/usecases/update_session_superset.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/get_workout_session_by_id.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/log_set.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/usecases/reorder_session_exercises.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/restore_logged_set.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/start_workout_session.dart';
 import 'package:personal_fitness_os/features/workout_session/domain/usecases/swap_session_exercise.dart';
+import 'package:personal_fitness_os/features/workout_session/domain/usecases/update_session_superset.dart';
+import 'package:personal_fitness_os/features/workout_session/presentation/providers/unilateral_load_provider.dart';
 import 'package:personal_fitness_os/routing/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -381,9 +382,9 @@ class RestTimerNotifier extends StateNotifier<RestTimerState> {
   }
 
   Future<void> syncWithNativeState() async {
-    if (!state.isRunning) return;
+    if (!mounted || !state.isRunning) return;
     final native = await _alertService.getNativeTimerState();
-    if (native == null || !state.isRunning) return;
+    if (!mounted || native == null || !state.isRunning) return;
     if (native.skipped) {
       stop();
       return;

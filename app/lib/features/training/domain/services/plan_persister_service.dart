@@ -16,10 +16,9 @@ import 'package:personal_fitness_os/features/workout_session/domain/services/res
 /// auto-creating missing custom exercises without duplication.
 class PlanPersisterService {
   const PlanPersisterService({
-    required TrainingRepository trainingRepository,
-    required ExerciseRepository exerciseRepository,
-  })  : _trainingRepository = trainingRepository,
-        _exerciseRepository = exerciseRepository;
+    required this._trainingRepository,
+    required this._exerciseRepository,
+  });
 
   final TrainingRepository _trainingRepository;
   final ExerciseRepository _exerciseRepository;

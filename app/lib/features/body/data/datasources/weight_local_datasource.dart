@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/features/body/data/models/weight_entry_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -106,22 +107,45 @@ class WeightLocalDataSource {
           if (_belongsToActiveUser(model)) {
             entries.add(model);
           }
-        } catch (_) {}
+        } catch (e, stack) {
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'WeightLocalDataSource.getAllEntries.item',
+          );
+        }
       }
       entries.sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
       return entries;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'WeightLocalDataSource.getAllEntries',
+      );
       return const [];
     }
   }
 
   Future<void> _writeEntries(List<WeightEntryModel> entries) async {
+    final pendingLocalIds = <String>{};
+    for (final op in getPendingOps()) {
+      final localId = op.payload['local_id'] as String?;
+      if (localId != null && localId.isNotEmpty) pendingLocalIds.add(localId);
+    }
     entries.sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
     final seen = <String>{};
-    final deduped = entries.where((e) => seen.add(e.id)).take(365).toList();
+    final deduped = entries.where((e) => seen.add(e.id)).toList();
+    final protected = deduped.where((e) => pendingLocalIds.contains(e.id)).toList();
+    final others = deduped
+        .where((e) => !pendingLocalIds.contains(e.id))
+        .take(365)
+        .toList();
+    final retained = [...protected, ...others]
+      ..sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
     await _prefs.setString(
       _effectiveEntriesKey,
-      jsonEncode(deduped.map((e) => e.toJson()).toList()),
+      jsonEncode(retained.map((e) => e.toJson()).toList()),
     );
   }
 
@@ -194,10 +218,21 @@ class WeightLocalDataSource {
         if (item is! Map) continue;
         try {
           ops.add(PendingWeightOp.fromJson(Map<String, dynamic>.from(item)));
-        } catch (_) {}
+        } catch (e, stack) {
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'WeightLocalDataSource.getPendingOps.item',
+          );
+        }
       }
       return ops;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'WeightLocalDataSource.getPendingOps',
+      );
       return <PendingWeightOp>[];
     }
   }

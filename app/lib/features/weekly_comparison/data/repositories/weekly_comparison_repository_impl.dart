@@ -17,14 +17,11 @@ import 'package:uuid/uuid.dart';
 
 class WeeklyComparisonRepositoryImpl implements WeeklyComparisonRepository {
   WeeklyComparisonRepositoryImpl({
-    required HistoryRepository historyRepository,
-    required WeeklyComparisonRemoteDataSource remoteDataSource,
-    WeeklyComparisonLocalDataSource? localDataSource,
-    SessionLocalDataSource? localSessionDataSource,
-  })  : _historyRepository = historyRepository,
-        _remoteDataSource = remoteDataSource,
-        _localDataSource = localDataSource,
-        _localSessionDataSource = localSessionDataSource;
+    required this._historyRepository,
+    required this._remoteDataSource,
+    this._localDataSource,
+    this._localSessionDataSource,
+  });
 
   final HistoryRepository _historyRepository;
   final WeeklyComparisonRemoteDataSource _remoteDataSource;
@@ -261,7 +258,7 @@ class WeeklyComparisonRepositoryImpl implements WeeklyComparisonRepository {
         'modality': trimmedModality,
         'duration_seconds': durationSeconds,
         'performed_at': ts.toIso8601String(),
-        if (trimmedNotes != null) 'notes': trimmedNotes,
+        'notes': ?trimmedNotes,
       });
       savedModel = remote;
       await local?.saveCardioLog(remote);

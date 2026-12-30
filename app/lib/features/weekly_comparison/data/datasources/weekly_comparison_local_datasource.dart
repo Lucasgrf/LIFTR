@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:personal_fitness_os/core/errors/user_facing_message.dart';
 import 'package:personal_fitness_os/core/utils/duration_formatter.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/data/models/cardio_log_model.dart';
 import 'package:personal_fitness_os/features/weekly_comparison/data/models/weekly_snapshot_model.dart';
@@ -55,10 +56,21 @@ class WeeklyComparisonLocalDataSource {
           if (_belongsToActiveUser(model.userId)) {
             logs.add(model);
           }
-        } catch (_) {}
+        } catch (e, stack) {
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'WeeklyComparisonLocalDataSource.getAllCardioLogs.item',
+          );
+        }
       }
       return logs;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'WeeklyComparisonLocalDataSource.getAllCardioLogs',
+      );
       return const [];
     }
   }
@@ -128,11 +140,22 @@ class WeeklyComparisonLocalDataSource {
           if (_belongsToActiveUser(model.userId)) {
             list.add(model);
           }
-        } catch (_) {}
+        } catch (e, stack) {
+          appErrorLogger(
+            e,
+            stackTrace: stack,
+            context: 'WeeklyComparisonLocalDataSource.getRecentWeeklySnapshots.item',
+          );
+        }
       }
       list.sort((a, b) => b.weekStart.compareTo(a.weekStart));
       return list;
-    } catch (_) {
+    } catch (e, stack) {
+      appErrorLogger(
+        e,
+        stackTrace: stack,
+        context: 'WeeklyComparisonLocalDataSource.getRecentWeeklySnapshots',
+      );
       return const [];
     }
   }

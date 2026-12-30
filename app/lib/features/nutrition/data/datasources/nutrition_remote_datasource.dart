@@ -247,7 +247,7 @@ class SupabaseNutritionRemoteDataSource implements NutritionRemoteDataSource {
     final dateStr = date.toIso8601String().split('T').first;
 
     // 1. Ensure daily_nutrition exists
-    var daily = await _supabaseClient
+    final daily = await _supabaseClient
         .from('daily_nutrition')
         .select('id')
         .eq('user_id', user.id)
@@ -270,7 +270,7 @@ class SupabaseNutritionRemoteDataSource implements NutritionRemoteDataSource {
     }
 
     // 2. Find or create meal for this mealType
-    var meal = await _supabaseClient
+    final meal = await _supabaseClient
         .from('meals')
         .select('id')
         .eq('daily_nutrition_id', dailyId)
