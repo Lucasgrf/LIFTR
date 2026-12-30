@@ -1,392 +1,143 @@
-# Personal Fitness OS — Arquitetura do Sistema
+# LIFTR — Arquitetura do Sistema (`v1.7.0`)
 
 ## Visão Geral
 
-A arquitetura segue o padrão **Clean Architecture** adaptado para Flutter, com separação clara entre camadas e responsabilidades. Cada feature é um módulo independente que segue a mesma estrutura interna.
+O **LIFTR** adota **Clean Architecture feature-first** adaptada para Flutter, com separação clara entre `presentation`, `domain` e `data`. A camada de domínio é Dart puro (testável sem framework) e concentra os motores de progressão, platô/deload, volume muscular e retrospectiva (`LIFTR Recap`).
 
 ```mermaid
 graph TB
     subgraph "Presentation Layer"
-        Screens["Screens / Pages"]
-        Widgets["Widgets"]
-        Controllers["Controllers / Notifiers"]
+        Screens["Screens (GoRouter)"]
+        Widgets["Widgets (LIFTR v3)"]
+        Providers["Riverpod Providers / Notifiers"]
     end
 
-    subgraph "Domain Layer"
+    subgraph "Domain Layer (Dart puro)"
+        Services["Domain Services\n(Progression, Plateau/Deload,\nHeatmap, LiftrRecap)"]
         UseCases["Use Cases"]
         Entities["Entities"]
         RepoInterfaces["Repository Interfaces"]
     end
 
     subgraph "Data Layer"
-        Repositories["Repository Implementations"]
-        RemoteDS["Remote Data Source (Supabase)"]
-        LocalDS["Local Data Source (Drift/SQLite)"]
-        Models["Data Models (DTOs)"]
+        Repositories["Repository Impls"]
+        RemoteDS["Remote Data Source\n(Supabase)"]
+        LocalDS["Local Data Source\n(SharedPreferences + Outbox)"]
+        PlatformDS["Native Services\n(Android MethodChannels)"]
     end
 
-    subgraph "External"
-        Supabase["Supabase (PostgreSQL + Auth + Storage)"]
-        SQLite["SQLite Local"]
+    subgraph "External / OS"
+        Supabase["Supabase (Postgres + RLS + Auth + Edge)"]
+        Android["Android OS (AlarmManager, FileProvider)"]
     end
 
-    Screens --> Controllers
-    Controllers --> UseCases
+    Screens --> Providers
+    Providers --> UseCases
+    Providers --> Services
     UseCases --> RepoInterfaces
     Repositories -.->|implements| RepoInterfaces
     Repositories --> RemoteDS
     Repositories --> LocalDS
+    Providers --> PlatformDS
     RemoteDS --> Supabase
-    LocalDS --> SQLite
-    Models --> RemoteDS
-    Models --> LocalDS
-    Entities --> UseCases
-
-    style Screens fill:#6C5CE7,color:#fff
-    style Controllers fill:#6C5CE7,color:#fff
-    style Widgets fill:#6C5CE7,color:#fff
-    style UseCases fill:#00B894,color:#fff
-    style Entities fill:#00B894,color:#fff
-    style RepoInterfaces fill:#00B894,color:#fff
-    style Repositories fill:#0984E3,color:#fff
-    style RemoteDS fill:#0984E3,color:#fff
-    style LocalDS fill:#0984E3,color:#fff
-    style Models fill:#0984E3,color:#fff
-    style Supabase fill:#3ECF8E,color:#fff
-    style SQLite fill:#FF6B35,color:#fff
+    PlatformDS --> Android
 ```
 
 ---
 
-## Camadas
+## Módulos em `app/lib/features/`
 
-### 1. Presentation Layer (Roxo)
+| Feature | Responsabilidade Principal |
+|---------|---------------------------|
+| `auth` | Login, cadastro e recuperação de senha PKCE (Supabase Auth) |
+| `onboarding` | Fluxo inicial de perfil, objetivo e experiência |
+| `dashboard` | Tela `Hoje` com carrossel de fila rotativa e resumo |
+| `training` | Programas, fichas, reordenação, fila rotativa e gerador IA (Gemini) |
+| `workout_session` | Sessão ativa, séries, `AQ`, timer isométrico, bi-sets, notas fixas, descanso nativo Android e `SessionSummaryScreen` |
+| `exercise_library` | Catálogo local com GIFs/previews embutidos e troca rápida |
+| `progression` | `ProgressionEngine` (dupla progressão `1×`, PRs) e `PlateauDeloadService` |
+| `body` | Histórico/tendência de peso (offline-first) e `BodyMeasurementsSection` |
+| `history` | Aba `Progresso` (5 segmentos), `MuscleVolumeHeatmapService`, `AnatomicalBodyHeatmap`, `LiftrRecapService`, `RecapExportService` e `LiftrRecapScreen` |
+| `weekly_comparison` | Comparação semanal e registro de cardio |
+| `profile` | Perfil corporal e avatar |
+| `settings` | Preferências, controles nativos, backup JSON e autoatualizador APK |
+| `insights` / `nutrition` | Módulos legados/auxiliares presentes na árvore (fora do fluxo central da barra inferior) |
 
-**Responsabilidade:** Interface do usuário e estado da UI.
-
-| Componente | Papel |
-|-----------|-------|
-| **Screens** | Páginas completas (DashboardScreen, WorkoutScreen) |
-| **Widgets** | Componentes reutilizáveis da feature |
-| **Controllers/Notifiers** | Gerenciam estado da UI via Riverpod. Chamam use cases |
-
-**Regras:**
-- Nunca acessa banco de dados ou API diretamente
-- Nunca contém regras de negócio (ex: lógica de progressão)
-- Apenas chama use cases e reage ao estado
-
-### 2. Domain Layer (Verde)
-
-**Responsabilidade:** Regras de negócio puras, independentes de framework.
-
-| Componente | Papel |
-|-----------|-------|
-| **Entities** | Objetos de domínio imutáveis (Exercise, Workout, WeightEntry) |
-| **Use Cases** | Operações de negócio (RecordWorkoutSession, CalculateProgression) |
-| **Repository Interfaces** | Contratos abstratos que a camada de dados implementa |
-
-**Regras:**
-- Zero dependências de Flutter, Supabase ou qualquer pacote externo
-- Dart puro — pode ser testado unitariamente sem mocks de framework
-- **É aqui que vivem as regras de progressão de carga**
-
-### 3. Data Layer (Azul)
-
-**Responsabilidade:** Acesso a dados e transformação.
-
-| Componente | Papel |
-|-----------|-------|
-| **Repository Impls** | Implementam as interfaces do domínio |
-| **Remote Data Source** | Comunicação com Supabase (queries, inserts, RPC) |
-| **Local Data Source** | Cache local SQLite via Drift |
-| **Models (DTOs)** | Data Transfer Objects para serialização/deserialização |
-
-**Regras:**
-- Transforma DTOs ↔ Entities
-- Decide se busca do cache local ou da API remota
-- Implementa estratégia de sync/cache
+*(Widgets compartilhados em `app/lib/core/widgets/` nunca importam arquivos de `app/lib/features/**`.)*
 
 ---
 
-## Padrão por Feature
+## Serviços Puros de Domínio em Destaque
 
-Cada feature segue a mesma estrutura:
+- **`ProgressionEngine` (`progression/domain/services/`):** dupla progressão com regra `1×` no topo da faixa, sugestão de aumento (`↑ +X kg`) e detecção de recordes (carga, `1RM` estimado, volume).
+- **`PlateauDeloadService` (`progression/domain/services/`):** identifica estagnação (3+ sessões sem evolução ou queda de performance) e sugere deload (`-10%` / `-15%`), variação de exercício ou ajuste da faixa de reps.
+- **`MuscleVolumeHeatmapService` (`history/domain/services/`):** agrega séries válidas realizadas (`1,0×` primário, `0,5×` secundário) por Dia (sessão), Semana (`MEV`–`MRV`) e Mês (equilíbrio empurrar/puxar e superior/inferior). Expõe `computeForSessions(...)` para reuso pelo Recap.
+- **`LiftrRecapService` (`history/domain/services/`):** gera `LiftrRecapData` para períodos `Anual` e `Mensal` (treinos, horas, maior *streak*, tonelagem com analogias, músculo principal, exercício assinatura e Top 3 evoluções).
 
-```
-lib/features/training/
-├── data/
-│   ├── datasources/
-│   │   ├── training_remote_datasource.dart
-│   │   └── training_local_datasource.dart
-│   ├── models/
-│   │   ├── training_plan_model.dart
-│   │   └── workout_model.dart
-│   └── repositories/
-│       └── training_repository_impl.dart
-│
-├── domain/
-│   ├── entities/
-│   │   ├── training_plan.dart
-│   │   └── workout.dart
-│   ├── repositories/
-│   │   └── training_repository.dart          # Interface abstrata
-│   └── usecases/
-│       ├── create_training_plan.dart
-│       ├── get_active_training_plan.dart
-│       ├── get_today_workout.dart
-│       └── reorder_exercises.dart
-│
-└── presentation/
-    ├── screens/
-    │   ├── training_plan_screen.dart
-    │   ├── workout_detail_screen.dart
-    │   └── create_training_plan_screen.dart
-    ├── widgets/
-    │   ├── exercise_card.dart
-    │   ├── set_row.dart
-    │   └── workout_summary_card.dart
-    └── providers/
-        ├── training_providers.dart
-        └── workout_state.dart
+---
+
+## Persistência Local & Convenções Zero-Migration (`1.x`)
+
+Todas as chaves de cache e outbox em `SharedPreferences` são isoladas por `activeUserIdProvider`:
+
+- **Sessões e peso offline-first:** `SessionLocalDataSource` e `WeightLocalDataSource` mantêm cache + fila pendente (`outbox`) sincronizada automaticamente na reconexão, resume ou troca de aba.
+- **Extensões `v1.3`–`v1.6` sem migração de banco:**
+  - Série até a falha (`F`): marcador `__FAIL__:1`.
+  - Bi-set / supersérie: marcador `__SS__:<group>`.
+  - Carga unilateral (*por lado*): `liftr_unilateral_per_side_ids_$userId`.
+  - Medidas corporais (cintura, braço, peito, coxa): `liftr_body_measurements_$userId`.
+
+---
+
+## Canais Nativos Android (`MethodChannel`)
+
+Implementados em `MainActivity.kt` e `RestTimerAlarmReceiver.kt`:
+
+| Canal | Métodos Principais | Observação de Segurança |
+|-------|--------------------|-------------------------|
+| `com.personalfitnessos.liftr/app_updater` | `getAppVersion`, `getUpdatesCacheDir`, `canRequestPackageInstalls`, `openInstallPermissionSettings`, `installApk` | Validação `canonicalFile` em `cacheDir/updates/` + SHA-256 + `FileProvider` |
+| `com.personalfitnessos.liftr/rest_timer_alert` | `requestNotificationPermission`, `scheduleCompletionAlert`, `cancelCompletionAlert`, `startOngoingTimer`, `cancelOngoingTimer`, `getNativeTimerState`, `playCompletionFeedback` | Botões `+15s` e `Pular` na tela de bloqueio |
+| `com.personalfitnessos.liftr/device_keep_awake` | `setKeepScreenAwake` | `FLAG_KEEP_SCREEN_ON` |
+| `com.personalfitnessos.liftr/share` | `shareImage` | Validação `canonicalFile` em `cacheDir/recaps/`, `FileProvider`, `ClipData.newUri` e `FLAG_GRANT_READ_URI_PERMISSION` no intent e chooser |
+
+---
+
+## Navegação (`GoRouter`)
+
+### Barra inferior (3 destinos)
+1. **`Hoje`** (`/`) — próximo treino da fila, carrossel rotativo e resumo do dia.
+2. **`Treino`** (`/training`) — programas, fichas e fila de execução.
+3. **`Progresso`** (`/history`) — 5 segmentos (`Exercícios`, `Peso`, `Consistência`, `Treinos`, `Corpo`) + botão **`Recap`** no cabeçalho.
+
+### Principais rotas em `app/lib/routing/app_router.dart`
+```text
+/login, /register, /reset-password, /onboarding
+/profile, /settings
+/                                                     → Hoje (Dashboard)
+/training                                             → Programas e fila
+/training/new, /training/ai-generator
+/training/:planId, /training/:planId/add-workout
+/training/:planId/workout/:workoutId
+/training/:planId/workout/:workoutId/add-exercise
+/training/:planId/workout/:workoutId/exercise/:exerciseId/configure-sets
+/session/:sessionId                                   → Sessão ativa
+/session/:sessionId/summary                           → Resumo pós-treino + PRs + Mapa
+/history                                              → Progresso (5 abas)
+/weekly-comparison                                    → Comparação semanal & cardio
+/recap                                                → LIFTR Recap (Stories 9:16)
+/exercises, /exercises/new, /exercises/:exerciseId
 ```
 
 ---
 
-## State Management — Riverpod
+## Testes e Qualidade
 
-O Riverpod foi escolhido por ser:
-- **Compile-safe** — erros de estado são pegos em tempo de compilação
-- **Testável** — providers podem ser overridden em testes
-- **Reativo** — UI reage automaticamente a mudanças de estado
-- **Sem BuildContext** — providers são independentes da árvore de widgets
+A suíte atual conta com **574 testes** executados automaticamente no CI (`.github/workflows/ci.yml`):
 
-### Tipos de Providers
-
-```mermaid
-graph LR
-    subgraph "Riverpod Providers"
-        FP["FutureProvider"] -->|"Dados assíncronos"| API["Supabase Query"]
-        SP["StreamProvider"] -->|"Dados em tempo real"| RT["Realtime Subscription"]
-        NP["NotifierProvider"] -->|"Estado mutável"| State["UI State"]
-        P["Provider"] -->|"Dados síncronos"| Computed["Valores computados"]
-    end
-```
-
-### Exemplo de Fluxo
-
-```
-UserTapsStartWorkout
-    ↓
-WorkoutSessionNotifier.start(workoutId)
-    ↓
-StartWorkoutSessionUseCase.execute(workoutId)
-    ↓
-WorkoutSessionRepository.createSession(...)
-    ↓
-SupabaseRemoteDataSource.insert('workout_sessions', ...)
-    ↓
-State atualizado → UI reage automaticamente
-```
-
----
-
-## Fluxo de Dados — Registro de Treino
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Workout Screen
-    participant Notifier as Session Notifier
-    participant UC as RecordSet UseCase
-    participant Repo as Session Repository
-    participant Remote as Supabase
-    participant Local as SQLite Cache
-
-    User->>UI: Registra série (60kg, 10 reps, RIR 2)
-    UI->>Notifier: recordSet(exerciseId, setData)
-    Notifier->>UC: execute(setData)
-    UC->>UC: Valida dados (carga > 0, reps > 0)
-    UC->>Repo: saveSet(setData)
-    
-    alt Online
-        Repo->>Remote: INSERT INTO exercise_performances
-        Remote-->>Repo: Success
-        Repo->>Local: Cache set data
-    else Offline
-        Repo->>Local: Queue for sync
-        Local-->>Repo: Saved locally
-    end
-    
-    Repo-->>UC: SetRecorded
-    UC-->>Notifier: Success
-    Notifier-->>UI: State updated
-    UI-->>User: ✓ Série registrada, próxima série
-```
-
----
-
-## Motor de Progressão — Arquitetura
-
-O motor de progressão é **puro domínio** — sem dependência de UI ou banco de dados.
-
-```mermaid
-graph TD
-    subgraph "Input"
-        History["Histórico de Performances"]
-        Config["Configuração do Exercício"]
-        Rules["Regras de Progressão"]
-    end
-
-    subgraph "Progression Engine (Domain)"
-        Analyzer["Performance Analyzer"]
-        Evaluator["Rule Evaluator"]
-        Recommender["Recommendation Builder"]
-    end
-
-    subgraph "Output"
-        Suggestion["Sugestão de Carga"]
-        Reason["Motivo da Sugestão"]
-        Confidence["Nível de Confiança"]
-    end
-
-    History --> Analyzer
-    Config --> Analyzer
-    Analyzer --> Evaluator
-    Rules --> Evaluator
-    Evaluator --> Recommender
-    Recommender --> Suggestion
-    Recommender --> Reason
-    Recommender --> Confidence
-
-    style Analyzer fill:#00B894,color:#fff
-    style Evaluator fill:#00B894,color:#fff
-    style Recommender fill:#00B894,color:#fff
-```
-
-### Regras de Progressão (Exemplos)
-
-```dart
-// Pseudocódigo — a lógica real será implementada no domain layer
-enum ProgressionAction { increase, maintain, decrease }
-
-ProgressionAction evaluate({
-  required List<SetPerformance> lastSessionSets,
-  required RepRange targetRepRange,    // ex: 6-10
-  required RirRange targetRirRange,    // ex: 1-2
-  required bool goodExecution,
-}) {
-  final allHitTopOfRange = lastSessionSets.every(
-    (s) => s.reps >= targetRepRange.max
-  );
-  final rirInRange = lastSessionSets.every(
-    (s) => s.rir >= targetRirRange.min && s.rir <= targetRirRange.max
-  );
-
-  if (allHitTopOfRange && rirInRange && goodExecution) {
-    return ProgressionAction.increase;
-  }
-  
-  if (!goodExecution || lastSessionSets.any((s) => s.rir < targetRirRange.min)) {
-    return ProgressionAction.decrease;
-  }
-  
-  return ProgressionAction.maintain;
-}
-```
-
----
-
-## Navegação
-
-```mermaid
-graph TD
-    subgraph "Bottom Navigation"
-        Today["🏠 Hoje"]
-        Training["🏋️ Treino"]
-        Nutrition["🍽️ Nutrição"]
-        Body["📊 Corpo"]
-        Goals["🎯 Metas"]
-    end
-
-    Today --> Dashboard["Dashboard"]
-    Today --> QuickActions["Ações Rápidas"]
-
-    Training --> PlanList["Programas"]
-    Training --> ActiveWorkout["Treino Ativo"]
-    Training --> ExerciseLibrary["Exercícios"]
-    Training --> WorkoutHistory["Histórico"]
-
-    Nutrition --> DailyLog["Registro Diário"]
-    Nutrition --> MealLog["Refeições"]
-    Nutrition --> NutritionGoals["Metas Nutricionais"]
-
-    Body --> WeightLog["Peso"]
-    Body --> Measurements["Medidas"]
-    Body --> ProgressPhotos["Fotos"]
-
-    Goals --> ActiveGoals["Metas Ativas"]
-    Goals --> GoalHistory["Histórico de Metas"]
-```
-
-Navegação via **GoRouter** com deep linking:
-
-```
-/                          → Dashboard (Hoje)
-/training                  → Lista de programas
-/training/:planId          → Detalhes do programa
-/training/:planId/workout/:workoutId  → Treino específico
-/session/:sessionId        → Sessão de treino ativa
-/nutrition                 → Registro nutricional
-/body                      → Dados corporais
-/body/weight               → Histórico de peso
-/goals                     → Metas
-/history                   → Timeline geral
-```
-
----
-
-## Tratamento de Erros
-
-```mermaid
-graph LR
-    subgraph "Error Types"
-        NE["NetworkError"]
-        AE["AuthError"]
-        VE["ValidationError"]
-        SE["StorageError"]
-        UE["UnexpectedError"]
-    end
-
-    subgraph "Handling"
-        Result["Result<T, Failure>"]
-        ErrorUI["Error UI (Snackbar, Dialog)"]
-        Retry["Retry Logic"]
-        Log["Error Logging"]
-    end
-
-    NE --> Result
-    AE --> Result
-    VE --> Result
-    SE --> Result
-    UE --> Result
-
-    Result --> ErrorUI
-    Result --> Retry
-    Result --> Log
-```
-
-Usar um tipo `Result<Success, Failure>` (ou `Either`) para propagar erros de forma type-safe, sem exceptions não tratadas.
-
----
-
-## Testes
-
-| Tipo | O que testa | Onde | Cobertura alvo |
-|------|------------|------|---------------|
-| **Unit** | Entities, Use Cases, Regras de progressão | `test/features/*/domain/` | 90%+ |
-| **Widget** | Componentes visuais isolados | `test/features/*/presentation/` | 70%+ |
-| **Integration** | Fluxos completos (registrar treino, etc.) | `test/integration/` | Fluxos críticos |
-| **Golden** | Snapshots visuais de widgets | `test/golden/` | Componentes chave |
-
-> [!IMPORTANT]
-> O motor de progressão **DEVE** ter cobertura de testes unitários próxima de 100%. É a parte mais crítica do sistema e precisa ser previsível.
+| Tipo | Cobertura |
+|------|-----------|
+| **Unitários** | Motores de progressão, platô/deload, PRs, mapa muscular, Recap, repositórios e datasources |
+| **Widget & Acessibilidade** | Fluxos críticos em viewport `320dp` com `textScaler` `1.3x` / `2.0x` e alvos `>= 48dp` |
+| **Goldens (dark & light)** | Telas principais e modais em `app/test/goldens/pngs/` |
+| **Paridade v3 (`html_reference_dashboard_test.dart`)** | Verificação visual e estrutural contra a referência LIFTR v3 |
+| **Edge Function (Deno)** | `deno lint`, `deno task check` e `deno test` em `supabase/functions/` |

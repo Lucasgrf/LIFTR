@@ -1,203 +1,69 @@
-# Personal Fitness OS — Architecture Decision Records (ADR)
+# LIFTR — Architecture Decision Records (ADR)
+
+Registro histórico e vigente das decisões arquiteturais do **LIFTR** (*Personal Fitness OS*).
+
+---
 
 ## ADR-001: Flutter como framework mobile
-
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** Precisamos de um framework cross-platform para iOS + Android, com boa performance e possibilidade de web no futuro.
-
-### Opções consideradas
-1. **Flutter (Dart)** — Cross-platform, widgets customizáveis, single codebase
-2. **React Native / Expo** — Ecossistema JavaScript/TypeScript, grande comunidade
-3. **Kotlin Multiplatform** — Compartilha lógica, UI nativa por plataforma
-
-### Decisão
-Flutter, por preferência do desenvolvedor, excelente suporte a widgets customizáveis, single codebase para iOS + Android + Web, e SDK oficial do Supabase.
-
-### Consequências
-- (+) Um único codebase para todas as plataformas
-- (+) Design system 100% customizável (sem limitações de componentes nativos)
-- (+) Hot reload para desenvolvimento rápido
-- (-) Dart não é tão ubíquo quanto TypeScript
-- (-) Menor ecossistema de pacotes comparado a JavaScript
-
----
+**Status:** ✅ Aceito · **Data:** 2024-01-15  
+Flutter escolhido para codebase único (Android `arm64` + Demo Web na Vercel), design system customizável e SDK oficial do Supabase.
 
 ## ADR-002: Supabase como backend
+**Status:** ✅ Aceito · **Data:** 2024-01-15  
+PostgreSQL gerenciado com Row Level Security (RLS), Auth multi-conta, Storage e Edge Functions Deno dentro do free tier.
 
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** Dev solo precisa de um backend gerenciado com autenticação, banco relacional e storage, com custo baixo.
-
-### Opções consideradas
-1. **Supabase** — PostgreSQL gerenciado + Auth + Storage + Realtime
-2. **Firebase** — NoSQL (Firestore), Auth, Storage, Functions
-3. **API própria (Node/Python)** — Controle total, mais trabalho
-
-### Decisão
-Supabase, por oferecer PostgreSQL (melhor para dados relacionais e históricos), free tier generoso, Row Level Security nativo, e SDK oficial para Flutter.
-
-### Consequências
-- (+) PostgreSQL relacional para dados altamente estruturados
-- (+) RLS nativo para segurança por usuário
-- (+) Free tier suficiente para uso pessoal
-- (+) Pode escalar para Pro se necessário
-- (-) Dependência de serviço terceiro
-- (-) Menos serverless functions que Firebase
-- Mitigação: Supabase é open-source, pode ser self-hosted se necessário
-
----
-
-## ADR-003: Clean Architecture com feature-first
-
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** O app terá muitos módulos (treino, nutrição, corpo, metas). Precisamos de uma arquitetura que escale sem acoplamento.
-
-### Decisão
-Clean Architecture com organização feature-first:
-- **Domain layer** — Dart puro, zero dependências de framework
-- **Data layer** — Implementações de repositórios, DTOs, data sources
-- **Presentation layer** — Screens, widgets, state management
-
-Cada feature é autocontida dentro de `lib/features/<nome>/`.
-
-### Consequências
-- (+) Regras de negócio testáveis sem mock de framework
-- (+) Motor de progressão completamente isolado
-- (+) Features independentes, podem evoluir separadamente
-- (-) Mais boilerplate que uma abordagem simples (ex: MVC)
-- (-) Curva de aprendizado para manter disciplina de camadas
-- Mitigação: Code generation (freezed, riverpod_generator) reduz boilerplate
-
----
+## ADR-003: Clean Architecture feature-first
+**Status:** ✅ Aceito · **Data:** 2024-01-15  
+Módulos autocontidos em `app/lib/features/<feature>/` com camadas `domain` (Dart puro), `data` e `presentation`.
 
 ## ADR-004: Riverpod para state management
+**Status:** ✅ Aceito (atualizado em `v1.0.0`) · **Data:** 2024-01-15  
+Riverpod compile-safe e testável via override de providers. **Nota:** o projeto utiliza providers manuais com `flutter_riverpod` (sem `riverpod_generator` / `build_runner`), mantendo o build enxuto e rápido.
 
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** Precisamos de state management reativo, testável e sem dependência de BuildContext.
+## ADR-005: Tratamento explícito de erros
+**Status:** ✅ Aceito · **Data:** 2024-01-15  
+Tratamento tipado de falhas e mensagens amigáveis em PT-BR (`user_facing_message.dart`) sem depender de pacotes funcionais pesados.
 
-### Opções consideradas
-1. **Riverpod** — Compile-safe, sem BuildContext, auto-dispose
-2. **BLoC** — Event-driven, muito usado em enterprise
-3. **Provider** — Simples, mas menos features
+## ADR-006: Dark mode e identidade LIFTR v3
+**Status:** ✅ Aceito (atualizado em `v1.0.0`) · **Data:** 2024-01-15  
+Tema noite azul (`#151A2E` / `#1F2640`) e tema claro papel (`#F4F5F0` / `#E7E9E2`) com fichas coloridas, tinta azul (`#1C3FAA` / `#8FA8FF`), carimbo `FEITO` e **Familjen Grotesk** tabular. Ver [`docs/design.md`](../design.md).
 
-### Decisão
-Riverpod com code generation (`riverpod_annotation` + `riverpod_generator`).
-
-### Consequências
-- (+) Compile-safe — erros pegos em tempo de compilação
-- (+) Sem BuildContext — providers acessíveis em qualquer lugar
-- (+) Auto-dispose — recursos liberados automaticamente
-- (+) Testável — providers facilmente overridden
-- (-) Code generation adiciona complexidade ao build
-- (-) Documentação menos extensa que BLoC
-
----
-
-## ADR-005: Dart 3 sealed classes para error handling
-
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** Precisamos de error handling type-safe que funcione com pattern matching.
-
-### Decisão
-Usar `sealed class Result<S, F>` com `Success` e `Failure`, aproveitando pattern matching do Dart 3 (`switch` com `case`).
-
-### Alternativa rejeitada
-`fpdart` — muito funcional para o time, overkill para o caso de uso.
-
----
-
-## ADR-006: Dark mode como padrão
-
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** App de fitness usado em academias (ambientes com iluminação variável) e durante períodos de descanso.
-
-### Decisão
-Dark mode como tema padrão, com suporte a light mode via ThemeExtension.
-
-### Justificativa
-- Economiza bateria em telas OLED
-- Melhor para ambientes de academia
-- Estética moderna e associada a apps de fitness
-- Reduz fadiga visual durante uso prolongado
-
----
-
-## ADR-007: Histórico imutável (append-only)
-
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** O sistema precisa preservar todos os dados históricos sem sobrescrever registros antigos.
-
-### Decisão
-- Performances de treino são **append-only** — nunca editadas
-- Configurações (planos, exercícios) são **versionadas** com `updated_at`
-- Deletions são **soft delete** com `deleted_at`
-- Substituições de exercício preservam referência ao exercício anterior
-
-### Consequências
-- (+) Qualquer dado pode ser rastreado até sua origem
-- (+) "Qual era minha carga há 30 dias?" sempre tem resposta
-- (+) Possibilita análise de tendências e insights futuros
-- (-) Banco cresce mais rápido
-- Mitigação: Para uso pessoal, PostgreSQL lida bem com anos de dados
-
----
+## ADR-007: Histórico preservado (append-only)
+**Status:** ✅ Aceito · **Data:** 2024-01-15  
+Performances e histórico são preservados para alimentar gráficos, PRs, mapa muscular, detecção de platô e **LIFTR Recap**.
 
 ## ADR-008: Motor de progressão determinístico
+**Status:** ✅ Aceito · **Data:** 2024-01-15  
+Progressão dupla (`1×` no topo da faixa), detecção de PRs e sugestões de platô/deload são 100% determinísticos no domínio. IA (Gemini) atua apenas como gerador opcional de fichas sobre o catálogo real (`exercises`).
 
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** A progressão de carga é o core do produto. Deve ser previsível e transparente.
+## ADR-009: Estratégia offline-first com `SharedPreferences` + Outbox
+**Status:** 🔄 Atualizado (substitui proposta inicial com Drift/SQLite) · **Data:** 2026-12-09  
+**Contexto:** Para simplicidade de manutenção, compatibilidade com Web (`DEMO_MODE=true`) e zero overhead de codegen, o app substituiu o plano inicial de SQLite/Drift por caches e filas `outbox` em `SharedPreferences`, isolados por `activeUserIdProvider`, com auto-sync e exportação JSON completa.
 
-### Decisão
-Motor baseado em regras explícitas no domain layer:
-- Regras avaliadas a partir do histórico de performances
-- Sempre mostra o **motivo** da sugestão
-- Nunca assume que aumento é obrigatório
-- Cobertura de testes unitários: 100%
-
-### IA futura
-IA será adicionada como **camada opcional sobre dados estruturados**, nunca como substituta do motor determinístico.
+## ADR-010: Monorepo com cliente Flutter em `app/`
+**Status:** ✅ Aceito (atualizado) · **Data:** 2024-01-15  
+Monorepo único contendo `app/` (Flutter + Kotlin), `supabase/` (migrations + Edge Function Deno), `docs/`, `.github/workflows/` e `vercel.json`.
 
 ---
 
-## ADR-009: Estratégia de offline
+## ADR-011: Distribuição direta Android via GitHub Releases (sem Play Store)
+**Status:** ✅ Aceito · **Data:** 2026-12-12  
+**Contexto:** O app é distribuído diretamente para uso pessoal/próximo sem custos ou restrições da Google Play Store.  
+**Decisão:**
+- `.github/workflows/release-apk.yml` assina o APK `arm64`, calcula o SHA-256 e publica automaticamente em GitHub Releases ao mesclar alterações de `app/**` na `main`.
+- `AppUpdateService` verifica a última release, valida o checksum SHA-256 e instala via `FileProvider` (`MethodChannel` `app_updater`).
+- *(Caso o app venha a ir para a Play Store no futuro, `REQUEST_INSTALL_PACKAGES` e o updater próprio deverão ser isolados por flavor — registrado em [`docs/design/technical-debt.md`](../design/technical-debt.md).)*
 
-**Status:** 🟡 Provisório  
-**Data:** 2024-01-15  
-**Contexto:** O app será usado em academias com conectividade variável.
+## ADR-012: SemVer 2.0.0 & GitHub Flow obrigatórios
+**Status:** ✅ Aceito · **Data:** 2026-12-29 (PR [#56](https://github.com/Lucasgrf/LIFTR/pull/56))  
+**Decisão:**
+- Versionamento estrito **SemVer 2.0.0** ([`docs/VERSIONING.md`](../VERSIONING.md)): `1.9.0` → `1.10.0`; `2.0.0` reservado para virada de geração/quebra real.
+- Fluxo **GitHub Flow** obrigatório ([`docs/architecture/08-GIT-WORKFLOW.md`](08-GIT-WORKFLOW.md)): nunca commitar direto na `main`; sempre branch curta → PR → code review → CI verde → merge com exclusão da branch.
 
-### Decisão (MVP)
-- **Online-first** com cache local via Drift (SQLite)
-- Leituras: cache-first com sync em background
-- Escritas: fila local quando offline, sync na reconexão
-
-### Decisão (Futuro — Fase 4)
-- Avaliar **PowerSync** para sync bidirecional automático
-- PowerSync integra nativamente com Supabase + PostgreSQL
-- Decisão final depende da complexidade do esquema de dados nessa fase
-
----
-
-## ADR-010: Monorepo único
-
-**Status:** ✅ Aceito  
-**Data:** 2024-01-15  
-**Contexto:** Dev solo, um app, um backend.
-
-### Decisão
-Monorepo único com:
-- `lib/` — Código Flutter
-- `supabase/` — Migrations, functions, config
-- `docs/` — Documentação
-
-### Justificativa
-- Simplicidade para dev solo
-- Migrations e código no mesmo commit
-- Um único `git log` para toda a história
-- Não justifica a complexidade de repos separados para um desenvolvedor
+## ADR-013: Extensões `1.x` sem migração de banco e `MethodChannel`s nativos enxutos
+**Status:** ✅ Aceito · **Data:** 2026-12-30  
+**Contexto:** As releases `v1.3.0`–`v1.7.0` adicionaram Falha (`F`), Myo-Reps, carga unilateral, bi-sets, notificação interativa de descanso, medidas corporais e compartilhamento de imagem PNG do Recap.  
+**Decisão:**
+- Para manter o ciclo `1.x` incremental, reversível e compatível com clientes/caches existentes, metadados extras foram persistidos com marcadores compatíveis (`__FAIL__:1`, `__SS__:<group>`) e chaves `SharedPreferences` por usuário (`liftr_unilateral_per_side_ids_$userId`, `liftr_body_measurements_$userId`) — zero migrações SQL necessárias.
+- Para recursos Android (alarme interativo na tela de bloqueio, `FLAG_KEEP_SCREEN_ON`, instalação de APK e share sheet PNG via `FileProvider`), optou-se por `MethodChannel`s Kotlin diretos em `MainActivity.kt` e `RestTimerAlarmReceiver.kt`, evitando inflar `pubspec.yaml` com plugins externos pesados.
+- **Consequência:** builds rápidos, menor superfície de quebra e segurança explícita (`canonicalFile` + `ClipData.newUri` + `FLAG_GRANT_READ_URI_PERMISSION`). Se no futuro for exigida sincronização multi-dispositivo desses campos, eles poderão ser promovidos para colunas Postgres em uma release `1.x` ou `2.0.0`.
