@@ -18,6 +18,7 @@ class ProgressSegmentedControl extends StatelessWidget {
     'Peso',
     'Consistência',
     'Treinos',
+    'Corpo',
   ];
 
   @override

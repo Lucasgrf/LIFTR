@@ -23,7 +23,9 @@ import 'package:personal_fitness_os/core/widgets/liftr_workout_card.dart';
 import 'package:personal_fitness_os/core/widgets/loading_widget.dart';
 import 'package:personal_fitness_os/core/widgets/offline_banner_widget.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
+import 'package:personal_fitness_os/features/history/domain/services/muscle_volume_heatmap_service.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/history/presentation/widgets/anatomical_body_heatmap.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/training_providers.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_card_colors_provider.dart';
 import 'package:personal_fitness_os/features/training/presentation/providers/workout_queue_provider.dart';
@@ -144,6 +146,11 @@ class SessionSummaryScreen extends ConsumerWidget {
             session: session,
             historySessions: historyAsync.asData?.value ?? const [],
             perSideExerciseIds: perSideIds,
+          );
+          final muscleReport = MuscleVolumeHeatmapService.computeForPeriod(
+            sessions: const [],
+            period: HeatmapPeriod.day,
+            singleSession: session,
           );
           final secondaryMetrics = [
             if (session.perceivedExertion != null)
@@ -343,6 +350,12 @@ class SessionSummaryScreen extends ConsumerWidget {
                               _SessionPrSummarySection(prs: sessionPrs),
                               const SizedBox(height: 18),
                             ],
+                            if (muscleReport.trainedEntries.isNotEmpty) ...[
+                              _SessionMuscleHeatmapSection(
+                                report: muscleReport,
+                              ),
+                              const SizedBox(height: 18),
+                            ],
                             Text(
                               comparison,
                               style: context.textTheme.bodyLarge?.copyWith(
@@ -441,6 +454,86 @@ TextStyle? _metaStyle(BuildContext context) =>
       fontWeight: FontWeight.w600,
       fontFeatures: AppTypography.tabularFeatures,
     );
+
+class _SessionMuscleHeatmapSection extends StatefulWidget {
+  const _SessionMuscleHeatmapSection({required this.report});
+
+  final MuscleHeatmapReport report;
+
+  @override
+  State<_SessionMuscleHeatmapSection> createState() =>
+      _SessionMuscleHeatmapSectionState();
+}
+
+class _SessionMuscleHeatmapSectionState
+    extends State<_SessionMuscleHeatmapSection> {
+  AnatomicalMuscle? _selectedMuscle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final entry = _selectedMuscle != null
+        ? widget.report.entriesByMuscle[_selectedMuscle!]
+        : null;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: LiftrEyebrow('Músculos trabalhados'),
+              ),
+              Text(
+                '${MuscleVolumeHeatmapService.formatSets(widget.report.totalEffectiveSets)} séries',
+                style: context.textTheme.labelSmall?.copyWith(
+                  color: colors.textSecondary,
+                  fontFeatures: AppTypography.tabularFeatures,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          AnatomicalBodyHeatmap(
+            report: widget.report,
+            selectedMuscle: _selectedMuscle,
+            compact: true,
+            onSelectMuscle: (m) => setState(() => _selectedMuscle = m),
+          ),
+          if (entry != null && entry.effectiveSets > 0) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: colors.divider),
+            const SizedBox(height: 8),
+            Text(
+              '${entry.muscle.label} · ${MuscleVolumeHeatmapService.formatSets(entry.effectiveSets)} séries efetivas',
+              style: context.textTheme.labelMedium?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontFeatures: AppTypography.tabularFeatures,
+              ),
+            ),
+            const SizedBox(height: 4),
+            for (final c in entry.contributions)
+              Text(
+                '${c.exerciseName} (${MuscleVolumeHeatmapService.formatSets(c.effectiveSets)}${c.isPrimary ? '' : ' sec.'})',
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 class _SessionPrSummarySection extends StatelessWidget {
   const _SessionPrSummarySection({required this.prs});

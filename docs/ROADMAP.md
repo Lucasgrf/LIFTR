@@ -40,7 +40,7 @@ Este roadmap segue estritamente a política **SemVer 2.0.0** documentada em [`do
 - **Bi-sets / Superséries agrupados:** agrupar 2+ exercícios com barra lateral colorida; descanso dispara apenas ao concluir o par/bloco.
 - **Notificação interativa do descanso (Android):** cronômetro ativo na tela de bloqueio com botões **`+15s`** e **`Pular`** para controlar sem desbloquear o celular.
 
-### `v1.5.0` — Mapa Corporal Anatômico & Volume Realizado
+### `v1.5.0` — Mapa Corporal Anatômico & Volume Realizado *(implementado)*
 - **Silhueta anatômica vetorial (frente & costas):** desenho em vetor (`CustomPainter`/SVG), 100% offline, compatível com temas claro e escuro, com regiões musculares pintadas em escala de intensidade (`1,0×` primário, `0,5×` secundário).
 - **Filtros por período:**
   - **Dia (Treino):** exibido na `SessionSummaryScreen` mostrando o impacto da sessão concluída.
