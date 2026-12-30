@@ -6,13 +6,14 @@ import 'package:personal_fitness_os/core/theme/app_colors.dart';
 import 'package:personal_fitness_os/core/widgets/responsive_container.dart';
 import 'package:personal_fitness_os/features/body/presentation/providers/weight_providers.dart';
 import 'package:personal_fitness_os/features/history/presentation/providers/history_providers.dart';
+import 'package:personal_fitness_os/features/history/presentation/widgets/progress_body_view.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_consistency_view.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_exercises_view.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_segmented_control.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_weight_view.dart';
 import 'package:personal_fitness_os/features/history/presentation/widgets/progress_workouts_view.dart';
 
-/// 0: Exercícios, 1: Peso, 2: Consistência, 3: Treinos
+/// 0: Exercícios, 1: Peso, 2: Consistência, 3: Treinos, 4: Corpo
 final historyViewModeProvider = StateProvider.autoDispose<int>((ref) => 0);
 
 class HistoryScreen extends ConsumerWidget {
@@ -92,8 +93,10 @@ class HistoryScreen extends ConsumerWidget {
                     const ProgressWeightView()
                   else if (viewMode == 2)
                     const ProgressConsistencyView()
+                  else if (viewMode == 3)
+                    const ProgressWorkoutsView()
                   else
-                    const ProgressWorkoutsView(),
+                    const ProgressBodyView(),
                 ],
               ),
             ),
